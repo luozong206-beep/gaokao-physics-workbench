@@ -12579,26 +12579,6 @@ ${css}
 <div class="qwrap">${qHtml}</div>
 <div class="note">📎 纸笔闭环说明：推荐用笔在答题纸完成推导，打开物理工作台进入对应题号/扫题单编码，点击「📷 拍纸面解答」由 AI 按采分点判分并记录首个错步。</div>
 <div class="answer-page"><h1>参考答案与解析</h1>${aHtml}</div>
-
-<script>
-(function(){
-  if(location.protocol!=="http:"&&location.protocol!=="https:") return;
-  if(!("serviceWorker" in navigator)) return;
-  var hadController=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange",function(){
-    if(!hadController) return;                       // 首次安装不刷新
-    if(document.querySelector(".sheet-panel")) return;        // 弹层打开时不打断
-    if(document.querySelector("#view-body .q-stem")) return;  // 正在做题时不打断
-    try{ if(sessionStorage.getItem("phys-sw-reload")) return; sessionStorage.setItem("phys-sw-reload","1"); }catch(_){}
-    location.reload();
-  });
-  window.addEventListener("load",function(){
-    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(reg){
-      try{ reg.update(); }catch(_){}
-    }).catch(function(){});
-  });
-})();
-</script>
 </body></html>`;
   }
   function renderPractice(){
@@ -17839,6 +17819,26 @@ ${css}
   window.PhysAnim={has:has,html:html,mount:mount,stop:stop,toggle:toggle,seek:seek,speed:speed,reset:reset,
     pickPredict:pickPredict,skipPredict:skipPredict,setParam:setParam,toggleFlag:toggleFlag,resetParams:resetParams,
     MAP:MAP,PREDICTS:PREDICTS,SLIDERS:SLIDERS,calcLedger:calcLedger};
+})();
+</script>
+
+<script>
+(function(){
+  if(location.protocol!=="http:"&&location.protocol!=="https:") return;
+  if(!("serviceWorker" in navigator)) return;
+  var hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",function(){
+    if(!hadController) return;                       // 首次安装不刷新
+    if(document.querySelector(".sheet-panel")) return;        // 弹层打开时不打断
+    if(document.querySelector("#view-body .q-stem")) return;  // 正在做题时不打断
+    try{ if(sessionStorage.getItem("phys-sw-reload")) return; sessionStorage.setItem("phys-sw-reload","1"); }catch(_){}
+    location.reload();
+  });
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(reg){
+      try{ reg.update(); }catch(_){}
+    }).catch(function(){});
+  });
 })();
 </script>
 </body>

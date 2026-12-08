@@ -1,5 +1,5 @@
 /* 物理工作台离线缓存：页面网络优先（更新即生效），图标缓存优先 */
-const BUILD="1796750665427";
+const BUILD="1796751913375";
 const CACHE="phys-workbench-"+BUILD;
 const ASSETS=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",e=>{

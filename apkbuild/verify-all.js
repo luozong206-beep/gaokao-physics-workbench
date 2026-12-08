@@ -2030,6 +2030,41 @@ T("AI 代码块里的符号不被误渲染", window.PhysAI.renderMd("`√(x)` �
       && dmFracHtml.includes("mfrac") && !dmFracHtml.includes("÷") && !dmFracHtml.includes("katex-error") && dmFracHtml.includes("F牵"));
   }
 
+  // Group AX: PWA output integrity (ensure injection does not split inline <script> blocks)
+  {
+    const _fs=require("fs"), _path=require("path"), _vm=require("vm");
+    const pwaDir=_path.resolve(__dirname,"..","pwa");
+    const pwaHtmlPath=_path.join(pwaDir,"index.html");
+    const manifestPath=_path.join(pwaDir,"manifest.webmanifest");
+    const swPath=_path.join(pwaDir,"sw.js");
+    let pwaOk=false, scriptCount=0, compiledCount=0, swInTail=false, manifestOk=false;
+    if(_fs.existsSync(pwaHtmlPath) && _fs.existsSync(manifestPath) && _fs.existsSync(swPath)){
+      const pwaHtml=_fs.readFileSync(pwaHtmlPath,"utf8");
+      const headCloseIdx=pwaHtml.indexOf("</head>");
+      const bodyOpenIdx=pwaHtml.indexOf("<body");
+      const lastScriptCloseIdx=pwaHtml.lastIndexOf("</script>");
+      const lastBodyCloseIdx=pwaHtml.lastIndexOf("</body>");
+      const scriptRe=/<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+      let m, compileErr=null;
+      while((m=scriptRe.exec(pwaHtml))!==null){
+        scriptCount++;
+        const code=m[1]||"";
+        if(code.trim()){
+          try{ new _vm.Script(code); compiledCount++; }
+          catch(e){ compileErr=e; break; }
+        }
+      }
+      swInTail = headCloseIdx>0 && bodyOpenIdx>headCloseIdx && lastBodyCloseIdx>lastScriptCloseIdx && pwaHtml.includes("navigator.serviceWorker");
+      try{
+        const mf=JSON.parse(_fs.readFileSync(manifestPath,"utf8"));
+        const swSrc=_fs.readFileSync(swPath,"utf8");
+        manifestOk=Boolean(mf && mf.start_url && swSrc.includes("install") && swSrc.includes("fetch"));
+      }catch(_){}
+      pwaOk = !compileErr && scriptCount>=4 && compiledCount>=4 && swInTail && manifestOk;
+    }
+    T("PWA 输出校验：全部 inline script 零语法错且 SW 注入在文档末尾", pwaOk);
+  }
+
   console.log("\n----------------------------------------");
   console.log(fail?("FAILED: "+fail+" 项 / 通过 "+pass+" 项"):("ALL PASS: "+pass+" 项全部通过"));
   console.log("----------------------------------------");

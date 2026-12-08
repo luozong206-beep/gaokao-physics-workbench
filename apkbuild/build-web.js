@@ -38,11 +38,23 @@ const swScript = `
   });
 })();
 </script>`;
-let out=html.replace("</head>",headTags+"\n</head>");
+const vm=require("vm");
+const headIdx=html.indexOf("</head>");
+const firstBodyIdx=html.indexOf("<body");
+if(headIdx<0||(firstBodyIdx>=0&&headIdx>firstBodyIdx)) throw new Error("未找到文档闭合 </head>");
+let out=html.slice(0,headIdx)+headTags+"\n"+html.slice(headIdx);
 // Service Worker 的脚本受 script-src 约束：网页版必须放行 'self'；APK 版本不受影响
 out=out.replace("script-src 'unsafe-inline' 'unsafe-eval'","script-src 'self' 'unsafe-inline' 'unsafe-eval'");
 out=out.replace("object-src 'none'","worker-src 'self'; object-src 'none'");
-out=out.replace("</body>",swScript+"\n</body>");
+// 必须定位文档末尾最后一个 </body>，绝不能命中代码字符串里的 "</body>"
+const bodyCloseIdx=out.lastIndexOf("</body>");
+const lastScriptEnd=out.lastIndexOf("</script>");
+if(bodyCloseIdx<0||bodyCloseIdx<lastScriptEnd) throw new Error("未找到文档末尾 </body>");
+out=out.slice(0,bodyCloseIdx)+swScript+"\n"+out.slice(bodyCloseIdx);
+// 自检：确保生成后的 pwa/index.html 全部 <script> 块可正常编译且没有被 swScript 截断
+const pwaScripts=[...out.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+if(pwaScripts.length<4) throw new Error("PWA script 块数量异常: "+pwaScripts.length);
+pwaScripts.forEach((c,i)=>{ new vm.Script(c,{filename:"pwa-script-"+i+".js"}); });
 fs.writeFileSync(path.join(OUT,"index.html"),out);
 
 fs.writeFileSync(path.join(OUT,"manifest.webmanifest"),JSON.stringify({
