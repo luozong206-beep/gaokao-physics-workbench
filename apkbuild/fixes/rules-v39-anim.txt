@@ -1,0 +1,599 @@
+@@@ RULE anim-v39-css
+@@@ FROM
+@media (max-width:430px){.anim-readout{grid-template-columns:repeat(2,1fr)}}
+/* 深色模式下加深弹层遮罩：原来的 .45 在深色背景上几乎看不见，层次会糊在一起 */
+.dark .sheet-backdrop{background:rgba(0,0,0,.66)}
+@@@ TO
+@media (max-width:430px){.anim-readout{grid-template-columns:repeat(2,1fr)}}
+.anim-predict{background:var(--primary-soft);border:1px solid var(--primary);border-radius:11px;padding:10px 12px;margin-bottom:9px}
+.anim-predict-q{font-size:13px;font-weight:750;color:var(--fg);line-height:1.5}
+.anim-predict-opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.anim-predict-opts button{flex:1 1 88px;min-height:36px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--fg);font-size:12.5px;font-weight:650}
+.anim-predict-opts button.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.anim-predict-opts button.no{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+.anim-sliders{margin-top:10px;padding:10px 11px;background:var(--card-alt);border:1px solid var(--border);border-radius:11px}
+.anim-sliders-hd{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.anim-sl-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px}
+.anim-sl-row label{width:76px;flex-shrink:0;color:var(--muted)}
+.anim-sl-row input[type=range]{flex:1;min-width:0;height:24px;accent-color:var(--primary);padding:0;min-height:0;border:none;background:transparent}
+.anim-sl-row span{width:64px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;flex-shrink:0}
+/* 深色模式下加深弹层遮罩：原来的 .45 在深色背景上几乎看不见，层次会糊在一起 */
+.dark .sheet-backdrop{background:rgba(0,0,0,.66)}
+@@@ END
+
+@@@ RULE anim-v39-real-map
+@@@ FROM
+    S036:{type:"momentum",m:0.5,v1:8,v2:6,ct:0.1},
+    S043:{type:"micrometer"}
+  };
+@@@ TO
+    S036:{type:"momentum",m:0.5,v1:8,v2:6,ct:0.1},
+    S043:{type:"micrometer"},
+    /* 真题映射：让高考真题同样可交互动画演示、预测与调参 */
+    R001:{type:"vector",f1:6,f2:6},
+    R002:{type:"satellite"},
+    R003:{type:"incline",ang:30,h:2.2},
+    R004:{type:"transformer"},
+    R005:{type:"levels"},
+    R006:{type:"projectile",v0:6,h:1.8},
+    R009:{type:"car",P:570,f:35,m:50},
+    R012:{type:"vector",coulomb:true},
+    R013:{type:"ampere",B:0.5,I:2,L:0.6},
+    R014:{type:"collision",m1:1,v1:6,m2:14,v2:0,elastic:true},
+    R016:{type:"graph",mode:"vt"},
+    R017:{type:"satellite"},
+    R018:{type:"friction",m:2,F:5,mu:0.25},
+    R019:{type:"gas",p:1e5,V1:2e-3,T1:300,T2:420},
+    R020:{type:"decay",m0:8,T:4},
+    R021:{type:"friction",m:2,F:6,mu:0.3},
+    R022:{type:"graph",mode:"vt"},
+    R023:{type:"wave",lam:3,T:0.2},
+    R024:{type:"transformer"},
+    R025:{type:"circle",mode:"vertical",v:6,R:4},
+    R026:{type:"collision",m1:2,v1:2,m2:2,v2:0,elastic:false},
+    R100:{type:"momentum",m:0.2,v1:6,v2:4.5,ct:0.05},
+    R103:{type:"refraction",n:1.5,i0:45},
+    R104:{type:"collision",m1:1,v1:4,m2:2,v2:0,elastic:false},
+    R105:{type:"gas",p:1e5,V1:2e-3,T1:300,T2:450},
+    R106:{type:"momentum",m:0.5,v1:8,v2:6,ct:0.08},
+    R107:{type:"circle",mode:"vertical",v:6,R:4},
+    R108:{type:"lorentz",v:2e6,B:0.5},
+    R109:{type:"refraction",n:1.5,i0:45},
+    R112:{type:"refraction",n:1.5,i0:55,out:true},
+    R113:{type:"lift",m:50,a:2},
+    R114:{type:"collision",m1:2,v1:5,m2:2,v2:1,elastic:true},
+    R116:{type:"wave",lam:4,T:0.4},
+    R119:{type:"refraction",n:1.33,i0:50,out:true},
+    R120:{type:"circle",mode:"vertical",v:2.8,R:0.4},
+    R121:{type:"gear"},
+    R123:{type:"shm",A:0.15,T:0.6},
+    R124:{type:"transmission"},
+    R125:{type:"photoelectric"},
+    R126:{type:"gas",p:1e5,V1:2e-3,T1:300,T2:380},
+    R127:{type:"rod",L:0.6,v:3,B:0.5,R:0.5},
+    R128:{type:"micrometer"},
+    R130:{type:"decay",m0:4,T:7},
+    R131:{type:"satellite"},
+    R132:{type:"vector",f1:8,f2:6},
+    R133:{type:"gear"},
+    R134:{type:"transformer"},
+    R135:{type:"projectile",v0:6,h:2.0},
+    R136:{type:"rod",L:0.5,v:2.5,B:0.4,R:0.5},
+    R138:{type:"collision",m1:1,v1:4,m2:1,v2:0,elastic:false},
+    R139:{type:"gas",p:1e5,V1:2e-3,T1:300,T2:390},
+    R140:{type:"refraction",n:1.52,i0:45,out:true}
+  };
+@@@ END
+
+@@@ RULE anim-v39-lift-dynamic
+@@@ FROM
+      h+='<text x="252" y="100" class="kl" fill="var(--err)">a='+c.a+' m/s²</text>';
+      h+='<text x="252" y="120" class="kl" fill="var(--muted)">向下加速</text>';
+      h+='<text x="40" y="200" class="kl" fill="var(--fg)">N = m(g−a)，读数小于重力 → 失重</text>';
+      return h;
+    },
+    step:function(t,c){return {t:t};},
+    pose:function(s,c,set){},
+    read:function(s,c){var N=c.m*(10-c.a);return [["时间",s.t.toFixed(2)+" s"],["加速度",c.a+" m/s²"],["支持力 N",Math.round(N)+" N"],["状态","失重"]];}
+@@@ TO
+      var dirTxt=c.a>0?"向下加速":(c.a<0?"向上加速":"匀速/静止");
+      var stTxt=c.a>0?"失重（N < G）":(c.a<0?"超重（N > G）":"平衡（N = G）");
+      h+='<text x="252" y="100" class="kl" fill="var(--err)">a='+Math.abs(c.a)+' m/s²</text>';
+      h+='<text x="252" y="120" class="kl" fill="var(--muted)">'+dirTxt+'</text>';
+      h+='<text x="40" y="200" class="kl" fill="var(--fg)">N = m(g−a) → '+stTxt+'</text>';
+      return h;
+    },
+    step:function(t,c){return {t:t,y:Math.sin(t*2)*c.a*2};},
+    pose:function(s,c,set){
+      set("a",{y1:c.a<0?132:90,y2:c.a<0?90:132,opacity:c.a===0?0:1});
+      set("N",{y2:c.a<0?126:(c.a>0?146:134)});
+    },
+    read:function(s,c){var N=c.m*(10-c.a);var st=c.a>0?"失重":(c.a<0?"超重":"平衡");return [["时间",s.t.toFixed(2)+" s"],["加速度",(c.a>0?"↓ ":"↑ ")+Math.abs(c.a)+" m/s²"],["支持力 N",Math.round(N)+" N"],["状态",st]];}
+@@@ END
+
+@@@ RULE anim-v39-pulley-safe
+@@@ FROM
+    step:function(t,c){
+      var rad=c.ang*Math.PI/180;
+      var a=(c.m2*10-c.m1*10*Math.sin(rad))/(c.m1+c.m2);
+      var L=c.ang?3.6:3.0;
+      var tm=Math.sqrt(2*L/a);
+      var tp=Math.min(t/2.6*tm*1.05,tm);
+      var s=0.5*a*tp*tp;
+      return {t:tp,s:s,a:a,v:a*tp,T:c.m2*(10-a),L:L};
+    },
+    pose:function(s,c,set){
+      var u=Math.min(s.s/s.L,1);
+@@@ TO
+    step:function(t,c){
+      var rad=c.ang*Math.PI/180;
+      var a=(c.m2*10-c.m1*10*Math.sin(rad))/(c.m1+c.m2);
+      var L=c.ang?3.6:3.0;
+      var absA=Math.max(0.05,Math.abs(a));
+      var tm=Math.sqrt(2*L/absA);
+      var tp=Math.min(t/2.6*tm*1.05,tm);
+      var s=Math.abs(a)<0.02?0:0.5*a*tp*tp;
+      return {t:tp,s:s,a:a,v:a*tp,T:c.m2*(10-a),L:L};
+    },
+    pose:function(s,c,set){
+      var u=Math.max(0,Math.min(0.5+s.s/(s.L*1.8),1));
+      if(s.a>=0) u=Math.min(Math.max(0,s.s/s.L),1);
+@@@ END
+
+@@@ RULE anim-v39-lorentz-decay-gas
+@@@ FROM
+    step:function(t,c){
+      var u=t/2.8;
+      var big=u>0.52;
+      var v=big?c.v*2:c.v;
+      var r=v*1.6e-8;
+      var rpx=r*1400;
+      var th=big?((u-0.52)/0.48)*Math.PI:(u/0.52)*Math.PI;
+      var cy=120-rpx;
+      var x=70+rpx*Math.sin(th), y=cy+rpx*Math.cos(th);
+      return {t:t,v:v,r:r,rpx:rpx,th:th,x:x,y:y,cy:cy,big:big,T:2*Math.PI*1.67e-27/(1.6e-19*c.B)};
+    },
+    pose:function(s,c,set){
+      var r0=c.v*1.6e-8*1400;
+@@@ TO
+    step:function(t,c){
+      var u=t/2.8;
+      var big=u>0.52;
+      var v=big?c.v*2:c.v;
+      var r=(1.67e-27*v)/(1.6e-19*c.B);
+      var rpx=Math.max(14,Math.min(44,r*520));
+      var th=big?((u-0.52)/0.48)*Math.PI:(u/0.52)*Math.PI;
+      var cy=120-rpx;
+      var x=70+rpx*Math.sin(th), y=cy+rpx*Math.cos(th);
+      return {t:t,v:v,r:r,rpx:rpx,th:th,x:x,y:y,cy:cy,big:big,T:2*Math.PI*1.67e-27/(1.6e-19*c.B)};
+    },
+    pose:function(s,c,set){
+      var r0=Math.max(14,Math.min(44,(1.67e-27*c.v)/(1.6e-19*c.B)*520));
+@@@ END
+
+@@@ RULE anim-v39-decay-norm
+@@@ FROM
+    pose:function(s,c,set){
+      var pts=[],i,tt,mm;
+      for(i=0;i<=60;i++){tt=s.t*i/60;mm=c.m0*Math.pow(0.5,tt/c.T);pts.push((46+tt/15*280).toFixed(1)+","+(172-mm/4*118).toFixed(1));}
+      set("curve",{d:"M"+pts.join(" L")});
+      var X=46+s.t/15*280,Y=172-s.m/4*118;
+      set("dot",{cx:X,cy:Y});
+      set("drop",{x1:X,y1:Y,x2:X,y2:172});
+    },
+    read:function(s,c){return [["经过时间",s.t.toFixed(1)+" 天"],["剩余质量",s.m.toFixed(2)+" g"],["半衰期数",s.n.toFixed(1)+" 个"],["半衰期","5 天"]];}
+@@@ TO
+    pose:function(s,c,set){
+      var pts=[],i,tt,mm,m0=c.m0||4;
+      for(i=0;i<=60;i++){tt=s.t*i/60;mm=m0*Math.pow(0.5,tt/c.T);pts.push((46+tt/15*280).toFixed(1)+","+(172-mm/m0*118).toFixed(1));}
+      set("curve",{d:"M"+pts.join(" L")});
+      var X=46+s.t/15*280,Y=172-s.m/m0*118;
+      set("dot",{cx:X,cy:Y});
+      set("drop",{x1:X,y1:Y,x2:X,y2:172});
+    },
+    read:function(s,c){return [["经过时间",s.t.toFixed(1)+" 天"],["剩余质量",s.m.toFixed(2)+" g"],["半衰期数",s.n.toFixed(1)+" 个"],["半衰期",c.T+" 天"]];}
+@@@ END
+
+@@@ RULE anim-v39-gas-clamp
+@@@ FROM
+    pose:function(s,c,set){
+      var x=150+(s.V-c.V1)/(c.V1*0.5)*120;
+      set("pist",{x:x});
+      set("rod",{x1:x+12,x2:x+12+36});
+    },
+    read:function(s,c){return [["温度",s.T.toFixed(0)+" K"],["体积",(s.V*1000).toFixed(2)+" L"],["压强","1.0×10⁵ Pa"],["对外做功",s.W.toFixed(0)+" J"]];}
+@@@ TO
+    pose:function(s,c,set){
+      var x=Math.max(82,Math.min(266,150+(s.V-c.V1)/Math.max(c.V1*0.5,1e-6)*85));
+      set("pist",{x:x});
+      set("rod",{x1:x+12,x2:x+12+36});
+    },
+    read:function(s,c){return [["温度",s.T.toFixed(0)+" K"],["体积",(s.V*1000).toFixed(2)+" L"],["压强",(c.p/1e5).toFixed(1)+"×10⁵ Pa"],["对外做功",s.W.toFixed(0)+" J"]];}
+@@@ END
+
+@@@ RULE anim-v39-player-predict-sliders
+@@@ FROM
+  var cur=null,raf=0,last=0;
+
+  function has(id){return !!MAP[id];}
+
+  function html(id){
+    if(!MAP[id]) return '<div class="center-empty">这道题暂无动态演示</div>';
+    return '<div class="anim-box">'+
+      '<div class="anim-stage" id="anim-stage"></div>'+
+      '<div class="anim-readout" id="anim-readout"></div>'+
+      '<div class="anim-ctrl">'+
+        '<button class="anim-btn" id="anim-play" onclick="PhysAnim.toggle()" aria-label="播放或暂停">⏸</button>'+
+        '<input type="range" id="anim-seek" min="0" max="1000" value="0" oninput="PhysAnim.seek(this.value)" aria-label="播放进度">'+
+        '<button class="anim-btn" id="anim-spd" onclick="PhysAnim.speed()" aria-label="播放速度">1×</button>'+
+        '<button class="anim-btn" id="anim-reset" onclick="PhysAnim.reset()" aria-label="重播">↺</button>'+
+      '</div>'+
+      '<div class="mini-note" id="anim-note"></div>'+
+    '</div>';
+  }
+
+  function mount(id){
+    stop();
+    var cfg=MAP[id], m=cfg?MODELS[cfg.type]:null;
+    if(!cfg||!m) return;
+    var stage=document.getElementById("anim-stage");
+    if(!stage) return;
+    stage.innerHTML='<svg class="anim-svg" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img">'+AR+m.draw(cfg)+'</svg>';
+    var refs={},nodes=stage.querySelectorAll("[data-k]");
+    for(var i=0;i<nodes.length;i++) refs[nodes[i].getAttribute("data-k")]=nodes[i];
+    cur={id:id,cfg:cfg,m:m,dur:m.dur(cfg),t:0,speed:1,playing:true,refs:refs,
+      readout:document.getElementById("anim-readout"),seek:document.getElementById("anim-seek"),
+      note:document.getElementById("anim-note")};
+    var r0=m.read(m.step(0,cfg),cfg),cells=[];
+    for(var j=0;j<r0.length;j++) cells.push('<div class="anim-cell"><b data-r="'+j+'">'+r0[j][1]+'</b><span>'+r0[j][0]+'</span></div>');
+    if(cur.readout) cur.readout.innerHTML=cells.join("");
+    cur.readEls=cur.readout?cur.readout.querySelectorAll("[data-r]"):[];
+    if(cur.note) cur.note.textContent="动画按本题参数实时计算，可暂停、拖动进度条回看任意时刻。";
+    paint();
+    last=0;
+    raf=requestAnimationFrame(loop);
+  }
+
+  function paint(){
+    if(!cur) return;
+    var s=cur.m.step(cur.t,cur.cfg);
+    var set=function(k,o){var el=cur.refs[k];if(!el)return;for(var a in o){if(o.hasOwnProperty(a))el.setAttribute(a,o[a]);}};
+    cur.m.pose(s,cur.cfg,set);
+    var rows=cur.m.read(s,cur.cfg);
+    for(var i=0;i<rows.length&&i<cur.readEls.length;i++) cur.readEls[i].textContent=rows[i][1];
+    if(cur.seek) cur.seek.value=String(Math.round(cur.t/cur.dur*1000));
+    var pb=document.getElementById("anim-play");
+    if(pb) pb.textContent=cur.playing?"⏸":"▶";
+  }
+
+  function loop(ts){
+    if(!cur){raf=0;return;}
+    if(!last) last=ts;
+    var dt=(ts-last)/1000; last=ts;
+    if(dt>0.12) dt=0.12;
+    if(cur.playing){
+      cur.t+=dt*cur.speed;
+      if(cur.t>=cur.dur){cur.t=cur.dur;cur.playing=false;}
+    }
+    paint();
+    if(cur.playing) raf=requestAnimationFrame(loop); else raf=0;
+  }
+
+  function stop(){if(raf){cancelAnimationFrame(raf);raf=0;}cur=null;last=0;}
+
+  function toggle(){
+    if(!cur) return;
+    if(!cur.playing&&cur.t>=cur.dur-0.001) cur.t=0;
+    cur.playing=!cur.playing; last=0;
+    if(cur.playing&&!raf) raf=requestAnimationFrame(loop);
+    paint();
+  }
+  function seek(v){
+    if(!cur) return;
+    cur.playing=false;
+    cur.t=Math.max(0,Math.min(cur.dur,Number(v)/1000*cur.dur));
+    paint();
+  }
+  function speed(){
+    if(!cur) return;
+    cur.speed=cur.speed===1?0.5:(cur.speed===0.5?2:1);
+    var b=document.getElementById("anim-spd"); if(b) b.textContent=cur.speed+"×";
+  }
+  function reset(){
+    if(!cur) return;
+    cur.t=0;cur.playing=true;last=0;
+    if(!raf) raf=requestAnimationFrame(loop);
+    paint();
+  }
+
+  window.PhysAnim={has:has,html:html,mount:mount,stop:stop,toggle:toggle,seek:seek,speed:speed,reset:reset};
+@@@ TO
+  /* 先预测再看动画：暴露直觉误区 */
+  var PREDICTS={
+    projectile:{ask:"🔮 先预测：若把水平初速度 v₀ 增大一倍，小球落地时间会怎样？",opts:["减半","不变","加倍"],ans:1,exp:"落地时间 t=√(2h÷g) 只取决于高度 h，与水平初速度 v₀ 无关！"},
+    incline:{ask:"🔮 先预测：同一斜面，若把物块质量加倍，下滑到底端的时间会变吗？",opts:["缩短","不变","变长"],ans:1,exp:"光滑或同 μ 斜面加速度 a=g(sinθ−μcosθ) 与质量 m 无关！"},
+    belt:{ask:"🔮 先预测：无初速放上传送带的物块，加速到与带同速之后，摩擦力如何变化？",opts:["依然向右","反向向左","瞬间变为零"],ans:2,exp:"共速后无相对滑动趋势，摩擦力立即消失，物块匀速前进。"},
+    collision:{ask:"🔮 先预测：弹性正碰且两球质量相等时，碰后主动球 A 的速度会？",opts:["继续前冲","瞬间静止（交换速度）","立即反弹"],ans:1,exp:"质量相等的弹性碰撞会完整交换速度，A 静止、B 以 A 原速飞出。"},
+    circle:{ask:"🔮 先预测：物体过拱形桥顶或竖直轨道最高点时，向心力指向哪个方向？",opts:["竖直向上","竖直向下（指向圆心）","沿切线向前"],ans:1,exp:"做圆周运动的向心力永远指向圆心；在最高点即竖直向下！"},
+    shm:{ask:"🔮 先预测：弹簧振子经过平衡位置 O 时，哪两个物理量刚好为零？",opts:["速度与动能","位移与加速度","速度与回复力"],ans:1,exp:"平衡位置 x=0、a=0、F=0，但此时速度与动能达到最大值！"},
+    wave:{ask:"🔮 先预测：横波向右传播过程中，介质中的质点 P 会跟着波向右移动吗？",opts:["随波向右飘移","只上下振动不随波迁移","只左右来回振动"],ans:1,exp:"机械波传播的是振动形式和能量，质点只在各自平衡位置附近上下振动。"},
+    rod:{ask:"🔮 先预测：导体棒向右切割磁感线时，棒受到的安培力方向总是？",opts:["向右助推","向左阻碍运动","垂直导轨向上"],ans:1,exp:"楞次定律「来拒去留」：感应电流所受安培力总是阻碍导体的相对运动。"},
+    efield:{ask:"🔮 先预测：电子经 U₁ 加速再进 U₂ 偏转，如果把加速电压 U₁ 增大，侧移量 y 会？",opts:["变大","变小","不变"],ans:1,exp:"U₁ 增大使水平速度 v₀ 变快、在板间停留时间 t 缩短，y=U₂L²÷(4U₁d) 减小。"},
+    lift:{ask:"🔮 先预测：电梯加速下降和减速上升时，人处于超重还是失重？",opts:["加速下降失重，减速上升超重","两者都是失重","两者都是超重"],ans:1,exp:"二者加速度方向都竖直向下，所以都处于失重状态（视重小于重力）！"},
+    car:{ask:"🔮 先预测：汽车以恒定功率 P 启动并加速时，牵引力 F 和加速度 a 如何变化？",opts:["都增大","都减小","F 减小，a 增大"],ans:1,exp:"随着速度 v 增大，由 P=Fv 知牵引力 F 减小，合外力 F−f 减小，加速度逐渐减为零。"},
+    pulley:{ask:"🔮 先预测：B 悬空加速下落带动 A 运动时，绳子拉力 T 与 B 的重力 m₂g 相比？",opts:["T > m₂g","T = m₂g","T < m₂g"],ans:2,exp:"B 向下加速处于失重状态，m₂g − T = m₂a，故绳拉力一定小于 B 的重力。"},
+    circuit:{ask:"🔮 先预测：滑动变阻器 R₂ 阻值增大时，电路总电流 I 和路端电压 U 如何变化？",opts:["I 减小，U 减小","I 减小，U 增大","I 增大，U 减小"],ans:1,exp:"外阻变大导致总电流 I 减小、内阻分压 Ir 减小，故路端电压 U=E−Ir 增大。"},
+    refraction:{ask:"🔮 先预测：发生全反射时，光是从哪种介质射向哪种介质？",opts:["光疏射向光密","光密射向光疏","两种都可以"],ans:1,exp:"全反射必须同时满足：光密→光疏，且入射角 ≥ 临界角 C。"},
+    graph:{ask:"🔮 先预测：在 v-t 图像中，图线与时间轴围成的面积和图线斜率分别表示？",opts:["斜率是位移，面积是加速度","斜率是加速度，面积是位移","斜率是速度，面积是路程"],ans:1,exp:"v-t 图：斜率代表加速度，面积代表位移（t 轴下方计为负位移）。"},
+    capacitor:{ask:"🔮 先预测：电容器始终接在电源两端时增大板间距 d，场强 E 和电量 Q 怎样变？",opts:["E 不变，Q 减小","E 减小，Q 减小","E 增大，Q 增大"],ans:1,exp:"接电源时电压 U 不变：d 增大使 E=U÷d 减小，C 减小使 Q=CU 同步减小。"},
+    lorentz:{ask:"🔮 先预测：带电粒子垂直进入匀强磁场，若速度增大一倍，转一圈的周期 T 会？",opts:["减半","不变","加倍"],ans:1,exp:"周期 T=2πm÷(qB) 与速度 v 和半径 r 均无关！"},
+    levels:{ask:"🔮 先预测：氢原子从高能级 n=3 跃迁到低能级 n=2 时，是吸收还是放出光子？",opts:["吸收光子","放出光子","不吸不放"],ans:1,exp:"由高能级向低能级跃迁能量减少，向外放出能量为 ΔE = E₃ − E₂ 的光子。"},
+    decay:{ask:"🔮 先预测：把某放射性元素加热到 1000°C 或压成化合物，半衰期 T 会变吗？",opts:["变短","不变","变长"],ans:1,exp:"半衰期由原子核内部结构决定，与温度、压强、化合态等外部条件完全无关！"},
+    friction:{ask:"🔮 先预测：物块静止在桌面且最大静摩擦 6 N，现用 4 N 拉仍静止，摩擦力多大？",opts:["6 N","4 N","0 N"],ans:1,exp:"物体静止时受静摩擦力，由平衡条件决定（等于拉力 4 N），绝不能用 μN！"},
+    vector:{ask:"🔮 先预测：两个大小不变的力夹角从 0° 逐渐增大到 180°，合力大小怎样变化？",opts:["一直增大","一直减小","先减后增"],ans:1,exp:"夹角 θ 越大 cosθ 越小，合力 F=√(F₁²+F₂²+2F₁F₂cosθ) 从 F₁+F₂ 单调减小到 |F₁−F₂|。"},
+    ampere:{ask:"🔮 先预测：若同时把通电导线中的电流反向、磁场方向也反向，安培力方向会？",opts:["反向","不变","变为零"],ans:1,exp:"应用左手定则两次反向（负负得正），安培力方向保持不变！"},
+    lenz:{ask:"🔮 先预测：磁铁 N 极靠近线圈时，线圈会产生排斥还是吸引磁铁的力？",opts:["吸引磁铁","排斥磁铁（阻碍靠近）","没有作用力"],ans:1,exp:"楞次定律「来拒去留」：靠近时排斥（阻碍靠近），远离时吸引（阻碍离开）。"},
+    photoelectric:{ask:"🔮 先预测：保持入射光频率大于截止频率不变，仅增大光强，光电子最大初动能会？",opts:["增大","不变","减小"],ans:1,exp:"由光电效应方程 Ek=hν−W₀，最大初动能只由入射光频率和金属逸出功决定！"},
+    tape:{ask:"🔮 先预测：自由下落纸带相邻相等时间 T 内的位移之差 Δx 满足什么规律？",opts:["越来越小","恒定等于 gT²","与时间成反比"],ans:1,exp:"匀变速直线运动重要推论：相邻相等时间间隔位移差 Δx = aT² 为恒定值。"},
+    gas:{ask:"🔮 先预测：一定质量理想气体等压升温膨胀时，温度升高一倍（热力学温度），体积会？",opts:["减半","加倍","不变"],ans:1,exp:"由盖·吕萨克定律 V÷T = 常量（注意必须用热力学温度 K），V 与 T 成正比。"},
+    gear:{ask:"🔮 先预测：皮带传动不打滑时，大轮边缘和小轮边缘哪两个物理量相等？",opts:["角速度相等","线速度大小相等","向心加速度相等"],ans:1,exp:"同皮带边缘线速度 v 相等；同轴转动角速度 ω 相等。"},
+    satellite:{ask:"🔮 先预测：卫星变轨到更高的圆轨道后，线速度 v 和周期 T 分别怎么变？",opts:["v 变大，T 变大","v 变小，T 变大","v 变小，T 变小"],ans:1,exp:"高轨低速大周期：半径 r 越大，线速度 v=√(GM÷r) 越小，周期 T 越大。"},
+    transformer:{ask:"🔮 先预测：理想变压器副线圈所接用电器增多（负载电阻变小），原线圈输入功率会？",opts:["不变","增大","减小"],ans:1,exp:"副线圈电压不变、总阻减小导致输出功率增大，理想变压器输入功率跟随同步增大。"},
+    transmission:{ask:"🔮 先预测：远距离输电输送总功率不变，若把输电电压提高 5 倍，线损功率变为原来的？",opts:["1/5","1/25","1/10"],ans:1,exp:"由 I=P÷U，电流降为 1/5，由 P_损=I²R 得线损降为原来的 1/25！"},
+    momentum:{ask:"🔮 先预测：碰撞中垫上缓冲海绵延长作用时间 Δt，平均冲击力 F 会怎么变？",opts:["增大","减小","不变"],ans:1,exp:"动量变化 Δp 相同，由 F=Δp÷Δt，延长作用时间可显著减小平均冲击力。"},
+    micrometer:{ask:"🔮 先预测：螺旋测微器读数时，精确度能读到小数点后几位（单位 mm）？",opts:["1 位（0.1 mm）","2 位（0.01 mm）","3 位（0.001 mm）"],ans:2,exp:"螺旋测微器主尺 0.5 mm 刻度配合 50 格可动套筒再估读一位，精确到 0.001 mm！"}
+  };
+
+  /* 交互调参滑块定义 */
+  var SLIDERS={
+    projectile:[{k:"v0",l:"初速度 v₀",min:2,max:12,step:1,u:"m/s"},{k:"h",l:"高度 h",min:0.8,max:5.0,step:0.2,u:"m"}],
+    incline:[{k:"ang",l:"倾角 θ",min:15,max:60,step:5,u:"°"},{k:"h",l:"高度 h",min:0.8,max:4.0,step:0.2,u:"m"}],
+    belt:[{k:"v",l:"带速 v",min:1,max:6,step:0.5,u:"m/s"},{k:"mu",l:"摩擦因数 μ",min:0.1,max:0.6,step:0.05,u:""},{k:"L",l:"带长 L",min:2,max:6,step:0.5,u:"m"}],
+    collision:[{k:"m1",l:"质量 m₁",min:1,max:6,step:1,u:"kg"},{k:"v1",l:"初速 v₁",min:2,max:8,step:1,u:"m/s"},{k:"m2",l:"质量 m₂",min:1,max:6,step:1,u:"kg"}],
+    shm:[{k:"A",l:"振幅 A",min:0.05,max:0.30,step:0.05,u:"m"},{k:"T",l:"周期 T",min:0.4,max:2.0,step:0.2,u:"s"}],
+    wave:[{k:"lam",l:"波长 λ",min:2,max:8,step:1,u:"m"},{k:"T",l:"周期 T",min:0.1,max:1.0,step:0.1,u:"s"}],
+    rod:[{k:"B",l:"磁场 B",min:0.2,max:1.0,step:0.1,u:"T"},{k:"v",l:"速度 v",min:1,max:6,step:0.5,u:"m/s"},{k:"R",l:"电阻 R",min:0.2,max:2.0,step:0.2,u:"Ω"}],
+    efield:[{k:"U1",l:"加速电压 U₁",min:200,max:1000,step:100,u:"V"},{k:"U2",l:"偏转电压 U₂",min:20,max:200,step:20,u:"V"}],
+    lift:[{k:"m",l:"质量 m",min:30,max:90,step:5,u:"kg"},{k:"a",l:"加速度 a(负向上)",min:-4,max:4,step:1,u:"m/s²"}],
+    car:[{k:"P",l:"功率 P(W)",min:20000,max:100000,step:10000,u:"W"},{k:"f",l:"阻力 f",min:1000,max:4000,step:500,u:"N"}],
+    pulley:[{k:"ang",l:"斜面角 θ",min:0,max:60,step:15,u:"°"},{k:"m1",l:"物块 m₁",min:1,max:5,step:1,u:"kg"},{k:"m2",l:"悬挂 m₂",min:1,max:5,step:1,u:"kg"}],
+    circuit:[{k:"E",l:"电动势 E",min:6,max:24,step:3,u:"V"},{k:"r",l:"内阻 r",min:0.5,max:3.0,step:0.5,u:"Ω"},{k:"R1",l:"定阻 R₁",min:1,max:8,step:1,u:"Ω"}],
+    refraction:[{k:"n",l:"折射率 n",min:1.2,max:2.0,step:0.1,u:""},{k:"i0",l:"最大入射角",min:20,max:75,step:5,u:"°"}],
+    capacitor:[{k:"U",l:"电压 U",min:5,max:30,step:5,u:"V"},{k:"d1",l:"末间距 d₁",min:0.03,max:0.08,step:0.01,u:"m"}],
+    lorentz:[{k:"v",l:"速率 v",min:1e6,max:4e6,step:0.5e6,u:"m/s"},{k:"B",l:"磁感应强度 B",min:0.2,max:1.0,step:0.1,u:"T"}],
+    decay:[{k:"m0",l:"初质量 m₀",min:2,max:16,step:2,u:"g"},{k:"T",l:"半衰期 T",min:2,max:10,step:1,u:"天"}],
+    friction:[{k:"m",l:"质量 m",min:1,max:5,step:1,u:"kg"},{k:"mu",l:"摩擦因数 μ",min:0.1,max:0.6,step:0.05,u:""}],
+    vector:[{k:"f1",l:"分力 F₁",min:2,max:12,step:1,u:"N"},{k:"f2",l:"分力 F₂",min:2,max:12,step:1,u:"N"}],
+    ampere:[{k:"B",l:"磁场 B",min:0.2,max:1.0,step:0.1,u:"T"},{k:"I",l:"电流 I",min:1,max:6,step:0.5,u:"A"},{k:"L",l:"长度 L",min:0.2,max:1.2,step:0.1,u:"m"}],
+    gas:[{k:"T2",l:"末温度 T₂",min:320,max:600,step:20,u:"K"},{k:"p",l:"压强 p",min:50000,max:200000,step:50000,u:"Pa"}],
+    momentum:[{k:"v1",l:"初速 v₁",min:2,max:12,step:1,u:"m/s"},{k:"v2",l:"弹速 v₂",min:2,max:10,step:1,u:"m/s"}]
+  };
+
+  var cur=null,raf=0,last=0;
+
+  function getBaseCfg(id){
+    if(MAP[id]) return MAP[id];
+    var q=(window.PhysEngine&&window.PhysEngine.getQuestion)?window.PhysEngine.getQuestion(id):null;
+    return (q&&q.animCfg)?q.animCfg:null;
+  }
+
+  function has(id){return !!getBaseCfg(id);}
+
+  function cloneCfg(c){
+    var o={}; for(var k in c){ if(c.hasOwnProperty(k)) o[k]=c[k]; } return o;
+  }
+
+  function formatParamVal(sl, v){
+    if(sl.k==="v" && sl.max>=1e6) return (Number(v)/1e6).toFixed(1)+"×10⁶";
+    if(sl.k==="p" && sl.max>=1e4) return (Number(v)/1e5).toFixed(1)+"×10⁵";
+    return Number(v)+(sl.u?" "+sl.u:"");
+  }
+
+  function slidersHtml(cfg){
+    if(!cfg) return "";
+    if(cfg.type==="circuit" && cfg.mode!=="dyn") return "";
+    if(cfg.type==="vector" && cfg.coulomb) return "";
+    var list=SLIDERS[cfg.type];
+    var extra="";
+    if(cfg.type==="collision"){
+      extra='<div class="anim-sl-row"><label>碰撞类型</label><button class="btn sm '+(cfg.elastic?"primary":"")+'" style="flex:1;min-height:32px" onclick="PhysAnim.toggleFlag(\'elastic\')">'+(cfg.elastic?"弹性碰撞（点击切换）":"完全非弹性（点击切换）")+'</button></div>';
+    }
+    if(cfg.type==="refraction"){
+      extra='<div class="anim-sl-row"><label>传播方向</label><button class="btn sm '+(cfg.out?"primary":"")+'" style="flex:1;min-height:32px" onclick="PhysAnim.toggleFlag(\'out\')">'+(cfg.out?"玻璃 → 空气（可全反射）":"空气 → 玻璃")+'</button></div>';
+    }
+    if((!list||!list.length)&&!extra) return "";
+    var rows=(list||[]).map(function(sl){
+      var v=(cfg[sl.k]!==undefined)?cfg[sl.k]:sl.min;
+      return '<div class="anim-sl-row"><label>'+sl.l+'</label>'+
+        '<input type="range" min="'+sl.min+'" max="'+sl.max+'" step="'+sl.step+'" value="'+v+'" oninput="PhysAnim.setParam(\''+sl.k+'\',this.value)">'+
+        '<span data-pv="'+sl.k+'">'+formatParamVal(sl,v)+'</span></div>';
+    }).join("")+extra;
+    return '<div class="anim-sliders"><div class="anim-sliders-hd"><span>🎛 实时参数探究（拖动即重算物理量）</span>'+
+      '<button class="btn sm ghost" style="min-height:28px;padding:2px 8px" onclick="PhysAnim.resetParams()">↺ 原题参数</button></div>'+rows+'</div>';
+  }
+
+  function predictHtml(cfg){
+    var p=cfg?PREDICTS[cfg.type]:null;
+    if(!p) return "";
+    return '<div class="anim-predict" id="anim-predict">'+
+      '<div class="anim-predict-q">'+p.ask+'</div>'+
+      '<div class="anim-predict-opts">'+p.opts.map(function(o,idx){
+        return '<button type="button" data-pidx="'+idx+'" onclick="PhysAnim.pickPredict('+idx+')">'+o+'</button>';
+      }).join("")+'</div>'+
+      '<div class="mini-note" id="anim-predict-fb" style="margin-top:6px">选好预测后立即开始播放验证；<a href="javascript:void(0)" onclick="PhysAnim.skipPredict()" style="color:var(--primary)">跳过预测直接看</a></div>'+
+    '</div>';
+  }
+
+  function html(id){
+    var cfg=getBaseCfg(id);
+    if(!cfg) return '<div class="center-empty">这道题暂无动态演示</div>';
+    return '<div class="anim-box">'+
+      predictHtml(cfg)+
+      '<div class="anim-stage" id="anim-stage"></div>'+
+      '<div class="anim-readout" id="anim-readout"></div>'+
+      '<div class="anim-ctrl">'+
+        '<button class="anim-btn" id="anim-play" onclick="PhysAnim.toggle()" aria-label="播放或暂停">▶</button>'+
+        '<input type="range" id="anim-seek" min="0" max="1000" value="0" oninput="PhysAnim.seek(this.value)" aria-label="播放进度">'+
+        '<button class="anim-btn" id="anim-spd" onclick="PhysAnim.speed()" aria-label="播放速度">1×</button>'+
+        '<button class="anim-btn" id="anim-reset" onclick="PhysAnim.reset()" aria-label="重播">↺</button>'+
+      '</div>'+
+      '<div id="anim-sliders-slot">'+slidersHtml(cfg)+'</div>'+
+      '<div class="mini-note" id="anim-note"></div>'+
+    '</div>';
+  }
+
+  function redrawScene(){
+    if(!cur) return;
+    var stage=document.getElementById("anim-stage");
+    if(!stage) return;
+    stage.innerHTML='<svg class="anim-svg" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img">'+AR+cur.m.draw(cur.cfg)+'</svg>';
+    var refs={},nodes=stage.querySelectorAll("[data-k]");
+    for(var i=0;i<nodes.length;i++) refs[nodes[i].getAttribute("data-k")]=nodes[i];
+    cur.refs=refs;
+    cur.dur=cur.m.dur(cur.cfg);
+    var r0=cur.m.read(cur.m.step(0,cur.cfg),cur.cfg),cells=[];
+    for(var j=0;j<r0.length;j++) cells.push('<div class="anim-cell"><b data-r="'+j+'">'+r0[j][1]+'</b><span>'+r0[j][0]+'</span></div>');
+    if(cur.readout) cur.readout.innerHTML=cells.join("");
+    cur.readEls=cur.readout?cur.readout.querySelectorAll("[data-r]"):[];
+  }
+
+  function mount(id){
+    stop();
+    var base=getBaseCfg(id);
+    var cfg=base?cloneCfg(base):null, m=cfg?MODELS[cfg.type]:null;
+    if(!cfg||!m) return;
+    var hasPredict=!!PREDICTS[cfg.type];
+    cur={id:id,baseCfg:cloneCfg(base),cfg:cfg,m:m,dur:m.dur(cfg),t:0,speed:1,playing:!hasPredict,predicted:!hasPredict,refs:{},
+      readout:document.getElementById("anim-readout"),seek:document.getElementById("anim-seek"),
+      note:document.getElementById("anim-note")};
+    redrawScene();
+    if(cur.note) cur.note.textContent="先用上方问题预测物理规律，再拖动滑块改参数对比结果！";
+    paint();
+    last=0;
+    if(cur.playing) raf=requestAnimationFrame(loop);
+  }
+
+  function pickPredict(idx){
+    if(!cur) return;
+    var p=PREDICTS[cur.cfg.type]; if(!p) return;
+    cur.predicted=true;
+    var box=document.getElementById("anim-predict");
+    if(box){
+      var btns=box.querySelectorAll("button[data-pidx]");
+      for(var i=0;i<btns.length;i++){
+        btns[i].disabled=true;
+        if(i===p.ans) btns[i].className="ok";
+        else if(i===idx) btns[i].className="no";
+      }
+      var fb=document.getElementById("anim-predict-fb");
+      if(fb) fb.innerHTML=(idx===p.ans?'<b style="color:var(--ok)">✅ 直觉准确！</b> ':'<b style="color:var(--err)">💡 直觉纠偏：</b> ')+p.exp;
+    }
+    cur.t=0; cur.playing=true; last=0;
+    if(!raf) raf=requestAnimationFrame(loop);
+    paint();
+  }
+
+  function skipPredict(){
+    if(!cur) return;
+    cur.predicted=true;
+    var box=document.getElementById("anim-predict");
+    if(box) box.style.display="none";
+    cur.playing=true; last=0;
+    if(!raf) raf=requestAnimationFrame(loop);
+    paint();
+  }
+
+  function setParam(key, val){
+    if(!cur) return;
+    cur.cfg[key]=Number(val);
+    var sls=SLIDERS[cur.cfg.type]||[];
+    for(var i=0;i<sls.length;i++){
+      if(sls[i].k===key){
+        var el=document.querySelector('[data-pv="'+key+'"]');
+        if(el) el.textContent=formatParamVal(sls[i], cur.cfg[key]);
+      }
+    }
+    cur.t=0; cur.playing=true; last=0;
+    redrawScene();
+    paint();
+    if(!raf) raf=requestAnimationFrame(loop);
+  }
+
+  function toggleFlag(key){
+    if(!cur) return;
+    cur.cfg[key]=!cur.cfg[key];
+    var slSlot=document.getElementById("anim-sliders-slot");
+    if(slSlot) slSlot.innerHTML=slidersHtml(cur.cfg);
+    cur.t=0; cur.playing=true; last=0;
+    redrawScene();
+    paint();
+    if(!raf) raf=requestAnimationFrame(loop);
+  }
+
+  function resetParams(){
+    if(!cur||!cur.baseCfg) return;
+    cur.cfg=cloneCfg(cur.baseCfg);
+    var slSlot=document.getElementById("anim-sliders-slot");
+    if(slSlot) slSlot.innerHTML=slidersHtml(cur.cfg);
+    cur.t=0; cur.playing=true; last=0;
+    redrawScene();
+    paint();
+    if(!raf) raf=requestAnimationFrame(loop);
+  }
+
+  function paint(){
+    if(!cur) return;
+    var s=cur.m.step(cur.t,cur.cfg);
+    var set=function(k,o){var el=cur.refs[k];if(!el)return;for(var a in o){if(o.hasOwnProperty(a))el.setAttribute(a,o[a]);}};
+    cur.m.pose(s,cur.cfg,set);
+    var rows=cur.m.read(s,cur.cfg);
+    for(var i=0;i<rows.length&&i<cur.readEls.length;i++) cur.readEls[i].textContent=rows[i][1];
+    if(cur.seek) cur.seek.value=String(Math.round(cur.t/Math.max(0.01,cur.dur)*1000));
+    var pb=document.getElementById("anim-play");
+    if(pb) pb.textContent=cur.playing?"⏸":"▶";
+  }
+
+  function loop(ts){
+    if(!cur){raf=0;return;}
+    if(!last) last=ts;
+    var dt=(ts-last)/1000; last=ts;
+    if(dt>0.12) dt=0.12;
+    if(cur.playing){
+      cur.t+=dt*cur.speed;
+      if(cur.t>=cur.dur){cur.t=cur.dur;cur.playing=false;}
+    }
+    paint();
+    if(cur.playing) raf=requestAnimationFrame(loop); else raf=0;
+  }
+
+  function stop(){if(raf){cancelAnimationFrame(raf);raf=0;}cur=null;last=0;}
+
+  function toggle(){
+    if(!cur) return;
+    if(!cur.playing&&cur.t>=cur.dur-0.001) cur.t=0;
+    cur.playing=!cur.playing; last=0;
+    if(cur.playing&&!raf) raf=requestAnimationFrame(loop);
+    paint();
+  }
+  function seek(v){
+    if(!cur) return;
+    cur.playing=false;
+    cur.t=Math.max(0,Math.min(cur.dur,Number(v)/1000*cur.dur));
+    paint();
+  }
+  function speed(){
+    if(!cur) return;
+    cur.speed=cur.speed===1?0.5:(cur.speed===0.5?2:1);
+    var b=document.getElementById("anim-spd"); if(b) b.textContent=cur.speed+"×";
+  }
+  function reset(){
+    if(!cur) return;
+    cur.t=0;cur.playing=true;last=0;
+    if(!raf) raf=requestAnimationFrame(loop);
+    paint();
+  }
+
+  window.PhysAnim={has:has,html:html,mount:mount,stop:stop,toggle:toggle,seek:seek,speed:speed,reset:reset,
+    pickPredict:pickPredict,skipPredict:skipPredict,setParam:setParam,toggleFlag:toggleFlag,resetParams:resetParams,
+    MAP:MAP,PREDICTS:PREDICTS,SLIDERS:SLIDERS};
+@@@ END

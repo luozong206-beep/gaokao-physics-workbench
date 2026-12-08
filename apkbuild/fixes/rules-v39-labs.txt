@@ -1,0 +1,1101 @@
+@@@ RULE labs-v39-css
+@@@ FROM
+  /* 窄屏公式允许换行，避免长公式必须横向拖动才看得全 */
+  @media (max-width:430px){
+    .eq-render{white-space:normal;line-height:2.05}
+    .eq-box{padding:10px}
+  }
+</style>
+</head>
+@@@ TO
+  /* 窄屏公式允许换行，避免长公式必须横向拖动才看得全 */
+  @media (max-width:430px){
+    .eq-render{white-space:normal;line-height:2.05}
+    .eq-box{padding:10px}
+  }
+  /* ===== v3.9 创新实验室 / 把握度 / 提示 / 受力画图 / ROI ===== */
+  .conf-row{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .conf-row .lbl{font-size:12px;color:var(--muted);margin-right:2px}
+  .conf-btn{border:1px solid var(--border);background:var(--card-alt);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:650;min-height:34px;color:var(--fg)}
+  .conf-btn.on{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
+  .conf-btn.guess.on{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+  .hint-box{margin-top:9px;padding:9px 11px;background:var(--accent-soft);border:1px dashed var(--accent);border-radius:10px;font-size:12.5px;line-height:1.65}
+  .hint-tier{padding:4px 0;border-bottom:1px dashed rgba(180,83,9,.22)}
+  .hint-tier:last-child{border-bottom:none}
+  .miscon-box{margin-top:8px;padding:8px 10px;background:var(--err-soft);border-left:3px solid var(--err);border-radius:8px;font-size:12.5px;line-height:1.6}
+  .prereq-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;margin:3px 4px 3px 0;border-radius:999px;font-size:12px;border:1px solid var(--border);background:var(--card-alt);cursor:pointer}
+  .prereq-chip.weak{background:var(--err-soft);border-color:var(--err);color:var(--err);font-weight:700}
+  .prereq-chip.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+  .lab-cv{display:block;width:100%;height:180px;background:var(--card-alt);border:1px solid var(--border);border-radius:10px}
+  .fbd-stage{display:block;width:100%;max-width:360px;margin:0 auto;background:var(--card-alt);border:1px solid var(--border);border-radius:12px;touch-action:none;-webkit-user-select:none;user-select:none}
+  .fbd-palette{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+  .fbd-chip{padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--card-alt);font-size:12px;font-weight:650;min-height:34px}
+  .fbd-chip.on{background:var(--primary);color:var(--primary-fg);border-color:transparent}
+  .fbd-chip.trap{border-style:dashed}
+  .flaw-step{padding:10px 11px;margin:7px 0;border-radius:10px;border:1px solid var(--border);background:var(--card-alt);cursor:pointer;font-size:13px;line-height:1.65;transition:border-color .15s}
+  .flaw-step.picked{border-color:var(--primary);background:var(--primary-soft)}
+  .flaw-step.ok{border-color:var(--ok);background:var(--ok-soft)}
+  .flaw-step.bad{border-color:var(--err);background:var(--err-soft)}
+  .tts-bar{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:11px;background:var(--primary-soft);border:1px solid var(--primary);margin-bottom:10px;flex-wrap:wrap}
+  .step-box{border:1px solid var(--border);border-radius:10px;padding:9px 11px;margin:7px 0;background:var(--card-alt)}
+  .step-box-hd{font-size:12px;font-weight:750;color:var(--primary);margin-bottom:5px;display:flex;justify-content:space-between}
+  .mic-btn{border:1px solid var(--border);background:var(--card-alt);border-radius:9px;min-width:38px;min-height:38px;padding:0 9px;font-size:14px;flex-shrink:0}
+</style>
+</head>
+@@@ END
+
+@@@ RULE labs-v39-modules
+@@@ FROM
+  const UI={
+    ready:false, tab:"home",
+    tb:{mode:"shelf",bookId:null,unitId:null,kpId:null,q:""},
+    lab:{mode:"list",expId:null,formulaCat:"全部",expCat:"全部",hbId:null},
+    prac:{filter:{type:"",diff:0,kpId:"",real:false},list:null,q:"",page:1},
+    nav:[], session:null, sheet:null, toastTimer:null, lastBackAt:0, aiBuf:"", aiHist:null,
+    flash:{cat:0,idx:0,flipped:false},
+    hbFlipped:false
+  };
+@@@ TO
+  const PhysGen=global.PhysGen, PhysStore=S, PhysAI=global.PhysAI;
+  const UI={
+    ready:false, tab:"home",
+    tb:{mode:"shelf",bookId:null,unitId:null,kpId:null,q:""},
+    lab:{mode:"list",expId:null,formulaCat:"全部",expCat:"全部",hbId:null,
+      sensorExp:"elevator",expSimId:"tape_diff",meterKind:"micrometer"},
+    prac:{filter:{type:"",diff:0,kpId:"",real:false},list:null,q:"",page:1},
+    nav:[], session:null, sheet:null, toastTimer:null, lastBackAt:0, aiBuf:"", aiHist:null,
+    flash:{cat:0,idx:0,flipped:false},
+    hbFlipped:false,
+    tts:{playing:false,rate:1.0,idx:0,total:0,label:""}
+  };
+
+  /* ==================== 1. 听物理（TTS 语音随身听 + 语音输入） ==================== */
+  const PhysAudio=(function(){
+    let queue=[], idx=0, timer=null;
+    function toSpeakable(raw){
+      let s=String(raw||"");
+      s=s.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g,"$2分之$1");
+      s=s.replace(/\\sqrt\{([^}]+)\}/g,"根号$1");
+      s=s.replace(/√\(([^)]+)\)/g,"根号$1");
+      s=s.replace(/½/g,"二分之一").replace(/⅓/g,"三分之一").replace(/¼/g,"四分之一");
+      s=s.replace(/v_\{?0\}?|v₀/g,"初速度 v 零");
+      s=s.replace(/\^2|²/g,"的平方").replace(/\^3|³/g,"的三次方");
+      s=s.replace(/m\/s²|m\/s\^2/g,"米每二次方秒").replace(/m\/s/g,"米每秒");
+      s=s.replace(/Δ/g,"德尔塔").replace(/μ/g,"缪").replace(/ω/g,"欧米伽").replace(/θ/g,"西塔").replace(/α/g,"阿尔法").replace(/β/g,"贝塔").replace(/π/g,"派").replace(/Ω/g,"欧姆");
+      s=s.replace(/→/g,"变为").replace(/÷/g,"除以").replace(/×/g,"乘").replace(/[\\${}_^]/g," ");
+      return s.replace(/\s+/g," ").trim();
+    }
+    function updateUi(){
+      const st=document.getElementById("tts-status");
+      if(st) st.textContent=UI.tts.playing?("正在播报 "+UI.tts.idx+"/"+UI.tts.total+" · "+UI.tts.label):"点击播放「听物理」随身听";
+      const pb=document.getElementById("tts-play-btn");
+      if(pb) pb.textContent=UI.tts.playing?"⏹ 停止":"🔊 听讲解";
+    }
+    function speakOne(text){
+      const spk=toSpeakable(text);
+      if(!spk){ next(); return; }
+      if(global.PhysNative&&global.PhysNative.speakText){
+        global.PhysNative.speakText(spk,UI.tts.rate||1.0);
+        return;
+      }
+      if(typeof speechSynthesis!=="undefined"&&typeof SpeechSynthesisUtterance!=="undefined"){
+        try{
+          speechSynthesis.cancel();
+          const u=new SpeechSynthesisUtterance(spk);
+          u.lang="zh-CN"; u.rate=UI.tts.rate||1.0;
+          u.onend=()=>{ if(UI.tts.playing) next(); };
+          u.onerror=()=>{ if(UI.tts.playing) next(); };
+          speechSynthesis.speak(u);
+          return;
+        }catch(_){}
+      }
+      // 无 TTS 环境兜底定时演示进度
+      clearTimeout(timer);
+      timer=setTimeout(()=>{ if(UI.tts.playing) next(); },2400);
+    }
+    function next(){
+      if(!UI.tts.playing) return;
+      idx++;
+      if(idx>=queue.length){ stop(); toast("播报完毕"); return; }
+      UI.tts.idx=idx+1; UI.tts.label=queue[idx].label||"";
+      updateUi();
+      speakOne(queue[idx].text);
+    }
+    function startList(items,title){
+      stop();
+      queue=(items||[]).filter(x=>x&&x.text);
+      if(!queue.length){ toast("暂无可播报内容"); return; }
+      idx=0;
+      UI.tts.playing=true; UI.tts.idx=1; UI.tts.total=queue.length; UI.tts.label=title||queue[0].label||"";
+      updateUi();
+      speakOne(queue[0].text);
+    }
+    function stop(){
+      clearTimeout(timer); timer=null;
+      UI.tts.playing=false;
+      try{ if(global.PhysNative&&global.PhysNative.stopSpeak) global.PhysNative.stopSpeak(); }catch(_){}
+      try{ if(typeof speechSynthesis!=="undefined") speechSynthesis.cancel(); }catch(_){}
+      updateUi();
+    }
+    function cycleRate(){
+      const rates=[1.0,1.25,1.5,0.8];
+      const cur=(rates.indexOf(UI.tts.rate)+1)%rates.length;
+      UI.tts.rate=rates[cur];
+      const rb=document.getElementById("tts-rate-btn");
+      if(rb) rb.textContent=UI.tts.rate+"×";
+      if(UI.tts.playing&&queue[idx]) speakOne(queue[idx].text);
+    }
+    global.__ttsState=function(state){
+      if(state==="done"&&UI.tts.playing) next();
+      else if(state==="error"&&UI.tts.playing) stop();
+    };
+    function voiceInput(targetId){
+      if(global.PhysNative&&global.PhysNative.startVoiceInput){
+        global.PhysNative.startVoiceInput(targetId);
+        return;
+      }
+      const SR=global.SpeechRecognition||global.webkitSpeechRecognition;
+      if(!SR){ toast("当前浏览器不支持语音识别，请直接文字输入（APK 内可调起系统语音）"); return; }
+      try{
+        const rec=new SR(); rec.lang="zh-CN"; rec.interimResults=false;
+        toast("请开始说话…",3000);
+        rec.onresult=e=>{
+          const tx=(e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript)||"";
+          if(tx) global.__voiceResult(targetId,tx);
+        };
+        rec.onerror=()=>toast("未识别到语音");
+        rec.start();
+      }catch(_){ toast("无法启动麦克风语音识别"); }
+    }
+    global.__voiceResult=function(targetId,text){
+      const el=document.getElementById(targetId);
+      if(!el||!text) return;
+      el.value=(el.value?(el.value+" "):"")+text;
+      try{ el.dispatchEvent(new Event("input",{bubbles:true})); }catch(_){}
+      toast("已填入语音识别内容");
+    };
+    return {toSpeakable,startList,stop,cycleRate,voiceInput,updateUi};
+  })();
+
+  /* ==================== 2. 手机传感器实验室 ==================== */
+  const SensorLab=(function(){
+    let active=false, simMode=false, simTimer=null, buf=[], t0=0;
+    let audioActive=false, webAudioCtx=null, webAudioStream=null, webAudioRaf=0;
+    let lastAudio={db:-60,hz:0,bins:new Array(16).fill(0),wave:new Array(64).fill(0)};
+    let elevMass=50, pendLenCm=40, fallHeightCm=40;
+
+    function stopAll(){
+      active=false; simMode=false; audioActive=false;
+      clearInterval(simTimer); simTimer=null;
+      if(webAudioRaf && typeof cancelAnimationFrame==="function") cancelAnimationFrame(webAudioRaf);
+      webAudioRaf=0;
+      try{ if(global.PhysNative&&global.PhysNative.stopSensor) global.PhysNative.stopSensor(); }catch(_){}
+      try{ if(global.PhysNative&&global.PhysNative.stopAudioMonitor) global.PhysNative.stopAudioMonitor(); }catch(_){}
+      try{ global.removeEventListener("devicemotion",onBrowserMotion); }catch(_){}
+      try{ global.removeEventListener("deviceorientation",onBrowserOrient); }catch(_){}
+      try{ if(webAudioStream) webAudioStream.getTracks().forEach(t=>t.stop()); webAudioStream=null; }catch(_){}
+      try{ if(webAudioCtx) webAudioCtx.close(); webAudioCtx=null; }catch(_){}
+      updateBtn();
+    }
+
+    function updateBtn(){
+      const b=document.getElementById("sen-toggle-btn");
+      if(b) b.textContent=(active||audioActive)?(simMode?"⏹ 停止模拟":"⏹ 停止采集"):"▶ 开启真实传感器";
+    }
+
+    function pushSample(tMs,ax,ay,az,gx,gy,gz,linZ){
+      if(!active) return;
+      if(!t0) t0=tMs;
+      const t=(tMs-t0)/1000;
+      const amag=Math.sqrt(ax*ax+ay*ay+az*az);
+      buf.push({t,ax,ay,az,gx,gy,gz,linZ,amag});
+      if(buf.length>180) buf.shift();
+      drawCanvas();
+      updateMetrics();
+    }
+
+    global.__sensorSample=function(t,ax,ay,az,gx,gy,gz,linZ){ pushSample(t,ax,ay,az,gx,gy,gz,linZ); };
+    global.__audioSample=function(db,hz,binsJson,waveJson){
+      try{
+        lastAudio={db:Number(db)||-60,hz:Number(hz)||0,bins:JSON.parse(binsJson||"[]"),wave:JSON.parse(waveJson||"[]")};
+        drawAudioCanvas();
+        updateMetrics();
+      }catch(_){}
+    };
+    global.__audioPerm=function(ok){
+      if(ok){ toast("麦克风已授权，正在启动声学分析…"); startReal(); }
+      else toast("未授予麦克风权限，可使用上方「模拟标准音测试」");
+    };
+    global.__sensorPaused=function(){
+      if(!simMode){ active=false; audioActive=false; updateBtn(); }
+    };
+
+    function onBrowserMotion(e){
+      const ag=e.accelerationIncludingGravity||{x:0,y:0,z:9.8};
+      const a=e.acceleration||{x:0,y:0,z:0};
+      const rr=e.rotationRate||{alpha:0,beta:0,gamma:0};
+      pushSample(Date.now(),Number(ag.x)||0,Number(ag.y)||0,Number(ag.z)||9.8,
+        (Number(rr.beta)||0)*Math.PI/180,(Number(rr.gamma)||0)*Math.PI/180,(Number(rr.alpha)||0)*Math.PI/180,Number(a.z)||0);
+    }
+    function onBrowserOrient(e){ /* 仅保底激活 */ }
+
+    function startReal(){
+      stopAll();
+      buf=[]; t0=0; simMode=false;
+      const exp=UI.lab.sensorExp||"elevator";
+      if(exp==="acoustic"){
+        audioActive=true; updateBtn();
+        if(global.PhysNative&&global.PhysNative.startAudioMonitor){
+          const ok=global.PhysNative.startAudioMonitor();
+          if(!ok){ audioActive=false; updateBtn(); toast("请在系统弹窗允许麦克风权限后再点一次"); }
+          return;
+        }
+        if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+          navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{
+            webAudioStream=stream;
+            const AC=global.AudioContext||global.webkitAudioContext;
+            webAudioCtx=new AC();
+            const src=webAudioCtx.createMediaStreamSource(stream);
+            const an=webAudioCtx.createAnalyser(); an.fftSize=2048;
+            src.connect(an);
+            const td=new Float32Array(an.fftSize), fd=new Uint8Array(an.frequencyBinCount);
+            const tick=()=>{
+              if(!audioActive) return;
+              an.getFloatTimeDomainData(td);
+              an.getByteFrequencyData(fd);
+              let sum=0; for(let i=0;i<td.length;i++) sum+=td[i]*td[i];
+              const rms=Math.sqrt(sum/td.length);
+              const db=rms>1e-6?20*Math.log10(rms):-80;
+              let maxI=1, maxV=0;
+              const sr=webAudioCtx.sampleRate||44100;
+              for(let i=2;i<fd.length/2;i++){ if(fd[i]>maxV){ maxV=fd[i]; maxI=i; } }
+              const hz=maxV>25?(maxI*sr/an.fftSize):0;
+              const bins=[]; for(let b=0;b<16;b++){ bins.push((fd[Math.min(fd.length-1,2+b*6)]||0)/255); }
+              const wave=[]; const step=Math.floor(td.length/64);
+              for(let w=0;w<64;w++) wave.push(td[w*step]||0);
+              lastAudio={db,hz,bins,wave};
+              drawAudioCanvas(); updateMetrics();
+              if(typeof requestAnimationFrame==="function") webAudioRaf=requestAnimationFrame(tick);
+            };
+            tick();
+          }).catch(()=>{ audioActive=false; updateBtn(); toast("无法访问麦克风，请用下方模拟测试音体验"); });
+          return;
+        }
+        audioActive=false; updateBtn();
+        toast("当前环境不支持麦克风实时采集，请用下方「模拟声波测试」");
+        return;
+      }
+
+      active=true; updateBtn();
+      if(global.PhysNative&&global.PhysNative.startSensor){
+        const mode=(exp==="pendulum"?"gyro":"accel");
+        global.PhysNative.startSensor(mode,35);
+        return;
+      }
+      if(typeof DeviceMotionEvent!=="undefined"){
+        if(typeof DeviceMotionEvent.requestPermission==="function"){
+          DeviceMotionEvent.requestPermission().then(st=>{
+            if(st==="granted") global.addEventListener("devicemotion",onBrowserMotion);
+            else { active=false; updateBtn(); toast("未授予动作传感器权限"); }
+          }).catch(()=>{ active=false; updateBtn(); });
+        }else{
+          global.addEventListener("devicemotion",onBrowserMotion);
+          toast("已开启网页传感器采集（若桌面无传感器可点「模拟实测波形」）");
+        }
+      }else{
+        active=false; updateBtn();
+        toast("当前设备无运动传感器，请点击「模拟实测波形」");
+      }
+    }
+
+    function startSim(){
+      stopAll();
+      buf=[]; t0=Date.now(); simMode=true;
+      const exp=UI.lab.sensorExp||"elevator";
+      if(exp==="acoustic"){
+        audioActive=true; updateBtn();
+        const freqs=[440, 523.3, 659.3, 880];
+        let step=0;
+        simTimer=setInterval(()=>{
+          if(!audioActive) return;
+          step++;
+          const f=freqs[Math.floor(step/30)%freqs.length];
+          const bins=[];
+          for(let b=0;b<16;b++){
+            const bf=60*Math.pow(3600/60,(b+0.5)/16);
+            const dist=Math.abs(Math.log2(bf/f));
+            bins.push(Math.max(0.05,Math.min(1,Math.exp(-dist*dist*12)+Math.random()*0.06)));
+          }
+          const wave=[];
+          for(let i=0;i<64;i++) wave.push(Math.sin(2*Math.PI*f*(i/16000)+step*0.3)*0.65);
+          lastAudio={db:-18.4+Math.sin(step*0.2)*1.2,hz:f,bins,wave};
+          drawAudioCanvas(); updateMetrics();
+        },70);
+        return;
+      }
+      active=true; updateBtn();
+      simTimer=setInterval(()=>{
+        const now=Date.now();
+        const dt=(now-t0)/1000;
+        if(exp==="elevator"){
+          const cyc=dt%9.0;
+          let az=0;
+          if(cyc>1.0&&cyc<3.2) az=2.2*Math.sin(Math.PI*(cyc-1.0)/2.2);
+          else if(cyc>5.0&&cyc<7.2) az=-2.2*Math.sin(Math.PI*(cyc-5.0)/2.2);
+          pushSample(now,0.05,0.05,9.8+az,0,0,0,az);
+        }else if(exp==="pendulum"){
+          const L=Math.max(0.15,pendLenCm/100);
+          const T=2*Math.PI*Math.sqrt(L/9.80), w=2*Math.PI/T;
+          const gx=1.4*Math.exp(-dt*0.03)*Math.cos(w*dt);
+          pushSample(now,0.2*Math.sin(w*dt),0,9.8,gx,0,0,0);
+        }else if(exp==="freefall"){
+          const cyc=dt%4.5;
+          const tFall=Math.sqrt(2*(fallHeightCm/100)/9.80);
+          let az=9.8;
+          if(cyc>1.2&&cyc<1.2+tFall) az=0.25+Math.random()*0.2;
+          else if(cyc>=1.2+tFall&&cyc<1.2+tFall+0.18) az=24.0;
+          pushSample(now,0,0,az,0,0,0,az-9.8);
+        }
+      },40);
+    }
+
+    function analyzePendulum(){
+      const crossings=[];
+      for(let i=1;i<buf.length;i++){
+        if(buf[i-1].gx<0 && buf[i].gx>=0) crossings.push(buf[i].t);
+      }
+      if(crossings.length<2) return null;
+      const periods=[];
+      for(let j=1;j<crossings.length;j++){
+        const p=crossings[j]-crossings[j-1];
+        if(p>0.35&&p<4.5) periods.push(p);
+      }
+      if(!periods.length) return null;
+      const T=periods.reduce((a,b)=>a+b,0)/periods.length;
+      const L=pendLenCm/100;
+      const g=4*Math.PI*Math.PI*L/(T*T);
+      const err=Math.abs(g-9.80)/9.80*100;
+      return {T,g,err,n:periods.length};
+    }
+
+    function analyzeFreefall(){
+      let inFall=false, startT=0, bestDt=0, peakA=0;
+      for(let i=0;i<buf.length;i++){
+        const s=buf[i];
+        if(s.amag>peakA) peakA=s.amag;
+        if(!inFall && s.amag<3.0){ inFall=true; startT=s.t; }
+        else if(inFall && s.amag>4.5){
+          const dt=s.t-startT;
+          if(dt>0.08&&dt<1.5) bestDt=dt;
+          inFall=false;
+        }
+      }
+      if(!bestDt) return {dt:0,g:0,peakA};
+      const h=fallHeightCm/100;
+      return {dt:bestDt,g:2*h/(bestDt*bestDt),peakA};
+    }
+
+    function drawCanvas(){
+      const cv=document.getElementById("sensor-cv"); if(!cv||!cv.getContext) return;
+      const cx=cv.getContext("2d"), w=cv.width, h=cv.height;
+      cx.clearRect(0,0,w,h);
+      const exp=UI.lab.sensorExp||"elevator";
+      // 基线
+      cx.strokeStyle="rgba(120,130,160,.3)"; cx.lineWidth=1;
+      cx.beginPath(); cx.moveTo(0,h/2); cx.lineTo(w,h/2); cx.stroke();
+      if(buf.length<2) return;
+      cx.strokeStyle="#3730a3"; cx.lineWidth=2.2; cx.beginPath();
+      for(let i=0;i<buf.length;i++){
+        const x=i/(Math.max(1,buf.length-1))*w;
+        let val=0;
+        if(exp==="elevator") val=buf[i].linZ/5.0;
+        else if(exp==="pendulum") val=buf[i].gx/2.0;
+        else val=(buf[i].amag-9.8)/16.0;
+        const y=Math.max(8,Math.min(h-8,h/2 - val*(h*0.42)));
+        if(i===0) cx.moveTo(x,y); else cx.lineTo(x,y);
+      }
+      cx.stroke();
+    }
+
+    function drawAudioCanvas(){
+      const cv=document.getElementById("sensor-cv"); if(!cv||!cv.getContext) return;
+      const cx=cv.getContext("2d"), w=cv.width, h=cv.height;
+      cx.clearRect(0,0,w,h);
+      const half=h*0.45;
+      // 上半：时域波形
+      cx.strokeStyle="#3730a3"; cx.lineWidth=1.8; cx.beginPath();
+      const wave=lastAudio.wave||[];
+      for(let i=0;i<wave.length;i++){
+        const x=i/(Math.max(1,wave.length-1))*w;
+        const y=half*0.5 - (Number(wave[i])||0)*(half*0.42);
+        if(i===0) cx.moveTo(x,y); else cx.lineTo(x,y);
+      }
+      cx.stroke();
+      // 下半：16 段频谱条
+      const bins=lastAudio.bins||[];
+      const bw=w/Math.max(1,bins.length);
+      for(let b=0;b<bins.length;b++){
+        const bh=Math.max(2,(Number(bins[b])||0)*(h-half-12));
+        cx.fillStyle="#b45309";
+        cx.fillRect(b*bw+2, h-bh-4, Math.max(4,bw-4), bh);
+      }
+    }
+
+    function updateMetrics(){
+      const el=document.getElementById("sensor-metrics"); if(!el) return;
+      const exp=UI.lab.sensorExp||"elevator";
+      if(exp==="elevator"){
+        const last=buf[buf.length-1]||{linZ:0};
+        const a=last.linZ;
+        const N=Math.max(0,elevMass*(9.8+a));
+        const st=a>0.4?"超重":(a<-0.4?"失重":"平稳");
+        const maxN=buf.length?Math.max.apply(null,buf.map(s=>elevMass*(9.8+s.linZ))):elevMass*9.8;
+        const minN=buf.length?Math.min.apply(null,buf.map(s=>elevMass*(9.8+s.linZ))):elevMass*9.8;
+        el.innerHTML='<div class="stat-chip"><b>'+(a>=0?"+":"")+a.toFixed(2)+' m/s²</b><span>净加速度</span></div>'+
+          '<div class="stat-chip"><b>'+Math.round(N)+' N</b><span>视重 ('+st+')</span></div>'+
+          '<div class="stat-chip"><b>'+Math.round(maxN)+' / '+Math.round(minN)+' N</b><span>峰值超重/失重</span></div>';
+      }else if(exp==="pendulum"){
+        const res=analyzePendulum();
+        el.innerHTML='<div class="stat-chip"><b>'+(res?res.T.toFixed(3)+" s":"等待周期…")+'</b><span>周期 T'+(res?" ("+res.n+"次)":"")+'</span></div>'+
+          '<div class="stat-chip"><b>'+(res?res.g.toFixed(2)+" m/s²":"—")+'</b><span>实测 g</span></div>'+
+          '<div class="stat-chip"><b>'+(res?res.err.toFixed(1)+"%":"—")+'</b><span>相对误差</span></div>';
+      }else if(exp==="freefall"){
+        const res=analyzeFreefall();
+        el.innerHTML='<div class="stat-chip"><b>'+(res.dt?res.dt.toFixed(3)+" s":"等待释放…")+'</b><span>下落时间 Δt</span></div>'+
+          '<div class="stat-chip"><b>'+(res.g?res.g.toFixed(2)+" m/s²":"—")+'</b><span>由 2h÷Δt² 算 g</span></div>'+
+          '<div class="stat-chip"><b>'+res.peakA.toFixed(1)+' m/s²</b><span>峰值冲击</span></div>';
+      }else{
+        const lam=lastAudio.hz>10?(340/lastAudio.hz).toFixed(2)+" m":"—";
+        el.innerHTML='<div class="stat-chip"><b>'+(lastAudio.hz>10?lastAudio.hz.toFixed(1)+" Hz":"—")+'</b><span>主频 f</span></div>'+
+          '<div class="stat-chip"><b>'+lastAudio.db.toFixed(1)+' dB</b><span>相对声强</span></div>'+
+          '<div class="stat-chip"><b>'+lam+'</b><span>声波波长 λ</span></div>';
+      }
+    }
+
+    function saveReport(){
+      const exp=UI.lab.sensorExp||"elevator";
+      const met=document.getElementById("sensor-metrics");
+      const tx=(met?met.textContent:"").replace(/\s+/g," ").slice(0,120);
+      PhysStore.addLabLog({kind:"sensor",title:"传感器实验 · "+exp,summary:tx||"完成采集"});
+      toast("实验记录已保存");
+    }
+
+    function setExp(id){ stopAll(); UI.lab.sensorExp=id; renderView("none"); }
+    function setParam(k,v){
+      const pv=document.getElementById("sen-pv");
+      if(k==="m"){ elevMass=Math.max(20,Math.min(120,Number(v)||50)); if(pv) pv.textContent=elevMass+" kg"; }
+      if(k==="L"){ pendLenCm=Math.max(15,Math.min(150,Number(v)||40)); if(pv) pv.textContent=pendLenCm+" cm"; }
+      if(k==="h"){ fallHeightCm=Math.max(15,Math.min(150,Number(v)||40)); if(pv) pv.textContent=fallHeightCm+" cm"; }
+      updateMetrics();
+    }
+
+    function render(){
+      const exp=UI.lab.sensorExp||"elevator";
+      const tabs=[["elevator","🛗 电梯超重失重"],["pendulum","🕰 单摆测 g"],["freefall","🍎 自由落体"],["acoustic","🎙 声波频谱"]];
+      const desc={
+        elevator:"对应题 S014：坐电梯或垂直上下平动手机，实时测净加速度 a 与体重计视重 N=m(g+a)。",
+        pendulum:"绕水平轴轻晃手机模拟单摆（或挂绳微幅摆动），自动检测过零周期 T 并推算 g=4π²L÷T²。",
+        freefall:"⚠️ 请在厚软垫上方轻放！自动捕捉失重悬空区间 Δt（|a|<3 m/s²）并反推 g=2h÷Δt²。",
+        acoustic:"实时采集麦克风声波时域波形与频谱，测出主频 f（Hz）并估算波长 λ=340÷f。"
+      }[exp];
+      const paramHtml=exp==="elevator"
+        ? '<div class="anim-sl-row"><label>质量 m</label><input type="range" min="30" max="100" step="5" value="'+elevMass+'" oninput="PhysLabs.sensorParam(\'m\',this.value)"><span id="sen-pv">'+elevMass+' kg</span></div>'
+        : exp==="pendulum"
+        ? '<div class="anim-sl-row"><label>摆长 L</label><input type="range" min="20" max="120" step="5" value="'+pendLenCm+'" oninput="PhysLabs.sensorParam(\'L\',this.value)"><span id="sen-pv">'+pendLenCm+' cm</span></div>'
+        : exp==="freefall"
+        ? '<div class="anim-sl-row"><label>释放高度 h</label><input type="range" min="20" max="100" step="5" value="'+fallHeightCm+'" oninput="PhysLabs.sensorParam(\'h\',this.value)"><span id="sen-pv">'+fallHeightCm+' cm</span></div>'
+        : '<div class="mini-note">试着吹口哨、拍手，或点「模拟信号」观察 440~880 Hz 频率峰值变化。</div>';
+
+      return '<div class="seg">'+tabs.map(t=>'<button class="'+(exp===t[0]?"on":"")+'" onclick="PhysLabs.sensorExp(\''+t[0]+'\')">'+t[1]+'</button>').join("")+'</div>'+
+        '<div class="card"><div class="card-title"><span>📱 手机物理传感器实验室</span><span class="tag pri">真机传感 + 仿真</span></div>'+
+        '<div class="mini-note" style="margin-bottom:9px">'+desc+'</div>'+
+        '<canvas id="sensor-cv" class="lab-cv" width="340" height="170"></canvas>'+
+        '<div class="stat-row" id="sensor-metrics"><div class="stat-chip"><b>就绪</b><span>点击下方按钮开始</span></div></div>'+
+        '<div style="margin-top:8px">'+paramHtml+'</div>'+
+        '<div class="btn-row" style="margin-top:10px">'+
+          '<button class="btn primary" id="sen-toggle-btn" onclick="PhysLabs.sensorToggleReal()">▶ 开启真实传感器</button>'+
+          '<button class="btn" onclick="PhysLabs.sensorSim()">🎬 模拟实测波形</button>'+
+          '<button class="btn ghost" onclick="PhysLabs.sensorSave()">💾 记录本次数据</button>'+
+        '</div></div>';
+    }
+
+    function toggleReal(){ if(active||audioActive) stopAll(); else startReal(); }
+    return {render,setExp,setParam,toggleReal,startSim,stopAll,saveReport};
+  })();
+
+  /* ==================== 3. 受力分析画图判分实验室 ==================== */
+  const FbdLab=(function(){
+    const FORCES=[
+      {id:"G",name:"重力 G",color:"#c02643",trap:false},
+      {id:"N",name:"支持力 N",color:"#15803d",trap:false},
+      {id:"f",name:"摩擦力 f",color:"#b45309",trap:false},
+      {id:"F",name:"推/拉力 F",color:"#3730a3",trap:false},
+      {id:"Fa",name:"安培力 F安",color:"#7c3aed",trap:false},
+      {id:"slide",name:"下滑力(陷阱)",color:"#6b7288",trap:true},
+      {id:"centri",name:"向心力(陷阱)",color:"#6b7288",trap:true}
+    ];
+    // 角度约定：SVG 屏幕坐标，0°=向右，90°=向下，180°=向左，270°=向上
+    const SCENES=[
+      {id:"fbd_slope_rest",kp:"B1U3SX3K1",title:"静止在 30° 粗糙斜面上的物块",cx:160,cy:115,
+        bg:'<polygon points="40,185 280,185 280,50" fill="var(--card)" stroke="var(--muted)" stroke-width="1.6"/><g transform="translate(160,115) rotate(-30)"><rect x="-18" y="-12" width="36" height="24" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/></g>',
+        req:[{id:"G",deg:90,desc:"竖直向下"},{id:"N",deg:240,desc:"垂直斜面向上"},{id:"f",deg:330,desc:"沿斜面向上（静摩擦）"}]},
+      {id:"fbd_slope_down",kp:"B1U3S1K2",title:"沿 30° 粗糙斜面加速下滑的物块",cx:160,cy:115,
+        bg:'<polygon points="40,185 280,185 280,50" fill="var(--card)" stroke="var(--muted)" stroke-width="1.6"/><g transform="translate(160,115) rotate(-30)"><rect x="-18" y="-12" width="36" height="24" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/></g>',
+        req:[{id:"G",deg:90,desc:"竖直向下"},{id:"N",deg:240,desc:"垂直斜面向上"},{id:"f",deg:330,desc:"沿斜面向上（阻碍下滑）"}]},
+      {id:"fbd_slope_smooth",kp:"B1U4S1K1",title:"沿 30° 光滑斜面下滑的物块",cx:160,cy:115,
+        bg:'<polygon points="40,185 280,185 280,50" fill="var(--card)" stroke="var(--muted)" stroke-width="1.6"/><g transform="translate(160,115) rotate(-30)"><rect x="-18" y="-12" width="36" height="24" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/></g>',
+        req:[{id:"G",deg:90,desc:"竖直向下"},{id:"N",deg:240,desc:"垂直斜面向上"}]},
+      {id:"fbd_belt",kp:"B1U3S1K2",title:"刚放上向右运行水平传送带的物块",cx:160,cy:115,
+        bg:'<rect x="30" y="132" width="260" height="22" rx="11" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><rect x="142" y="102" width="36" height="28" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>',
+        req:[{id:"G",deg:90,desc:"竖直向下"},{id:"N",deg:270,desc:"竖直向上"},{id:"f",deg:0,desc:"水平向右（提供加速动力）"}]},
+      {id:"fbd_table_pull",kp:"B1U3SX3K3",title:"水平向右拉 F 但仍静止在桌面上的物块",cx:160,cy:115,
+        bg:'<line x1="30" y1="132" x2="290" y2="132" stroke="var(--muted)" stroke-width="2"/><rect x="140" y="100" width="40" height="30" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>',
+        req:[{id:"G",deg:90,desc:"竖直向下"},{id:"N",deg:270,desc:"竖直向上"},{id:"F",deg:0,desc:"水平向右"},{id:"f",deg:180,desc:"水平向左（静摩擦=F）"}]},
+      {id:"fbd_wall_press",kp:"B1U3SX3KD1",title:"被水平压力 F 紧压在右侧竖直墙上静止",cx:160,cy:115,
+        bg:'<rect x="180" y="40" width="22" height="150" fill="var(--card)" stroke="var(--muted)" stroke-width="1.6"/><rect x="144" y="98" width="34" height="34" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>',
+        req:[{id:"G",deg:90,desc:"竖直向下"},{id:"F",deg:0,desc:"水平向右（外加压墙力）"},{id:"N",deg:180,desc:"水平向左（墙对物块弹力）"},{id:"f",deg:270,desc:"竖直向上（静摩擦平衡重力）"}]},
+      {id:"fbd_bridge",kp:"B2U2S1K2",title:"汽车通过凸形拱桥最高点（未腾空）",cx:160,cy:100,
+        bg:'<path d="M40 165 A140 140 0 0 1 280 165" fill="none" stroke="var(--muted)" stroke-width="2.5"/><rect x="140" y="88" width="40" height="22" rx="4" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>',
+        req:[{id:"G",deg:90,desc:"竖直向下"},{id:"N",deg:270,desc:"竖直向上（G > N）"}]},
+      {id:"fbd_loop_top",kp:"B2U2SX2K2",title:"小球恰好通过光滑竖直圆轨道最高点",cx:160,cy:76,
+        bg:'<circle cx="160" cy="126" r="56" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 3"/><circle cx="160" cy="76" r="11" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>',
+        req:[{id:"G",deg:90,desc:"竖直向下（临界时 N=0，切勿画向心力！）"}]},
+      {id:"fbd_ampere_rail",kp:"X2U1S1K1",title:"水平导轨上向右滑行且切割磁感线（B向里）",cx:160,cy:115,
+        bg:'<line x1="30" y1="132" x2="290" y2="132" stroke="var(--muted)" stroke-width="2"/><text x="70" y="70" font-size="14" fill="var(--muted)">× × × B向里</text><rect x="144" y="100" width="32" height="30" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>',
+        req:[{id:"G",deg:90,desc:"竖直向下"},{id:"N",deg:270,desc:"竖直向上"},{id:"Fa",deg:180,desc:"水平向左（阻碍向右运动）"}]}
+    ];
+
+    let idx=0, activeForce="G", drawn=[], result=null, dragging=false;
+
+    function angDiff(a,b){
+      let d=Math.abs(((a-b)%360+540)%360-180);
+      return d;
+    }
+
+    function setScene(i){ idx=(i+SCENES.length)%SCENES.length; drawn=[]; result=null; renderView("none"); }
+    function selectByQid(qid){
+      const map={S001:2,S003:6,S004:3,S013:4,S014:6,S018:7,S022:2,R021:0,S028:8};
+      idx=(map[qid]!==undefined)?map[qid]:0;
+      drawn=[]; result=null;
+    }
+    function setForce(fid){ activeForce=fid; result=null; updateOverlay(); renderToolbar(); }
+    function clearArrows(){ drawn=[]; result=null; updateOverlay(); }
+    function setQuickDir(deg){
+      const existing=drawn.find(x=>x.id===activeForce);
+      if(existing) existing.deg=deg;
+      else drawn.push({id:activeForce,deg:deg});
+      result=null; updateOverlay();
+    }
+
+    function bindDrag(){
+      const svg=document.getElementById("fbd-svg");
+      if(!svg||svg.__fbdBound) return;
+      svg.__fbdBound=true;
+      const sc=()=>SCENES[idx];
+      const toSvg=ev=>{
+        const r=svg.getBoundingClientRect?svg.getBoundingClientRect():{left:0,top:0,width:320,height:220};
+        return [(ev.clientX-r.left)*(320/(r.width||320)), (ev.clientY-r.top)*(220/(r.height||220))];
+      };
+      const applyPt=ev=>{
+        const p=toSvg(ev), s=sc();
+        const dx=p[0]-s.cx, dy=p[1]-s.cy;
+        if(dx*dx+dy*dy<64) return;
+        let deg=Math.round((Math.atan2(dy,dx)*180/Math.PI+360)%360);
+        // 吸附到 15° 刻度，方便手机手指精准对齐
+        deg=Math.round(deg/15)*15%360;
+        const ex=drawn.find(x=>x.id===activeForce);
+        if(ex) ex.deg=deg; else drawn.push({id:activeForce,deg:deg});
+        result=null; updateOverlay();
+      };
+      svg.addEventListener("pointerdown",ev=>{ dragging=true; if(svg.setPointerCapture) try{svg.setPointerCapture(ev.pointerId);}catch(_){} applyPt(ev); });
+      svg.addEventListener("pointermove",ev=>{ if(dragging){ ev.preventDefault(); applyPt(ev); } });
+      const end=()=>{ dragging=false; };
+      svg.addEventListener("pointerup",end); svg.addEventListener("pointercancel",end);
+    }
+
+    function updateOverlay(){
+      const g=document.getElementById("fbd-arrows"); if(!g) return;
+      const sc=SCENES[idx], L=54;
+      let h="";
+      drawn.forEach(a=>{
+        const f=FORCES.find(x=>x.id===a.id)||{name:a.id,color:"#3730a3"};
+        const rad=a.deg*Math.PI/180, x2=sc.cx+L*Math.cos(rad), y2=sc.cy+L*Math.sin(rad);
+        const tx=sc.cx+(L+12)*Math.cos(rad), ty=sc.cy+(L+12)*Math.sin(rad);
+        h+='<line x1="'+sc.cx+'" y1="'+sc.cy+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+f.color+'" stroke-width="2.8" marker-end="url(#fbd-ar-'+(f.trap?"trap":f.id)+')"/>';
+        h+='<text x="'+tx.toFixed(1)+'" y="'+ty.toFixed(1)+'" font-size="11" font-weight="700" fill="'+f.color+'" text-anchor="middle">'+f.id+'</text>';
+      });
+      if(result){
+        sc.req.forEach(r=>{
+          const rad=r.deg*Math.PI/180, x2=sc.cx+(L+6)*Math.cos(rad), y2=sc.cy+(L+6)*Math.sin(rad);
+          h+='<line x1="'+sc.cx+'" y1="'+sc.cy+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="#15803d" stroke-width="1.8" stroke-dasharray="4 3" opacity=".85"/>';
+        });
+      }
+      g.innerHTML=h;
+      const fb=document.getElementById("fbd-feedback");
+      if(fb) fb.innerHTML=result?result.html:"";
+    }
+
+    function renderToolbar(){
+      const bar=document.getElementById("fbd-palette"); if(!bar) return;
+      bar.innerHTML=FORCES.map(f=>'<button class="fbd-chip '+(f.trap?"trap ":"")+(activeForce===f.id?"on":"")+'" onclick="PhysLabs.fbdForce(\''+f.id+'\')">'+f.name+'</button>').join("");
+    }
+
+    function grade(){
+      const sc=SCENES[idx];
+      if(!drawn.length){ toast("先在图中拖动或点选方向画出受力箭头"); return; }
+      const issues=[]; let pts=0;
+      const traps=drawn.filter(a=>a.id==="slide"||a.id==="centri");
+      traps.forEach(t=>{
+        if(t.id==="slide") issues.push("❌ 多画了「下滑力」：下滑力不是独立力，而是重力沿斜面的分力！");
+        if(t.id==="centri") issues.push("❌ 多画了「向心力」：向心力是效果力，只能由重力/弹力/摩擦力充当，不能单独画出！");
+      });
+      const reqIds={};
+      sc.req.forEach(r=>{
+        reqIds[r.id]=r;
+        const d=drawn.find(x=>x.id===r.id);
+        if(!d){ issues.push("⚠️ 漏画了「"+r.id+"」（"+r.desc+"）"); return; }
+        const diff=angDiff(d.deg,r.deg);
+        if(diff<=25){ pts++; }
+        else issues.push("🧭 「"+r.id+"」方向偏了 "+Math.round(diff)+"°（正确方向："+r.desc+"）");
+      });
+      drawn.forEach(d=>{
+        if(!d.id.match(/slide|centri/) && !reqIds[d.id]) issues.push("⚠️ 多画了不存在的「"+d.id+"」");
+      });
+      const rawScore=Math.max(0,Math.round((pts/Math.max(1,sc.req.length))*100 - traps.length*25 - drawn.filter(d=>!reqIds[d.id]&&!d.id.match(/slide|centri/)).length*15));
+      PhysStore.recordFbd(sc.id,rawScore);
+      const qMock={id:"FBD_"+sc.id,k:[sc.kp]};
+      PhysStore.recordAttempt(qMock,{ms:25000,confidence:"sure"},rawScore>=85,rawScore>=85?"":"概念不清",rawScore/100);
+      result={score:rawScore, html:'<div class="reveal-panel '+(rawScore>=85?"ok":"err")+'">'+
+        '<b>得分：'+rawScore+' 分</b>（绿虚线为标准受力方向）'+
+        (issues.length?'<div style="margin-top:6px;line-height:1.65">'+issues.map(x=>'<div>'+x+'</div>').join("")+'</div>':'<div style="margin-top:5px">✅ 受力完全准确，没有漏力、多力或错向！</div>')+
+        '</div>'};
+      updateOverlay();
+    }
+
+    function render(){
+      const sc=SCENES[idx];
+      const doneMap=(PhysStore.getStateSync()||{}).fbdDone||{};
+      const doneCount=Object.keys(doneMap).length;
+      setTimeout(bindDrag,0);
+      setTimeout(updateOverlay,0);
+      return (UI.sessionSaved?'<div style="margin-bottom:8px"><button class="btn sm primary" style="width:100%" onclick="App.navBack()">← 返回刚才的答题继续作答</button></div>':'')+
+        '<div class="card"><div class="card-title"><span>✏️ 受力分析画图判分</span><span class="tag pri">已完成 '+doneCount+'/'+SCENES.length+'</span></div>'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">'+
+          '<button class="btn sm" onclick="PhysLabs.fbdScene('+(idx-1)+')">‹ 上一场景</button>'+
+          '<b style="font-size:13px;text-align:center;flex:1">'+(idx+1)+'. '+sc.title+'</b>'+
+          '<button class="btn sm" onclick="PhysLabs.fbdScene('+(idx+1)+')">下一场景 ›</button>'+
+        '</div>'+
+        '<div class="mini-note" style="margin-bottom:6px">① 先选下方力的名称 ② 在物体中心按住往受力方向拖动（或点方向快捷按钮）</div>'+
+        '<div id="fbd-palette" class="fbd-palette">'+FORCES.map(f=>'<button class="fbd-chip '+(f.trap?"trap ":"")+(activeForce===f.id?"on":"")+'" onclick="PhysLabs.fbdForce(\''+f.id+'\')">'+f.name+'</button>').join("")+'</div>'+
+        '<svg id="fbd-svg" class="fbd-stage" viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg"><defs>'+
+          '<marker id="fbd-ar-G" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#c02643"/></marker>'+
+          '<marker id="fbd-ar-N" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#15803d"/></marker>'+
+          '<marker id="fbd-ar-f" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#b45309"/></marker>'+
+          '<marker id="fbd-ar-F" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#3730a3"/></marker>'+
+          '<marker id="fbd-ar-Fa" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#7c3aed"/></marker>'+
+          '<marker id="fbd-ar-trap" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#6b7288"/></marker>'+
+        '</defs>'+sc.bg+'<circle cx="'+sc.cx+'" cy="'+sc.cy+'" r="4" fill="var(--fg)"/><g id="fbd-arrows"></g></svg>'+
+        '<div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:8px">'+
+          [[270,"↑上"],[90,"↓下"],[180,"←左"],[0,"→右"],[240,"↖垂斜上"],[330,"↗沿斜上"],[150,"↙沿斜下"]].map(d=>'<button class="btn sm ghost" style="min-height:32px;padding:3px 8px" onclick="PhysLabs.fbdDir('+d[0]+')">'+d[1]+'</button>').join("")+
+        '</div>'+
+        '<div class="btn-row" style="margin-top:10px">'+
+          '<button class="btn primary" onclick="PhysLabs.fbdGrade()">✓ 提交受力判定</button>'+
+          '<button class="btn ghost" onclick="PhysLabs.fbdClear()">清空重画</button>'+
+        '</div>'+
+        '<div id="fbd-feedback"></div></div>';
+    }
+
+    return {render,setScene,selectByQid,setForce,setQuickDir,clearArrows,grade};
+  })();
+
+  /* ==================== 4. 实验数据处理与误差模拟 ==================== */
+  const ExpSimLab=(function(){
+    let seed=101;
+    let sw={unbal:false,overbal:false,heavy:false,innerConn:false,missR:false};
+    function nextSeed(){ seed=(seed*1664525+1013904223)>>>0; return seed; }
+    function setSim(k){ UI.lab.expSimId=k; renderView("none"); }
+    function toggleSw(k){
+      sw[k]=!sw[k];
+      if(k==="unbal" && sw.unbal) sw.overbal=false;
+      if(k==="overbal" && sw.overbal) sw.unbal=false;
+      renderView("none");
+    }
+    function regen(){ nextSeed(); renderView("none"); }
+
+    function tapeData(){
+      const aTrue=1.6 + (seed%7)*0.3, T=0.1;
+      const xs=[];
+      for(let i=0;i<6;i++){
+        const jitter=((seed*(i+3)%17)-8)*0.015;
+        const cm=(1.8 + aTrue*100*T*T*(i+0.5))*1.0 + jitter;
+        xs.push(Number(cm.toFixed(2)));
+      }
+      const dx=((xs[3]+xs[4]+xs[5])-(xs[0]+xs[1]+xs[2]))/100;
+      const aCalc=dx/(9*T*T);
+      return {T,xs,dx,aCalc};
+    }
+
+    function checkTape(){
+      const d=tapeData();
+      const inp=Number((document.getElementById("expsim-ans")||{}).value);
+      const out=document.getElementById("expsim-fb"); if(!out) return;
+      if(!isFinite(inp)||inp<=0){ out.innerHTML='<div class="reveal-panel err">请输入你用逐差法算出的加速度数值（m/s²）</div>'; return; }
+      const err=Math.abs(inp-d.aCalc)/d.aCalc*100;
+      out.innerHTML='<div class="reveal-panel '+(err<=5?"ok":"err")+'">'+
+        (err<=5?'✅ 计算准确！':'❌ 误差 '+err.toFixed(1)+'%：')+
+        ' 逐差 Δx = ('+d.xs[3]+'+'+d.xs[4]+'+'+d.xs[5]+')−('+d.xs[0]+'+'+d.xs[1]+'+'+d.xs[2]+') = '+(d.dx*100).toFixed(2)+' cm；'+
+        'a = Δx ÷ (9T²) = <b>'+d.aCalc.toFixed(2)+' m/s²</b>（你的回答：'+inp.toFixed(2)+' m/s²）。</div>';
+    }
+
+    function checkSlope(){
+      const inp=Number((document.getElementById("expsim-ans")||{}).value);
+      const out=document.getElementById("expsim-fb"); if(!out) return;
+      const sim=UI.lab.expSimId;
+      if(sim==="af_curve"){
+        const Mtrue=0.40;
+        const ok=Math.abs(inp-Mtrue)<=0.04;
+        out.innerHTML='<div class="reveal-panel '+(ok?"ok":"err")+'">'+(ok?'✅ 读图准确！':'💡 提示：')+' a−F 图像线性段斜率 k = 1÷M，本实验小车真值质量 M = 0.40 kg（若勾「不满足 m≪M」，F 越大曲线向下弯曲斜率变小，表明整体分母 M+m 变大）。</div>';
+      }else if(sim==="ui_power"){
+        const E=1.50, r=0.50, RV=12.0, RA=0.35;
+        const Emeas=sw.innerConn?E:(E/(1+r/RV));
+        const rMeas=sw.innerConn?(r+RA):(r/(1+r/RV));
+        out.innerHTML='<div class="reveal-panel ok">拟合结果（与上方曲线一致）：E_测 = '+Emeas.toFixed(2)+' V，r_测 = '+rMeas.toFixed(2)+' Ω（真值 E=1.50 V，r=0.50 Ω）。'+
+          (sw.innerConn?'（电流表相对电源内接：E_测 准确，但 r_测 = r + R_A 偏大！）':'（电流表相对电源外接：受电压表分流影响，E_测 = E÷(1+r÷R_V) 偏小，r_测 = r∥R_V 偏小！）')+'</div>';
+      }
+    }
+
+    function renderPlot(kind){
+      let pts=[], idealPts=[], note="", xLabel="", yLabel="", dataNote="";
+      if(kind==="af_curve"){
+        xLabel="F / N"; yLabel="a / (m·s⁻²)";
+        const M=0.40, F0=sw.unbal?0.18:(sw.overbal?-0.16:0);
+        for(let i=0;i<6;i++){
+          const F=0.2+i*0.2;
+          let a=(F-F0)/(M+(sw.heavy?(F/10):0));
+          a=Math.max(0,a);
+          pts.push([F,a]);
+          idealPts.push([F,F/M]);
+        }
+        dataNote="参考读数（线性段）：F=0.40 N 时 a="+pts[1][1].toFixed(2)+" m/s²，F=0.80 N 时 a="+pts[3][1].toFixed(2)+" m/s²（斜率 k = Δa÷ΔF = 1÷M）。";
+        note=(sw.unbal?"未平衡摩擦力 → 图像交于 F 轴正半轴（F>0 时 a 仍为 0）":"")+(sw.overbal?"平衡过度 → 图像交于 a 轴正半轴（F=0 时已有加速度）":"")+(sw.heavy?" · m 不再远小于 M → 后端向下弯曲！":"");
+      }else if(kind==="ui_power"){
+        xLabel="I / A"; yLabel="U / V";
+        const E=1.50, r=0.50, RV=12.0, RA=0.35;
+        for(let i=0;i<6;i++){
+          const I=0.1+i*0.1;
+          const U=sw.innerConn?(E-I*(r+RA)):((E-I*r)/(1+r/RV));
+          pts.push([I,U]);
+          idealPts.push([I,E-I*r]);
+        }
+        dataNote="参考读数：I=0.10 A 时 U="+pts[0][1].toFixed(2)+" V，I=0.50 A 时 U="+pts[4][1].toFixed(2)+" V。";
+        note=sw.innerConn?"电流表内接：纵截距 E 准（1.50 V），斜率 r_测 = r+R_A = 0.85 Ω 偏大":"电流表外接：电压表分流使 E_测 = 1.44 V < 1.50 V，r_测 = 0.48 Ω < 0.50 Ω";
+      }else{
+        xLabel="L / m"; yLabel="T² / s²";
+        const Lvals=[0.4,0.5,0.6,0.7,0.8,0.9];
+        const dr=sw.missR?0.05:0;
+        Lvals.forEach(L=>{
+          const T2=4*Math.PI*Math.PI*(L+dr)/9.8;
+          pts.push([L,T2]); idealPts.push([L,4*Math.PI*Math.PI*L/9.8]);
+        });
+        dataNote="参考读数：L=0.40 m 时 T²="+pts[0][1].toFixed(2)+" s²，L=0.90 m 时 T²="+pts[5][1].toFixed(2)+" s²（斜率 k = 4π²÷g ≈ 4.03）。";
+        note=sw.missR?"漏加摆球半径：图像左移出现正纵截距，但斜率 k 不变，算出的 g 依然准确！":"标准 T²−L 图像过原点，斜率 k = 4π² ÷ g。";
+      }
+      const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]).concat(idealPts.map(p=>p[1]));
+      const xMax=Math.max.apply(null,xs)*1.12, yMax=Math.max.apply(null,ys)*1.15;
+      const sx=x=>46+x/xMax*246, sy=y=>154-y/yMax*116;
+      const pLine=pts.map(p=>sx(p[0]).toFixed(1)+","+sy(p[1]).toFixed(1)).join(" ");
+      const iLine=idealPts.map(p=>sx(p[0]).toFixed(1)+","+sy(p[1]).toFixed(1)).join(" ");
+      let grid="";
+      for(let g=1;g<=3;g++){
+        const xv=xMax*g/3, yv=yMax*g/3;
+        const gx=sx(xv).toFixed(1), gy=sy(yv).toFixed(1);
+        grid+='<line x1="'+gx+'" y1="154" x2="'+gx+'" y2="158" stroke="var(--muted)" stroke-width="1"/><text x="'+gx+'" y="170" font-size="9.5" fill="var(--muted)" text-anchor="middle">'+xv.toFixed(2)+'</text>';
+        grid+='<line x1="42" y1="'+gy+'" x2="46" y2="'+gy+'" stroke="var(--muted)" stroke-width="1"/><text x="39" y="'+(Number(gy)+3).toFixed(1)+'" font-size="9.5" fill="var(--muted)" text-anchor="end">'+yv.toFixed(2)+'</text>';
+      }
+      return '<svg viewBox="0 0 320 185" style="width:100%;background:var(--card-alt);border:1px solid var(--border);border-radius:10px">'+
+        '<line x1="46" y1="154" x2="300" y2="154" stroke="var(--muted)" stroke-width="1.3"/>'+
+        '<line x1="46" y1="154" x2="46" y2="24" stroke="var(--muted)" stroke-width="1.3"/>'+
+        grid+
+        '<text x="38" y="167" font-size="9.5" fill="var(--muted)" text-anchor="end">0</text>'+
+        '<text x="298" y="148" font-size="10" font-weight="700" fill="var(--fg)" text-anchor="end">'+xLabel+'</text>'+
+        '<text x="50" y="20" font-size="10" font-weight="700" fill="var(--fg)">'+yLabel+'</text>'+
+        '<polyline points="'+iLine+'" fill="none" stroke="var(--muted)" stroke-width="1.4" stroke-dasharray="4 3"/>'+
+        '<polyline points="'+pLine+'" fill="none" stroke="var(--primary)" stroke-width="2.2"/>'+
+        pts.map(p=>'<circle cx="'+sx(p[0]).toFixed(1)+'" cy="'+sy(p[1]).toFixed(1)+'" r="4" fill="var(--err)"/>').join("")+
+        '<text x="195" y="20" font-size="10" fill="var(--muted)">虚线：理想 · 实线：实测</text>'+
+        '</svg><div class="mini-note" style="margin-top:5px">'+dataNote+'</div><div class="mini-note">'+(note||"当前处于理想对照状态，请拨动下方误差开关观察曲线变化")+'</div>';
+    }
+
+    function render(){
+      const sim=UI.lab.expSimId||"tape_diff";
+      const tabs=[["tape_diff","📏 纸带逐差法"],["af_curve","📉 a-F 系统误差"],["ui_power","🔋 测 E 与 r"],["pend_t2l","🕰 T²-L 图像"]];
+      let body="";
+      if(sim==="tape_diff"){
+        const d=tapeData();
+        body='<div class="mini-note">已知打点周期 T=0.1 s（每 5 个点取一计数点），相邻计数点间距如下（cm）：</div>'+
+          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:9px 0">'+
+          d.xs.map((v,i)=>'<div class="stat-chip"><b>'+v+' cm</b><span>x'+(i+1)+'</span></div>').join("")+'</div>'+
+          '<div style="display:flex;gap:8px;align-items:center"><input type="number" step="0.01" id="expsim-ans" placeholder="算出 a (m/s²)，保留2位小数"><button class="btn primary" style="flex-shrink:0" onclick="PhysLabs.expCheckTape()">验证计算</button></div>'+
+          '<div class="btn-row" style="margin-top:8px"><button class="btn sm ghost" onclick="PhysLabs.expRegen()">🎲 换一组实验数据</button></div>';
+      }else if(sim==="af_curve"){
+        body=renderPlot("af_curve")+
+          '<div class="rubric-chips" style="margin-top:8px">'+
+            '<span class="rubric-chip '+(sw.unbal?"on":"")+'" onclick="PhysLabs.expSw(\'unbal\')">未平衡摩擦力</span>'+
+            '<span class="rubric-chip '+(sw.overbal?"on":"")+'" onclick="PhysLabs.expSw(\'overbal\')">平衡过度</span>'+
+            '<span class="rubric-chip '+(sw.heavy?"on":"")+'" onclick="PhysLabs.expSw(\'heavy\')">不满足 m≪M</span>'+
+          '</div>'+
+          '<div style="display:flex;gap:8px;align-items:center;margin-top:9px"><input type="number" step="0.01" id="expsim-ans" placeholder="估算小车质量 M (kg)"><button class="btn primary" style="flex-shrink:0" onclick="PhysLabs.expCheckSlope()">核对质量</button></div>';
+      }else if(sim==="ui_power"){
+        body=renderPlot("ui_power")+
+          '<div class="rubric-chips" style="margin-top:8px">'+
+            '<span class="rubric-chip '+(sw.innerConn?"on":"")+'" onclick="PhysLabs.expSw(\'innerConn\')">切换：电流表内接</span>'+
+          '</div>'+
+          '<div class="btn-row" style="margin-top:9px"><button class="btn primary" onclick="PhysLabs.expCheckSlope()">📊 查看本接法系统误差定量结论</button></div>';
+      }else{
+        body=renderPlot("pend_t2l")+
+          '<div class="rubric-chips" style="margin-top:8px">'+
+            '<span class="rubric-chip '+(sw.missR?"on":"")+'" onclick="PhysLabs.expSw(\'missR\')">摆长漏加小球半径 r</span>'+
+          '</div>';
+      }
+      return '<div class="seg">'+tabs.map(t=>'<button class="'+(sim===t[0]?"on":"")+'" onclick="PhysLabs.expSim(\''+t[0]+'\')">'+t[1]+'</button>').join("")+'</div>'+
+        '<div class="card"><div class="card-title"><span>📊 实验数据处理与误差模拟器</span><span class="tag pri">可调系统误差</span></div>'+body+'<div id="expsim-fb"></div></div>';
+    }
+    return {render,setSim,toggleSw,regen,checkTape,checkSlope};
+  })();
+
+  /* ==================== 5. 仪器读数无限练 ==================== */
+  const MeterLab=(function(){
+    let curQ=null, streak=0, total=0, okN=0;
+
+    function gen(kind){
+      kind=kind||UI.lab.meterKind||"micrometer";
+      if(kind==="micrometer"){
+        const valMm=Math.round((1.5+Math.random()*8.0)*1000)/1000; // 1.500..9.500 mm，0.001 mm 步进
+        const mainHalf=Math.floor(valMm*2)/2;
+        const drum=(valMm-mainHalf)*100; // 0..49.9
+        const ans=valMm.toFixed(3);
+        const edgeX=26+mainHalf*18; // 每 mm 占 18 px，半毫米 9 px，更易看清
+        let ticks="";
+        for(let i=0;i<=10;i++){
+          const x=26+i*18;
+          if(x<=edgeX+0.5){
+            ticks+='<line x1="'+x+'" y1="88" x2="'+x+'" y2="70" stroke="var(--fg)" stroke-width="1.3"/>';
+            if(i%5===0) ticks+='<text x="'+(x-3)+'" y="64" font-size="10.5" fill="var(--fg)">'+i+'</text>';
+          }
+          if(x+9<=edgeX+0.5){
+            ticks+='<line x1="'+(x+9)+'" y1="88" x2="'+(x+9)+'" y2="101" stroke="var(--muted)" stroke-width="1.3"/>';
+          }
+        }
+        const baseTick=Math.floor(drum);
+        let dticks="";
+        for(let k=-4;k<=4;k++){
+          const dVal=(baseTick+k+50)%50;
+          const dy=88-(baseTick+k-drum)*11;
+          if(dy<50||dy>124) continue;
+          const isFive=(dVal%5===0);
+          dticks+='<line x1="'+edgeX.toFixed(1)+'" y1="'+dy.toFixed(1)+'" x2="'+(edgeX+(isFive?18:12)).toFixed(1)+'" y2="'+dy.toFixed(1)+'" stroke="var(--primary)" stroke-width="'+(isFive?1.5:1.1)+'"/>';
+          if(isFive) dticks+='<text x="'+(edgeX+22).toFixed(1)+'" y="'+(dy+3.5).toFixed(1)+'" font-size="10.5" font-weight="700" fill="var(--primary)">'+dVal+'</text>';
+        }
+        const svg='<svg viewBox="0 0 320 150" style="width:100%;background:var(--card-alt);border:1px solid var(--border);border-radius:10px">'+
+          '<rect x="16" y="54" width="'+(edgeX-16).toFixed(1)+'" height="66" fill="var(--card)" stroke="var(--muted)" stroke-width="1.3"/>'+
+          '<line x1="20" y1="88" x2="'+(edgeX+14).toFixed(1)+'" y2="88" stroke="var(--err)" stroke-width="1.4" stroke-dasharray="4 2"/>'+ticks+
+          '<rect x="'+edgeX.toFixed(1)+'" y="46" width="66" height="82" rx="4" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/>'+dticks+
+          '<line x1="'+(edgeX-10).toFixed(1)+'" y1="88" x2="'+(edgeX+10).toFixed(1)+'" y2="88" stroke="var(--err)" stroke-width="1.6"/>'+
+          '<text x="18" y="140" font-size="10.5" fill="var(--muted)">螺旋测微器（红线处估读至 0.001 mm，末位 0 不能省，允差 ±0.002 mm）</text></svg>';
+        curQ={kind,svg,ans,unit:"mm",prec:3,tip:"主尺露出 "+mainHalf.toFixed(1)+" mm，可动套筒红线对准 "+drum.toFixed(1)+" 格（"+(drum*0.01).toFixed(3)+" mm），合读 "+ans+" mm。"};
+      }else if(kind==="vernier"){
+        const div=[10,20,50][Math.floor(Math.random()*3)];
+        const step=1/div;
+        const kTick=Math.floor(Math.random()*(div-1))+1;
+        const mainInt=Math.floor(11+Math.random()*18); // 11..28 mm
+        const val=mainInt + kTick*step;
+        const prec=(div===10?1:2);
+        const ans=val.toFixed(prec);
+        const mmStart=Math.floor((mainInt-4)/10)*10; // 严格对齐整厘米起始刻度
+        const pxPerMm=(div===50?4.6:(div===20?7.0:8.5));
+        const totalMm=Math.ceil(285/pxPerMm);
+        const ox=18;
+        let mt="", vt="";
+        for(let dm=0;dm<=totalMm;dm++){
+          const mm=mmStart+dm;
+          const x=ox+dm*pxPerMm;
+          if(x>306) break;
+          const isCm=(mm%10===0), isHalf=(mm%5===0);
+          mt+='<line x1="'+x.toFixed(1)+'" y1="68" x2="'+x.toFixed(1)+'" y2="'+(isCm?44:(isHalf?52:58))+'" stroke="var(--fg)" stroke-width="'+(isCm?1.4:1)+'"/>';
+          if(isCm) mt+='<text x="'+x.toFixed(1)+'" y="38" font-size="10" font-weight="700" fill="var(--fg)" text-anchor="middle">'+(mm/10)+' cm</text>';
+        }
+        const v0x=ox + (mainInt - mmStart + kTick*step)*pxPerMm;
+        const vW=div*(1-1/div)*pxPerMm + 12;
+        for(let j=0;j<=div;j++){
+          const vx=v0x + j*(1-1/div)*pxPerMm;
+          const isHit=(j===kTick);
+          const isMajor=(div===50?(j%10===0):(j%5===0));
+          vt+='<line x1="'+vx.toFixed(1)+'" y1="70" x2="'+vx.toFixed(1)+'" y2="'+(isHit?92:(isMajor?86:81))+'" stroke="'+(isHit?"var(--err)":"var(--primary)")+'" stroke-width="'+(isHit?1.9:(isMajor?1.2:0.8))+'"/>';
+          if(isMajor) vt+='<text x="'+vx.toFixed(1)+'" y="103" font-size="9" fill="var(--primary)" text-anchor="middle">'+j+'</text>';
+        }
+        const svg='<svg viewBox="0 0 320 142" style="width:100%;background:var(--card-alt);border:1px solid var(--border);border-radius:10px">'+
+          mt+'<rect x="'+(v0x-5).toFixed(1)+'" y="70" width="'+vW.toFixed(1)+'" height="39" fill="var(--primary-soft)" opacity=".45" stroke="var(--primary)"/>'+vt+
+          '<text x="16" y="131" font-size="10.5" fill="var(--muted)">'+div+' 分度游标卡尺（精确度 '+step.toFixed(prec)+' mm · 红线标出第 '+kTick+' 格对齐，不估读）</text></svg>';
+        curQ={kind,svg,ans,unit:"mm",prec,tip:"主尺 0 刻度左侧整毫米为 "+mainInt+" mm，游标第 "+kTick+" 格对齐（+"+(kTick*step).toFixed(prec)+" mm），合读 "+ans+" mm（游标卡尺不估读）。"};
+      }else{
+        // 双量程电流/电压表或欧姆表
+        const isOhm=(kind==="multimeter");
+        const ranges=isOhm?[{name:"×10 Ω",mult:10,unit:"Ω"},{name:"×100 Ω",mult:100,unit:"Ω"}]:[{name:"0~0.6 A",max:0.6,unit:"A"},{name:"0~3 A",max:3.0,unit:"A"},{name:"0~15 V",max:15,unit:"V"}];
+        const rg=ranges[Math.floor(Math.random()*ranges.length)];
+        const tick=Math.floor(5+Math.random()*21); // 5..25 / 30 格
+        let valStr="", valNum=0;
+        if(isOhm){
+          const ohmTicks=[5,6,8,10,12,14,15,18,20,25,30];
+          const base=ohmTicks[Math.floor(Math.random()*ohmTicks.length)];
+          valNum=base*rg.mult; valStr=String(valNum);
+          const ang=-55 + (1 - Math.min(1,base/35))*110;
+          const rad=(ang-90)*Math.PI/180, nx=160+88*Math.cos(rad), ny=126+88*Math.sin(rad);
+          const svg='<svg viewBox="0 0 320 155" style="width:100%;background:var(--card-alt);border:1px solid var(--border);border-radius:10px">'+
+            '<path d="M52 108 A112 112 0 0 1 268 108" fill="none" stroke="var(--muted)" stroke-width="2"/>'+
+            '<line x1="160" y1="126" x2="'+nx.toFixed(1)+'" y2="'+ny.toFixed(1)+'" stroke="var(--err)" stroke-width="2.4"/>'+
+            '<circle cx="160" cy="126" r="6" fill="var(--fg)"/>'+
+            '<text x="160" y="56" font-size="13" font-weight="700" fill="var(--primary)" text-anchor="middle">指针停在表盘 '+base+' 刻度处 · 档位 '+rg.name+'</text>'+
+            '<text x="160" y="146" font-size="11" fill="var(--muted)" text-anchor="middle">欧姆表读数 = 表盘示数 × 倍率</text></svg>';
+          curQ={kind,svg,ans:valStr,unit:"Ω",prec:0,tip:"表盘示数 "+base+" × 倍率 "+rg.mult+" = "+valStr+" Ω。"};
+        }else{
+          valNum=(tick/30)*rg.max;
+          const prec=rg.max===0.6?2:(rg.max===3?2:1);
+          valStr=valNum.toFixed(prec);
+          const ang=-55 + (tick/30)*110;
+          const rad=(ang-90)*Math.PI/180, nx=160+86*Math.cos(rad), ny=126+86*Math.sin(rad);
+          let sc="";
+          for(let t=0;t<=30;t++){
+            const a2=(-55+t/30*110-90)*Math.PI/180;
+            const r1=102, r2=(t%10===0?86:(t%5===0?91:96));
+            sc+='<line x1="'+(160+r1*Math.cos(a2)).toFixed(1)+'" y1="'+(126+r1*Math.sin(a2)).toFixed(1)+'" x2="'+(160+r2*Math.cos(a2)).toFixed(1)+'" y2="'+(126+r2*Math.sin(a2)).toFixed(1)+'" stroke="var(--fg)" stroke-width="'+(t%5===0?1.4:0.9)+'"/>';
+            if(t%10===0){
+              const lb=(t/30*rg.max).toFixed(rg.max===0.6?1:0);
+              sc+='<text x="'+(160+74*Math.cos(a2)).toFixed(1)+'" y="'+(126+74*Math.sin(a2)+4).toFixed(1)+'" font-size="10" fill="var(--primary)" text-anchor="middle">'+lb+'</text>';
+            }
+          }
+          const svg='<svg viewBox="0 0 320 155" style="width:100%;background:var(--card-alt);border:1px solid var(--border);border-radius:10px">'+
+            sc+'<line x1="160" y1="126" x2="'+nx.toFixed(1)+'" y2="'+ny.toFixed(1)+'" stroke="var(--err)" stroke-width="2.4"/>'+
+            '<circle cx="160" cy="126" r="5" fill="var(--fg)"/>'+
+            '<text x="160" y="146" font-size="11" fill="var(--muted)" text-anchor="middle">量程 '+rg.name+'（共 30 小格 · 当前指向第 '+tick+' 格）</text></svg>';
+          curQ={kind,svg,ans:valStr,unit:rg.unit,prec,tip:"每小格 "+(rg.max/30).toFixed(3)+" "+rg.unit+"，指向第 "+tick+" 格，读数为 "+valStr+" "+rg.unit+"。"};
+        }
+      }
+      return curQ;
+    }
+
+    function setKind(k){ UI.lab.meterKind=k; curQ=null; renderView("none"); }
+    function next(){ gen(UI.lab.meterKind); renderView("none"); }
+    function check(){
+      if(!curQ) return;
+      const raw=((document.getElementById("meter-ans")||{}).value||"").trim();
+      const out=document.getElementById("meter-fb"); if(!out) return;
+      if(!raw){ toast("请先输入读数"); return; }
+      const vNum=Number(raw), tNum=Number(curQ.ans);
+      total++;
+      let ok=false, msg="";
+      const tol=(curQ.kind==="micrometer")?0.0021:(Math.pow(10,-curQ.prec)*0.6);
+      if(isFinite(vNum)&&Math.abs(vNum-tNum)<=tol){
+        const dec=(raw.split(".")[1]||"").length;
+        if(curQ.prec>0 && dec!==curQ.prec){
+          msg="⚠️ 数值对了，但有效数字位数不对！本题应保留 <b>"+curQ.prec+" 位小数</b>（末位 0 不能省，应填 "+curQ.ans+"）。";
+        }else{ ok=true; okN++; streak++; msg="✅ 读数与有效数字完全正确！"+curQ.tip; }
+      }else{
+        streak=0; msg="❌ 读数有误，正确答案是 <b>"+curQ.ans+" "+curQ.unit+"</b>。"+curQ.tip;
+      }
+      out.innerHTML='<div class="reveal-panel '+(ok?"ok":"err")+'">'+msg+'</div>';
+    }
+
+    function render(){
+      const kind=UI.lab.meterKind||"micrometer";
+      if(!curQ || curQ.kind!==kind) gen(kind);
+      const tabs=[["micrometer","🔩 螺旋测微器"],["vernier","📏 游标卡尺"],["multimeter","📟 多用电表"],["ammeter","⚡ 电流/电压表"]];
+      return '<div class="seg">'+tabs.map(t=>'<button class="'+(kind===t[0]?"on":"")+'" onclick="PhysLabs.meterKind(\''+t[0]+'\')">'+t[1]+'</button>').join("")+'</div>'+
+        '<div class="card"><div class="card-title"><span>📏 仪器读数无限练</span><span class="tag ok">连对 '+streak+' · 正确 '+okN+'/'+total+'</span></div>'+
+        curQ.svg+
+        '<div style="display:flex;gap:8px;align-items:center;margin-top:10px">'+
+          '<input type="text" id="meter-ans" placeholder="输入读数（含末位 0），单位 '+curQ.unit+'" onkeydown="if(event.key===\'Enter\')PhysLabs.meterCheck()">'+
+          '<button class="btn primary" style="flex-shrink:0" onclick="PhysLabs.meterCheck()">判定</button>'+
+        '</div>'+
+        '<div id="meter-fb"></div>'+
+        '<div class="btn-row" style="margin-top:10px"><button class="btn" onclick="PhysLabs.meterNext()">🎲 下一题（随机刻度）</button></div></div>';
+    }
+    return {render,setKind,next,check};
+  })();
+
+  /* ==================== 6. 物理找茬训练（离线 + AI 伪解答抓虫） ==================== */
+  const FlawLab=(function(){
+    let idx=0, picked={}, checked=false, aiFlaw=null;
+    function current(){ return aiFlaw || (global.PhysFlaws&&global.PhysFlaws[idx]) || null; }
+    function toggleStep(i){
+      if(checked) return;
+      picked[i]=!picked[i];
+      renderView("none",true);
+    }
+    function nextOffline(){ aiFlaw=null; picked={}; checked=false; idx=(idx+1)%(global.PhysFlaws?global.PhysFlaws.length:1); renderView("none"); }
+    function submit(){
+      const fl=current(); if(!fl) return;
+      const sel=Object.keys(picked).filter(k=>picked[k]).map(Number);
+      if(!sel.length){ toast("请先点击你认为出错的那一步"); return; }
+      checked=true;
+      const trueIdx=fl.steps.map((s,i)=>s.flawed?i:-1).filter(i=>i>=0);
+      const ok=(sel.length===trueIdx.length && sel.every(i=>trueIdx.indexOf(i)>=0));
+      PhysStore.recordFlaw(fl.id,ok);
+      if(fl.kp) PhysStore.recordAttempt({id:"FLAW_"+fl.id,k:[fl.kp]},{ms:20000,confidence:"sure"},ok,ok?"":"审题失误");
+      renderView("none",true);
+      toast(ok?"✅ 火眼金睛！准确揪出错误步骤":"再对比正确改法看看坑在哪里");
+    }
+    async function genAiFlaw(){
+      if(!App.aiReady()) return;
+      toast("AI 正在构造带隐蔽陷阱的伪解答…",3000);
+      const rpt=E.computeMastery();
+      const kp=(rpt.gapList[0]&&rpt.gapList[0].kp)||E.kpList[Math.floor(Math.random()*E.kpList.length)];
+      try{
+        const raw=await PhysAI.chat([
+          {role:"system",content:"你是高中物理教研员。请针对指定考点出一道「找茬题」：给出题干，然后故意写一个含 1 处典型学生易错陷阱的 3 步解法。只输出 JSON：{\"title\":\"标题\",\"stem\":\"题干\",\"steps\":[{\"text\":\"① ...\",\"flawed\":false},{\"text\":\"② ...\",\"flawed\":true,\"reason\":\"错在哪里\",\"fix\":\"正确写法\"},{\"text\":\"③ ...\",\"flawed\":false}]}"},
+          {role:"user",content:"考点："+kp.t+"（"+kp.p.slice(0,2).join("；")+"）"}
+        ],{maxTokens:900,noFormulaRule:true});
+        const obj=App.parsePhotoJson(raw);
+        if(obj&&obj.stem&&Array.isArray(obj.steps)&&obj.steps.length>=2){
+          aiFlaw=Object.assign({id:"AI_FLAW_"+Date.now(),kp:kp.id},obj);
+          picked={}; checked=false; renderView("none");
+          toast("AI 找茬题已就绪，请点击出错的步骤");
+        }else toast("AI 返回结构不完整，请重试");
+      }catch(e){ toast("生成失败："+e.message); }
+    }
+    function render(){
+      const fl=current(); if(!fl) return '<div class="card">暂无找茬题</div>';
+      const doneN=Object.keys((PhysStore.getStateSync()||{}).flawDone||{}).length;
+      return '<div class="card"><div class="card-title"><span>🕵️ 物理找茬 · 伪解答抓虫</span><span class="tag pri">已破 '+doneN+' 案</span></div>'+
+        '<div class="mini-note" style="margin-bottom:8px">下面是一份看似严谨但暗藏物理漏洞的解答，请<b>点击你认为出错的步骤</b>再提交！</div>'+
+        '<div style="font-weight:750;font-size:14px;margin-bottom:6px">'+esc(fl.title||"")+'</div>'+
+        '<div style="font-size:13.5px;line-height:1.7;margin-bottom:10px">'+rmt(fl.stem)+'</div>'+
+        fl.steps.map((st,i)=>{
+          let cls="flaw-step";
+          if(checked){
+            if(st.flawed) cls+=" ok";
+            else if(picked[i]) cls+=" bad";
+          }else if(picked[i]) cls+=" picked";
+          return '<div class="'+cls+'" onclick="PhysLabs.flawPick('+i+')">'+rmt(st.text)+
+            (checked&&st.flawed?'<div style="margin-top:6px;font-size:12px;color:var(--ok)"><b>🔍 漏洞所在：</b>'+esc(st.reason||"")+'<br><b>✅ 正确写法：</b>'+rmt(st.fix||"")+'</div>':'')+
+          '</div>';
+        }).join("")+
+        '<div class="btn-row" style="margin-top:10px">'+
+          (!checked?'<button class="btn primary" onclick="PhysLabs.flawSubmit()">🕵️ 提交抓虫结果</button>':'<button class="btn ok" onclick="PhysLabs.flawNext()">下一道找茬 ›</button>')+
+          '<button class="btn" onclick="PhysLabs.flawGenAi()">🤖 AI 出找茬题</button>'+
+        '</div></div>';
+    }
+    return {render,toggleStep,submit,nextOffline,genAiFlaw};
+  })();
+
+  global.PhysAudio=PhysAudio;
+  const PhysLabs={
+    sensorExp:SensorLab.setExp, sensorParam:SensorLab.setParam, sensorToggleReal:SensorLab.toggleReal,
+    sensorSim:SensorLab.startSim, sensorSave:SensorLab.saveReport, sensorStop:SensorLab.stopAll,
+    fbdScene:FbdLab.setScene, fbdForce:FbdLab.setForce, fbdDir:FbdLab.setQuickDir, fbdClear:FbdLab.clearArrows, fbdGrade:FbdLab.grade, fbdSelectByQid:FbdLab.selectByQid,
+    expSim:ExpSimLab.setSim, expSw:ExpSimLab.toggleSw, expRegen:ExpSimLab.regen, expCheckTape:ExpSimLab.checkTape, expCheckSlope:ExpSimLab.checkSlope,
+    meterKind:MeterLab.setKind, meterNext:MeterLab.next, meterCheck:MeterLab.check,
+    flawPick:FlawLab.toggleStep, flawSubmit:FlawLab.submit, flawNext:FlawLab.nextOffline, flawGenAi:FlawLab.genAiFlaw,
+    renderSensor:SensorLab.render, renderFbd:FbdLab.render, renderExpSim:ExpSimLab.render, renderMeter:MeterLab.render, renderFlaw:FlawLab.render
+  };
+  global.PhysLabs=PhysLabs;
+@@@ END

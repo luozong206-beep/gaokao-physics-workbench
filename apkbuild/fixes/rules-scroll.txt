@@ -1,0 +1,177 @@
+@@@ RULE SCROLL01-css
+@@@ FROM
+.sheet-content{padding:14px 16px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto;-webkit-overflow-scrolling:touch}
+@@@ TO
+.sheet-content{flex:1 1 auto;min-height:0;padding:14px 16px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sheet-footer{flex-shrink:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--card)}
+body.sheet-open{overflow:hidden}
+@@@ END
+
+@@@ RULE SCROLL02-richtext
+@@@ FROM
+.rich-text p{margin:.5em 0}.rich-text code{background:var(--card-alt);border-radius:4px;padding:1px 4px;font-size:.9em}
+@@@ TO
+.rich-text p{margin:.5em 0}.rich-text code{background:var(--card-alt);border-radius:4px;padding:1px 4px;font-size:.9em}
+.rich-text pre{overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--card-alt);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12.5px;line-height:1.6;margin:8px 0}
+.rich-text pre code{background:transparent;padding:0;font-size:inherit}
+.rich-text table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+.rich-text th,.rich-text td{border:1px solid var(--border);padding:6px 8px;text-align:left}
+.rich-text img{max-width:100%;height:auto;border-radius:8px}
+.rich-text ul,.rich-text ol{padding-left:1.2em;margin:.5em 0}
+.rich-text h1,.rich-text h2,.rich-text h3,.rich-text h4{margin:.9em 0 .4em;line-height:1.35;font-weight:750}
+@@@ END
+
+@@@ RULE SCROLL03-stick-scroll
+@@@ FROM
+    aiChat(messages,{onToken:tok=>{ if(gen!==__aiGen) return; buf+=tok; if(global.PhysUI) global.PhysUI.aiBuf=buf;
+      if(out){ out.innerHTML=renderMd(buf)+'<span class="ai-dots"><i></i><i></i><i></i></span>'; const sc=out.closest(".sheet-content"); if(sc) sc.scrollTop=sc.scrollHeight; }
+    }}).then(()=>{ if(gen!==__aiGen) return;
+@@@ TO
+    // 粘底策略：手指一按下就暂停自动跟随（scroll 事件是异步的，等它触发时内容已被拉回底部）；
+    // 只有用户自己滑回底部附近时才恢复跟随。
+    const scroller=out?out.closest(".sheet-content"):null;
+    if(scroller&&!scroller.__stickBound){
+      scroller.__stickBound=true;
+      scroller.__stick=true;
+      scroller.__touching=false;
+      const dist=()=>scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight;
+      scroller.addEventListener("touchstart",()=>{ scroller.__touching=true; scroller.__stick=false; },{passive:true});
+      scroller.addEventListener("touchend",()=>{ scroller.__touching=false; if(dist()<150) scroller.__stick=true; },{passive:true});
+      scroller.addEventListener("touchcancel",()=>{ scroller.__touching=false; },{passive:true});
+      scroller.addEventListener("wheel",()=>{
+        scroller.__stick=false;
+        clearTimeout(scroller.__wheelT);
+        scroller.__wheelT=setTimeout(()=>{ if(dist()<48) scroller.__stick=true; },240);
+      },{passive:true});
+      scroller.addEventListener("mousedown",()=>{ scroller.__stick=false; },{passive:true});
+      scroller.addEventListener("scroll",()=>{
+        if(scroller.__touching) return;
+        if(dist()<48) scroller.__stick=true;
+      },{passive:true});
+    }
+    const autoFollow=()=>{
+      if(!scroller||scroller.__touching||scroller.__stick===false) return;
+      scroller.scrollTop=scroller.scrollHeight;
+    };
+    aiChat(messages,{onToken:tok=>{ if(gen!==__aiGen) return; buf+=tok; if(global.PhysUI) global.PhysUI.aiBuf=buf;
+      if(out){ out.innerHTML=renderMd(buf)+'<span class="ai-dots"><i></i><i></i><i></i></span>'; autoFollow(); }
+    }}).then(()=>{ if(gen!==__aiGen) return;
+      const tip=document.getElementById("ai-tip"); if(tip&&tip.parentNode) tip.parentNode.removeChild(tip);
+@@@ END
+
+@@@ RULE SCROLL04-finish-follow
+@@@ FROM
+      if(global.PhysUI) global.PhysUI.aiBuf=buf; if(onDone) onDone(buf); })
+@@@ TO
+      if(global.PhysUI) global.PhysUI.aiBuf=buf; autoFollow(); if(onDone) onDone(buf); })
+@@@ END
+
+@@@ RULE SCROLL05-renderSheet-head
+@@@ FROM
+  function renderSheet(){
+    const slot=document.getElementById("sheet-slot"); if(!slot) return;
+    if(!UI.sheet){ slot.innerHTML=""; return; }
+    let title="",body="";
+@@@ TO
+  function renderSheet(){
+    const slot=document.getElementById("sheet-slot"); if(!slot) return;
+    if(!UI.sheet){
+      slot.innerHTML="";
+      if(document.body&&document.body.classList) document.body.classList.remove("sheet-open");
+      return;
+    }
+    if(document.body&&document.body.classList) document.body.classList.add("sheet-open");
+    let title="",body="",footer="";
+@@@ END
+
+@@@ RULE SCROLL06-renderSheet-tail
+@@@ FROM
+      <div class="sheet-panel"><div class="sheet-grab"></div>
+        <div class="sheet-header"><span>${title}</span><button class="icon-btn" onclick="App.closeSheet()" style="min-height:32px;min-width:32px">✕</button></div>
+        <div class="sheet-content">${body}</div></div>`;
+    if(sh.type==="photoadd"&&UI.scan&&UI.scan.img&&UI.scan.quad) mountScanStage();
+@@@ TO
+      <div class="sheet-panel${["aiexplain","kptutor","aireport","deepreview"].includes(sh.type)?" tall":""}"><div class="sheet-grab"></div>
+        <div class="sheet-header"><span>${title}</span><button class="icon-btn" onclick="App.closeSheet()" style="min-height:32px;min-width:32px">✕</button></div>
+        <div class="sheet-content">${body}</div>${footer?`<div class="sheet-footer">${footer}</div>`:""}</div>`;
+    if(sh.type==="photoadd"&&UI.scan&&UI.scan.img&&UI.scan.quad) mountScanStage();
+@@@ END
+
+@@@ RULE SCROLL07-aiexplain
+@@@ FROM
+      body=`<div class="mini-note">正在生成讲解，请稍候…</div><div id="ai-out" class="rich-text" style="font-size:13.5px;line-height:1.8">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn sm" onclick="App.openVariant()">🎲 生成同类变式题</button>
+          <button class="btn sm ghost" onclick="App.toggleBookmarkCurrent()">⭐ 收藏本题</button>
+        </div>
+        <div style="margin-top:10px"><b>继续追问</b><input type="text" id="ai-follow" placeholder="例如：为什么这里用动能定理而不是牛顿定律？" onkeydown="if(event.key==='Enter')App.aiFollowup()">
+        <button class="btn sm" style="width:100%;margin-top:6px" onclick="App.aiFollowup()">发送追问</button></div>`;
+@@@ TO
+      body=`<div class="mini-note" id="ai-tip">正在生成讲解，请稍候…</div><div id="ai-out" class="rich-text" style="font-size:13.5px;line-height:1.8">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn sm" onclick="App.openVariant()">🎲 生成同类变式题</button>
+          <button class="btn sm ghost" onclick="App.toggleBookmarkCurrent()">⭐ 收藏本题</button>
+        </div>`;
+      footer=`<div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="ai-follow" style="flex:1;min-width:0" placeholder="继续追问，例如：为什么用动能定理？" onkeydown="if(event.key==='Enter')App.aiFollowup()">
+        <button class="btn sm primary" style="flex-shrink:0;min-height:38px" onclick="App.aiFollowup()">发送</button></div>`;
+@@@ END
+
+@@@ RULE SCROLL08-kptutor
+@@@ FROM
+      body=`<div class="mini-note" style="margin-bottom:8px">${esc(sh.kpTitle||"")} · 有不懂的地方直接问，AI 老师会一步步讲</div>
+        <div id="ai-out" class="rich-text" style="font-size:13.5px;line-height:1.8">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>
+        <div style="margin-top:10px"><input type="text" id="ai-follow" placeholder="例如：为什么这里合力指向圆心？" onkeydown="if(event.key==='Enter')App.kpFollowup()">
+        <button class="btn sm primary" style="width:100%;margin-top:6px" onclick="App.kpFollowup()">发送问题</button></div>`;
+@@@ TO
+      body=`<div class="mini-note" style="margin-bottom:8px">${esc(sh.kpTitle||"")} · 有不懂的地方直接问，AI 老师会一步步讲</div>
+        <div id="ai-out" class="rich-text" style="font-size:13.5px;line-height:1.8">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>`;
+      footer=`<div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="ai-follow" style="flex:1;min-width:0" placeholder="继续追问，例如：为什么合力指向圆心？" onkeydown="if(event.key==='Enter')App.kpFollowup()">
+        <button class="btn sm primary" style="flex-shrink:0;min-height:38px" onclick="App.kpFollowup()">发送</button></div>`;
+@@@ END
+
+@@@ RULE SCROLL09-dvh-fallback
+@@@ FROM
+  background:var(--card);border-radius:18px 18px 0 0;box-shadow:var(--sheet-shadow);max-height:86dvh;display:flex;flex-direction:column;
+@@@ TO
+  background:var(--card);border-radius:18px 18px 0 0;box-shadow:var(--sheet-shadow);max-height:86vh;max-height:86dvh;display:flex;flex-direction:column;
+@@@ END
+
+@@@ RULE SCROLL10-tall-fallback
+@@@ FROM
+.sheet-panel.tall{max-height:94dvh}
+@@@ TO
+.sheet-panel.tall{max-height:94vh;max-height:94dvh}
+@@@ END
+
+@@@ RULE SCROLL11-initial-scroll
+@@@ FROM
+    const out=document.getElementById("ai-out"), err=document.getElementById("ai-err");
+    if(out) out.innerHTML=renderMd(buf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+    if(err) err.textContent="";
+@@@ TO
+    const out=document.getElementById("ai-out"), err=document.getElementById("ai-err");
+    if(err) err.textContent="";
+@@@ END
+
+@@@ RULE SCROLL12-scroll-after-init
+@@@ FROM
+    const autoFollow=()=>{
+      if(!scroller||scroller.__touching||scroller.__stick===false) return;
+      scroller.scrollTop=scroller.scrollHeight;
+    };
+    aiChat(messages,{onToken:
+@@@ TO
+    const autoFollow=()=>{
+      if(!scroller||scroller.__touching||scroller.__stick===false) return;
+      scroller.scrollTop=scroller.scrollHeight;
+    };
+    if(out) out.innerHTML=renderMd(buf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+    autoFollow();
+    aiChat(messages,{onToken:
+@@@ END

@@ -1,0 +1,102 @@
+@@@ RULE 暴露考试计时接口
+@@@ FROM
+    submitExam(){
+@@@ TO
+    examTick(){ return examTick(); },
+    submitExam(){
+@@@ END
+
+@@@ RULE 交卷支持强制模式
+@@@ FROM
+    submitExam(){
+      const ss=UI.session; if(!ss) return;
+@@@ TO
+    submitExam(force){
+      const ss=UI.session; if(!ss||ss.__submitting) return;
+      ss.__submitting=true;
+@@@ END
+
+@@@ RULE 强制交卷跳过确认
+@@@ FROM
+      if((blank||essayBlank)&&!confirm("还有 "+(blank?blank+" 道客观题":"")+(blank&&essayBlank?"、":"")+(essayBlank?essayBlank+" 道主观题":"")+"未作答，确定交卷？")) return;
+@@@ TO
+      if(!force&&(blank||essayBlank)&&!confirm("还有 "+(blank?blank+" 道客观题":"")+(blank&&essayBlank?"、":"")+(essayBlank?essayBlank+" 道主观题":"")+"未作答，确定交卷？")){ ss.__submitting=false; return; }
+@@@ END
+
+@@@ RULE 会话加入考试截止时间
+@@@ FROM
+    UI.session={qs,idx:0,answers:{},title:title||"专项练习",startTime:Date.now(),qStart:Date.now(),qIdx:0,exam:!!exam,finished:false};
+    UI.draft=null; persistSessionDraft(); renderView("push-in");
+@@@ TO
+    UI.session={qs,idx:0,answers:{},title:title||"专项练习",startTime:Date.now(),qStart:Date.now(),qIdx:0,exam:!!exam,finished:false};
+    if(exam) UI.session.deadline=Date.now()+75*60000;   // 广东卷 75 分钟
+    UI.draft=null; persistSessionDraft(); renderView("push-in");
+    if(exam) ensureExamTimer();
+@@@ END
+
+@@@ RULE 考试头部显示剩余时间
+@@@ FROM
+        <div class="q-head"><span>${esc(ss.title)}${examMode?" · 考试模式":""}</span><span class="mono">${examMode?"⏱ "+usedMin+" 分 · ":""}${ss.idx+1} / ${total}</span></div>
+@@@ TO
+        <div class="q-head"><span>${esc(ss.title)}${examMode?" · 考试模式":""}</span><span class="mono">${examMode?"⏱ 已用 "+usedMin+" 分 · ":""}${ss.idx+1} / ${total}</span></div>
+        ${examMode?`<div class="mini-note" id="exam-left" style="text-align:right;color:${examLeftMin(ss)<=15?"var(--err)":"var(--muted)"}">剩余 ${examLeftMin(ss)} 分钟</div>`:""}
+@@@ END
+
+@@@ RULE 草稿恢复补考试截止时间
+@@@ FROM
+      return {qs,title:String(d.title||"专项练习").slice(0,80),exam:!!d.exam,startTime:Number(d.startTime)||Date.now(),
+        idx:Math.max(0,Math.min(qs.length-1,Number(d.idx)||0)),answers,finished:false};
+@@@ TO
+      const __st=Number(d.startTime)||Date.now();
+      // 旧草稿没有 deadline；若按原开始时间已超时，补 5 分钟让用户自己交卷，避免一打开就被判 0 分
+      let __dl=__st+75*60000;
+      if(d.exam&&__dl<=Date.now()) __dl=Date.now()+5*60000;
+      return {qs,title:String(d.title||"专项练习").slice(0,80),exam:!!d.exam,startTime:__st,deadline:d.exam?__dl:0,
+        idx:Math.max(0,Math.min(qs.length-1,Number(d.idx)||0)),answers,finished:false};
+@@@ END
+
+@@@ RULE 渲染考试题页时确保计时器在跑
+@@@ FROM
+  function renderSession(){
+    const ss=UI.session, q=ss.qs[ss.idx];
+@@@ TO
+  function renderSession(){
+    const ss=UI.session, q=ss.qs[ss.idx];
+    if(ss&&ss.exam) ensureExamTimer();
+@@@ END
+
+@@@ RULE 考试计时与自动交卷
+@@@ FROM
+  function startSession(qs,title,exam){
+@@@ TO
+  function examLeftMin(ss){
+    if(!ss||!ss.deadline) return 0;
+    return Math.max(0,Math.ceil((ss.deadline-Date.now())/60000));
+  }
+  function examTick(){
+    const ss=UI.session;
+    if(!ss||!ss.exam){
+      if(UI.examTimer){ clearInterval(UI.examTimer); UI.examTimer=null; }
+      return;
+    }
+    const left=(ss.deadline||0)-Date.now();
+    if(left<=0&&!ss.__autoSubmitted){
+      ss.__autoSubmitted=true;
+      try{ toast("考试时间到，已自动交卷",3600); }catch(_){}
+      try{ App.submitExam(true); }catch(_){}
+      return;
+    }
+    if(left>0&&left<=15*60000&&!ss.__warned){ ss.__warned=true; try{ toast("还剩 15 分钟，检查答题卡有没有漏填",3600); }catch(_){} }
+    const el=document.getElementById("exam-left");
+    if(el){
+      el.textContent="剩余 "+Math.max(0,Math.ceil(left/60000))+" 分钟";
+      try{ el.style.color=(left<=15*60000)?"var(--err)":"var(--muted)"; }catch(_){}
+    }
+  }
+  function ensureExamTimer(){
+    if(UI.examTimer) return;
+    UI.examTimer=setInterval(examTick,15000);
+    if(UI.examTimer&&UI.examTimer.unref) UI.examTimer.unref();
+  }
+  function startSession(qs,title,exam){
+@@@ END

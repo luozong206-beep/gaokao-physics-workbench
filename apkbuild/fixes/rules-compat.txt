@@ -1,0 +1,58 @@
+@@@ RULE 老 WebView 兼容闸门
+@@@ FROM
+  async function init(){
+    try{ await S.getState(); }catch(e){ console.warn("存储初始化失败，使用内存模式",e); }
+@@@ TO
+  // 只做“明确不支持”的判断：vm/旧环境没有 CSS 对象时放行，避免误伤
+  function compatOk(){
+    try{
+      if(window.CSS && typeof CSS.supports==="function"){
+        if(!CSS.supports("--x","0")) return false;      // 不支持 CSS 变量 = 界面必然错乱
+      }
+      if(typeof Promise==="undefined") return false;
+      if(!Object.assign || !Array.prototype.filter) return false;
+    }catch(_){ return false; }
+    return true;
+  }
+  function showCompatNotice(){
+    const b=document.getElementById("view-body");
+    if(b) b.innerHTML='<div style="padding:24px 20px;font:15px/1.9 sans-serif;color:#111;background:#fff">'
+      +'<div style="font-size:18px;font-weight:700;margin-bottom:10px">需要更新系统 WebView</div>'
+      +'<div>当前系统的网页内核版本过旧，无法正确显示本应用。请到应用商店更新「Android System WebView」或「Chrome」，然后重新打开。</div>'
+      +'<div style="margin-top:14px;color:#555;font-size:13px">你的学习数据仍保存在本机，更新后不会丢失。</div></div>';
+    const t=document.getElementById("tabbar-slot"); if(t) t.innerHTML="";
+    const h=document.getElementById("topbar-slot"); if(h) h.innerHTML="";
+    UI.ready=true;
+    try{ UI.compatBlocked=true; }catch(_){}
+  }
+  async function init(){
+    if(!compatOk()){ showCompatNotice(); return; }
+    try{ await S.getState(); }catch(e){ console.warn("存储初始化失败，使用内存模式",e); }
+@@@ END
+
+@@@ RULE 启动耗时打点
+@@@ FROM
+(function(global){
+  const E=global.PhysEngine, S=global.PhysStore, R=global.PhysRender, D=global.PHYS_DATA;
+@@@ TO
+(function(global){
+  const __BOOT0=Date.now();
+  const E=global.PhysEngine, S=global.PhysStore, R=global.PhysRender, D=global.PHYS_DATA;
+@@@ END
+
+@@@ RULE 记录启动耗时
+@@@ FROM
+    UI.ready=true;
+    try{ await adaptPlan(false); }catch(_){}
+@@@ TO
+    UI.ready=true;
+    UI.bootMs=Date.now()-__BOOT0;
+    try{ await adaptPlan(false); }catch(_){}
+@@@ END
+
+@@@ RULE 设置页展示启动耗时
+@@@ FROM
+        <div class="mini-note">精简备份包含做题记录、错题与进度，不含照片原图；完整备份可勾选照片。API Key 不会写入备份。</div>
+@@@ TO
+        <div class="mini-note">精简备份包含做题记录、错题与进度，不含照片原图；完整备份可勾选照片。API Key 不会写入备份。${UI.bootMs?` · 本次启动 ${UI.bootMs} ms`:""}</div>
+@@@ END

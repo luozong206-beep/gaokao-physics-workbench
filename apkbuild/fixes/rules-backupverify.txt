@@ -1,0 +1,65 @@
+@@@ RULE 备份校验和算法
+@@@ FROM
+    // 导出前统一脱敏：密钥不写、照片原图不写（与 UI 文案保持一致，也避免备份膨胀到几十 MB）
+@@@ TO
+    // FNV-1a 32 位：够用的完整性校验，不依赖 crypto.subtle（file:// 下不可用）
+    backupChecksum(state){
+      try{
+        const str=JSON.stringify(state||{});
+        let h=0x811c9dc5;
+        for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=(h*0x01000193)>>>0; }
+        return ("00000000"+h.toString(16)).slice(-8);
+      }catch(_){ return ""; }
+    },
+    verifyBackup(d){
+      if(!d||typeof d!=="object"||!d.state) return true;
+      if(!d.checksum) return true;                       // 旧备份没有校验和，放行
+      return App.backupChecksum(d.state)===d.checksum;
+    },
+    // 导出前统一脱敏：密钥不写、照片原图不写（与 UI 文案保持一致，也避免备份膨胀到几十 MB）
+@@@ END
+
+@@@ RULE 导出写入校验和
+@@@ FROM
+      const data=JSON.stringify({v:2,app:"phys-workbench",ts:Date.now(),state:safe},null,2);
+@@@ TO
+      const data=JSON.stringify({v:2,app:"phys-workbench",ts:Date.now(),checksum:App.backupChecksum(safe),state:safe},null,2);
+@@@ END
+
+@@@ RULE 文件导入校验
+@@@ FROM
+          const d=JSON.parse(r.result);
+          if(!d||typeof d!=="object"||!d.state||typeof d.state!=="object"||!Array.isArray(d.state.attempts)){ toast("备份格式不正确：缺少学习记录"); return; }
+          App.previewImport(d.state);
+@@@ TO
+          const d=JSON.parse(r.result);
+          if(!d||typeof d!=="object"||!d.state||typeof d.state!=="object"||!Array.isArray(d.state.attempts)){ toast("备份格式不正确：缺少学习记录"); return; }
+          if(!App.verifyBackup(d)){
+            if(!confirm("备份校验不通过：文件可能在传输中被截断或修改过。仍要继续预览吗？")){ toast("已取消导入"); return; }
+          }
+          App.previewImport(d.state);
+@@@ END
+
+@@@ RULE 备份码导入校验
+@@@ FROM
+        const parsed=JSON.parse(decodeURIComponent(escape(atob(v))));
+        const st=(parsed&&parsed.state)?parsed.state:parsed;   // 兼容旧版「纯 state」备份码
+        if(!st||typeof st!=="object"||!Array.isArray(st.attempts)){ toast("备份码格式不正确"); return; }
+        App.previewImport(st);
+@@@ TO
+        const parsed=JSON.parse(decodeURIComponent(escape(atob(v))));
+        if(parsed&&parsed.state&&!App.verifyBackup(parsed)){
+          if(!confirm("备份码校验不通过：内容可能不完整。仍要继续预览吗？")){ toast("已取消导入"); return; }
+        }
+        const st=(parsed&&parsed.state)?parsed.state:parsed;   // 兼容旧版「纯 state」备份码
+        if(!st||typeof st!=="object"||!Array.isArray(st.attempts)){ toast("备份码格式不正确"); return; }
+        App.previewImport(st);
+@@@ END
+
+@@@ RULE 备份码写入校验和
+@@@ FROM
+      const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:2,app:"phys-workbench",state:App.sanitizeForExport()}))));
+@@@ TO
+      const st=App.sanitizeForExport();
+      const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:2,app:"phys-workbench",checksum:App.backupChecksum(st),state:st}))));
+@@@ END

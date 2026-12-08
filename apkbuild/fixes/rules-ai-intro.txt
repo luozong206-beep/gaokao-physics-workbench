@@ -1,0 +1,28 @@
+@@@ RULE 未配置 AI 时给出能力介绍与示例
+@@@ FROM
+    } else if(sh.type==="aiexplain"){
+@@@ TO
+    } else if(sh.type==="aiintro"){
+      title="🤖 AI 助手 · 三个能力";
+      body=`<div class="mini-note" style="margin-bottom:10px">还没连接模型。配一个 DeepSeek Key（只存本机、不写进备份）就能用；先看看它讲题是什么样 ↓</div>
+        <div class="card" style="padding:12px 13px"><div style="font-size:13px;line-height:1.9">
+          <div>💬 <b>深度讲解</b>：读完题干、选项和你的错答，分步讲，还会反问你。</div>
+          <div>📷 <b>识图整理</b>：拍错题 → 转写题干 → 标考点与错因 → 排进 7 天计划。</div>
+          <div>📊 <b>学情报告</b>：按你的作答数据写诊断：先补哪一块、补几天。</div>
+        </div></div>
+        <div class="exp-label" style="margin-top:14px">示例 · AI 老师怎么讲这道平抛</div>
+        <div class="rich-text" style="font-size:13.5px;line-height:1.8">${renderMd("**结论：落地时间只由高度决定。**\n\n竖直方向只受重力、初速度为零，所以 h = 0.5 × g × t²。代入 1.8 = 5t²，得 t = 0.6 s。\n\n水平速度再大，也不会改变竖直方向的运动——所以落地时间只跟高度 h 有关。\n\n**先别急着往下看：** 如果初速度从 5 m/s 加到 10 m/s，落地时间会变吗？说说你的理由。")}</div>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn primary" onclick="App.closeSheet();App.openAiConfig()">去配置 DeepSeek</button>
+          <button class="btn ghost" onclick="App.closeSheet()">先不用</button>
+        </div>
+        <div class="mini-note" style="margin-top:8px">示例文本是内置的，用来展示讲解风格；连接后由你配置的模型实时生成。</div>`;
+    } else if(sh.type==="aiexplain"){
+@@@ END
+
+@@@ RULE 未配 Key 不再强行跳转设置
+@@@ FROM
+      if(!(plainAiKey()&&s.aiUrl)){ toast("请先在「我的 → AI 助手配置」填写 API 地址与 Key"); App.switchTab("me"); App.openAiConfig(); return false; }
+@@@ TO
+      if(!(plainAiKey()&&s.aiUrl)){ UI.sheet={type:"aiintro"}; renderSheet(); return false; }
+@@@ END

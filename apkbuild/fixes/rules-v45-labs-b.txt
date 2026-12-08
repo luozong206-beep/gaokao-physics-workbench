@@ -1,0 +1,788 @@
+@@@ RULE v45-labs-b-modules
+@@@ FROM
+    return {render:render,setChain:setChain,setMode:setMode,stepNext:stepNext,showAll:showAll,CHAINS:CHAINS};
+  })();
+  const PhysLabs={
+@@@ TO
+    return {render:render,setChain:setChain,setMode:setMode,stepNext:stepNext,showAll:showAll,CHAINS:CHAINS};
+  })();
+  /* ==================== X. 母题条件微扰开关（一题多变对照台） (VariantDialLab) ==================== */
+  const VariantDialLab=(function(){
+    var ROOTS=[
+      {id:"vd_circ",title:"1. 竖直圆周最高点：轻绳 vs 轻杆",
+       svg:'<svg viewBox="0 0 260 120" style="width:100%;max-width:280px;height:auto"><circle cx="130" cy="64" r="42" fill="none" stroke="#64748b" stroke-dasharray="4 3" stroke-width="1.6"/><circle cx="130" cy="64" r="3" fill="#3b82f6"/><line x1="130" y1="64" x2="130" y2="22" stroke="#ef4444" stroke-width="2.4"/><circle cx="130" cy="22" r="7" fill="#ef4444"/><text x="144" y="25" font-size="11" font-weight="700" fill="#ef4444">最高点临界</text></svg>',
+       aLabel:"🅰 轻绳 / 光滑内轨道",bLabel:"🅱 轻杆 / 光滑圆管",
+       diffs:[
+         {item:"受力方向",a:"只能向下拉（T ≥ 0）",b:"既可拉又可向上支撑（F可正可负）"},
+         {item:"临界速度",a:"v_min = √(gR)",b:"v_min = 0"},
+         {item:"临界切换点",a:"v < √(gR) 必提前脱离圆轨斜抛",b:"0 < v < √(gR) 杆产生向上支持力；v > √(gR) 转为向下拉力"}
+       ]},
+      {id:"vd_inc",title:"2. 斜面上下滑：光滑 vs 粗糙动摩擦",
+       svg:'<svg viewBox="0 0 260 120" style="width:100%;max-width:280px;height:auto"><polygon points="40,104 220,104 40,26" fill="rgba(59,130,246,.12)" stroke="#3b82f6" stroke-width="2"/><rect x="108" y="42" width="26" height="18" transform="rotate(23 121 51)" fill="#f97316"/><text x="160" y="54" font-size="11" font-weight="700" fill="#f97316">倾角 θ · μ vs tanθ</text></svg>',
+       aLabel:"🅰 光滑斜面 (μ = 0)",bLabel:"🅱 粗糙斜面 (μ > 0)",
+       diffs:[
+         {item:"往返加速度",a:"上滑 a₁ = gsinθ 与下滑 a₂ = gsinθ 对称相等",b:"上滑 g(sinθ+μcosθ) 大于下滑 g(sinθ−μcosθ)，绝不对称！"},
+         {item:"到达同高耗时",a:"上滑时间 = 下滑时间",b:"同一段位移：上滑加速度大则耗时更短，下滑较慢耗时更长"},
+         {item:"机械能守恒",a:"严格守恒，回底端速率等于初速率",b:"往返总耗散 ΔE = μmgcosθ·总路程"}
+       ]},
+      {id:"vd_bf",title:"3. 矩形有界磁场：垂直入射 vs 斜入射 θ",
+       svg:'<svg viewBox="0 0 260 120" style="width:100%;max-width:280px;height:auto"><rect x="75" y="16" width="110" height="88" fill="rgba(59,130,246,.08)" stroke="#3b82f6" stroke-dasharray="4 3" stroke-width="1.6"/><path d="M 75 76 A 48 48 0 0 1 123 28" fill="none" stroke="#ef4444" stroke-width="2.2"/><text x="130" y="65" text-anchor="middle" font-size="11" font-weight="700" fill="#3b82f6">×× 边界相切 R 变了！</text></svg>',
+       aLabel:"🅰 垂直左边界射入",bLabel:"🅱 与边界斜夹角 30° 射入",
+       diffs:[
+         {item:"贴右边界临界半径",a:"圆心就在左边界，相切临界：R = d",b:"向上偏斜或向下偏斜对称不再：R(1 ± sin30°) = d"},
+         {item:"穿透极限角",a:"从同侧飞出必经过半圆 θ = π，时间 = ½T",b:"从左边界射回圆心角为 2(π−30°) 或 2×30°，对称弦角互补"},
+         {item:"速度放缩不变性",a:"所有飞回粒子出射角依然垂直边界",b:"保持「入角多少，出射还偏多少」对称性"}
+       ]},
+      {id:"vd_vm",title:"4. 伏安测电阻：理想表 vs 真实电表内阻",
+       svg:'<svg viewBox="0 0 260 110" style="width:100%;max-width:280px;height:auto"><rect x="40" y="20" width="180" height="70" fill="none" stroke="#64748b" stroke-width="2"/><text x="130" y="58" text-anchor="middle" font-size="11.5" font-weight="800" fill="#2563eb">R测 = U/I 系统误差来自 R_A 与 R_V</text></svg>',
+       aLabel:"🅰 理想电表 (R_A=0, R_V→∞)",bLabel:"🅱 非理想真实表（考虑分压/分流）",
+       diffs:[
+         {item:"外接测量值 R测",a:"I = I_Rx，R测 = Rx 精确无误",b:"测量值实际是 Rx // R_V 的并联值：R测 < R真（测得偏小！）"},
+         {item:"内接测量值 R测",a:"U = U_Rx，R测 = Rx 精确无误",b:"测量值实际是 Rx + R_A 的串联值：R测 > R真（测得偏大！）"},
+         {item:"U-I 图像斜率修正",a:"E测 = E真，r测 = r真",b:"若电压表接电源两端，由于 R_V 分流使得 E测 < E真、r测 < r真"}
+       ]},
+      {id:"vd_col",title:"5. 一维弹性碰撞：等质量 vs 轻碰重/重碰轻",
+       svg:'<svg viewBox="0 0 260 100" style="width:100%;max-width:280px;height:auto"><line x1="25" y1="74" x2="235" y2="74" stroke="#64748b" stroke-width="2"/><circle cx="72" cy="58" r="14" fill="#ef4444"/><circle cx="155" cy="58" r="16" fill="#3b82f6"/><text x="130" y="28" text-anchor="middle" font-size="11" font-weight="700" fill="#10b981">弹性碰撞速度表达式微扰对照</text></svg>',
+       aLabel:"🅰 m₁ = m₂ 等质量正碰",bLabel:"🅱 m₁ ≪ m₂ 乒乓球撞铅球",
+       diffs:[
+         {item:"碰后 m₁ 速度 v₁'",a:"瞬间完全交换速度：v₁' = 0",b:"原速大反弹：v₁' ≈ −v₀"},
+         {item:"被碰体速度 v₂'",a:"m₂ 带走全部初速度：v₂' = v₀",b:"重球几乎纹丝不动：v₂' ≈ 2m₁v₀ ÷ m₂ ≈ 0"},
+         {item:"动量传递极值坑",a:"最大动能传递发生在 m₁ = m₂！",b:"但若重球撞轻球（m₁≫m₂），轻球被弹飞以高达 2v₀ 速度冲出去"}
+       ]},
+      {id:"vd_gas",title:"6. 闭气绝热压缩 vs 等温缓慢压缩",
+       svg:'<svg viewBox="0 0 260 110" style="width:100%;max-width:280px;height:auto"><rect x="65" y="22" width="130" height="72" fill="rgba(59,130,246,.1)" stroke="#475569" stroke-width="2"/><line x1="65" y1="54" x2="195" y2="54" stroke="#f97316" stroke-width="4"/><text x="130" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb">等温 Q<0 vs 绝热 Q=0</text></svg>',
+       aLabel:"🅰 导热良好·缓慢等温压缩",bLabel:"🅱 绝热气缸·快速推压 (Q = 0)",
+       diffs:[
+         {item:"温度与内能 ΔU",a:"T 恒定不变，故理想气体 ΔU = 0",b:"外界做正功 W > 0 且不散热 ⇒ ΔU = W > 0 ⇒ 温度急剧升高！"},
+         {item:"末态压强大小",a:"体积减半压强刚好翻倍 p₂ = 2p₁",b:"由于 T 也同步上升，绝热压缩末压强严格大于 2p₁！"},
+         {item:"热力学第一定律吸放热",a:"W > 0 且 ΔU = 0 ⇒ Q = −W < 0（向外界放热等于做功）",b:"Q = 0，全部功留作内能升温"}
+       ]}
+    ];
+    var rIdx=0, pick="a";
+    function setRoot(i){ rIdx=((i%ROOTS.length)+ROOTS.length)%ROOTS.length; renderView("none",true); }
+    function setBranch(b){ pick=b; renderView("none",true); }
+    function render(){
+      var rt=ROOTS[rIdx];
+      return '<div class="card">'
+        +'<div class="card-title"><span>🎚 母题条件微扰开关（一题多变）</span><span class="tag pri">'+(rIdx+1)+'/'+ROOTS.length+'</span></div>'
+        +'<div class="mini-note">物理改一个字结论天差地别：拨动下方条件开关，瞬间对照失效方程与临界突变点：</div>'
+        +'<div class="seg v5-seg" style="margin:6px 0">'+ROOTS.map(function(x,i){return '<button class="'+(i===rIdx?"on":"")+'" onclick="PhysLabs.vdRoot('+i+')">'+(i+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:800;font-size:13.5px;margin-bottom:4px">'+esc(rt.title)+'</div>'
+        +'<div class="wave-svg-box">'+rt.svg+'</div>'
+        +'<div class="seg" style="margin:6px 0">'
+        +'<button class="'+(pick==="a"?"on":"")+'" onclick="PhysLabs.vdBranch(\'a\')">'+esc(rt.aLabel)+'</button>'
+        +'<button class="'+(pick==="b"?"on":"")+'" onclick="PhysLabs.vdBranch(\'b\')">'+esc(rt.bLabel)+'</button>'
+        +'</div>'
+        +rt.diffs.map(function(df){
+          return '<div style="margin-bottom:7px"><div style="font-size:11.5px;font-weight:800;color:var(--primary);margin-bottom:3px">📌 '+esc(df.item)+'</div>'
+            +'<div class="vdiff-row">'
+            +'<div class="vdiff-col '+(pick==="a"?"chg":"")+'"><b>原条件 A：</b><div>'+rmt(df.a)+'</div></div>'
+            +'<div class="vdiff-col '+(pick==="b"?"chg":"")+'"><b>微扰条件 B：</b><div>'+rmt(df.b)+'</div></div>'
+            +'</div></div>';
+        }).join("")
+        +'</div>';
+    }
+    return {render:render,setRoot:setRoot,setBranch:setBranch,ROOTS:ROOTS};
+  })();
+
+  /* ==================== Y. 双参考系同屏对照台 (RefFrameLab) ==================== */
+  const RefFrameLab=(function(){
+    var SCENES=[
+      {id:"rf_belt",title:"1. 传送带无初速放煤块（v₀=0, v带=4 m/s）",
+       note:"看右图！在传送带随动参考系中，煤块初速度为 −4 m/s 一直匀减速停下，划痕 Δx 就是煤块退行的纯距离！",
+       leftLbl:"🌍 地面静止系（看煤块加速前进）",rightLbl:"🚄 传送带随动系（看煤块向左退滑留划痕）",
+       evalAt:function(p){
+         // p in [0,1], total t = 2s, a=2 m/s^2 -> v=4 at t=2s
+         var t=p*2.0, xBelt=4*t, xBlk=t*t, vBlk=2*t, dRel=xBelt-xBlk, Q=0.2*10*dRel;
+         return {t:t, xBelt:xBelt, xBlk:xBlk, dRel:dRel, vBlk:vBlk, vRel:vBlk-4, Q:Q,
+           statL:"v块="+vBlk.toFixed(1)+" m/s · x块="+xBlk.toFixed(2)+" m · x带="+xBelt.toFixed(2)+" m",
+           statR:"v相对="+(vBlk-4).toFixed(1)+" m/s · 划痕 Δx="+dRel.toFixed(2)+" m · 生热 Q="+Q.toFixed(1)+" J (对标 m=1kg)"};
+       }},
+      {id:"rf_plank",title:"2. 光滑面木板-滑块相对停下（m=1kg, M=2kg, v₀=6 m/s）",
+       note:"质心系/木板系对照：地面系算各自动能差，而在随动共速终点里净损耗恰好是相对动能 ½μ_折 v₀²！",
+       leftLbl:"🌍 地面静止系",rightLbl:"📦 木板随动系（观察相对滑行停止）",
+       evalAt:function(p){
+         var t=p*1.2, vCo=2.0, vM=6-3.33*t, vP=1.67*t;
+         if(vM<vCo){ vM=vCo; vP=vCo; }
+         var xM=3.6*p, xP=1.2*p, dRel=Math.max(0,xM-xP);
+         var Q=12*p;
+         return {t:t, xBelt:xP*2.2, xBlk:xM*2.2, dRel:dRel*2.2, vBlk:vM, vRel:vM-vP, Q:Q,
+           statL:"v滑="+vM.toFixed(1)+" m/s · v板="+vP.toFixed(1)+" m/s（终共速 2.0 m/s）",
+           statR:"相对速度="+(vM-vP).toFixed(1)+" m/s · 相对滑移 Δx="+dRel.toFixed(2)+" m · 生热 "+Q.toFixed(1)+" J"};
+       }},
+      {id:"rf_spring",title:"3. 弹簧连接体对撞（m₁=m₂=1kg, 初始 v₀=4 m/s）",
+       note:"弹簧压缩最短瞬间，两球在「质心系」里同步瞬间静止！全部相对动能 ½(½m)v₀² 100% 变成弹性势能 Ep_max！",
+       leftLbl:"🌍 地面系（双球向右整体漂移+伸缩）",rightLbl:"🎯 质心系（对称双向压缩与弹回）",
+       evalAt:function(p){
+         var ang=p*Math.PI;
+         var xCo=2.0*p*4.0;
+         var comp=Math.sin(ang);
+         var ep=4.0*comp*comp;
+         return {t:p, xBelt:xCo+1.5*(1-0.6*comp), xBlk:xCo-1.5*(1-0.6*comp), dRel:1.5+1.2*comp, vBlk:2*(1+Math.cos(ang)), vRel:4*Math.cos(ang), Q:ep,
+           statL:"质心速度 v共=2.0 m/s · 弹性势能 Ep="+ep.toFixed(2)+" J",
+           statR:"质心系看两球对称相向减速至 0，最大 Ep = 4.00 J（½mv₀² 仅用一半！）"};
+       }},
+      {id:"rf_car",title:"4. 匀加速车厢抛球/摆线（a = g 水平向右）",
+       note:"站在加速车厢非惯性系里，等效多出一个向左的惯性力 F惯 = ma，车厢内自由下落与单摆等同“斜重力场” g' = √(g²+a²)！",
+       leftLbl:"🌍 地面系（竖直下落 + 车向前追逃）",rightLbl:"🚆 加速车厢系（物体向后斜直线飘落 θ=45°）",
+       evalAt:function(p){
+         var xCar=3.0*p*p, xBall=0.5*p*2, yBall=p*p*3.8, dRel=Math.max(0,xCar-xBall);
+         return {t:p, xBelt:xCar*1.4, xBlk:xBall*1.4, dRel:dRel*1.4, vBlk:p*9.8, vRel:p*4.5, Q:yBall,
+           statL:"地面看小球竖直自由下落（或初速水平抛），车厢右侧地板向前跑开",
+           statR:"车内看轨迹呈清晰 45° 斜直线（等效竖直场沿合力方向）"};
+       }}
+    ];
+    var sIdx=0, phase=0.45, playing=false, rafId=null;
+    function stop(){ if(rafId){ clearInterval(rafId); rafId=null; } playing=false; }
+    function setScene(i){ stop(); sIdx=((i%SCENES.length)+SCENES.length)%SCENES.length; phase=0.35; renderView("none",true); }
+    function setPhase(v){ stop(); phase=Math.max(0,Math.min(1,Number(v)||0)); renderView("none",true); }
+    function togglePlay(){
+      if(playing){ stop(); renderView("none",true); return; }
+      playing=true;
+      rafId=setInterval(function(){
+        phase+=0.04;
+        if(phase>1) phase=0;
+        var host=document.getElementById("rf-host");
+        if(!host){ stop(); return; }
+        host.innerHTML=renderPanes();
+      },75);
+      renderView("none",true);
+    }
+    function renderPanes(){
+      var sc=SCENES[sIdx], st=sc.evalAt(phase);
+      var bxL=Math.min(225,Math.max(30,36+st.xBlk*24)), bxP=Math.min(225,Math.max(30,36+st.xBelt*24));
+      var bxR=Math.min(225,Math.max(30,150-st.dRel*22));
+      var svgL='<svg viewBox="0 0 280 76" style="width:100%;height:auto">'
+        +'<line x1="16" y1="58" x2="264" y2="58" stroke="#64748b" stroke-width="2"/>'
+        +'<rect x="'+(bxP-18).toFixed(1)+'" y="46" width="52" height="12" rx="3" fill="rgba(59,130,246,.3)" stroke="#2563eb" stroke-width="1.5"/>'
+        +'<rect x="'+(bxL-12).toFixed(1)+'" y="26" width="24" height="20" rx="3" fill="#ef4444"/><text x="'+bxL.toFixed(1)+'" y="40" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">m</text>'
+        +'<text x="16" y="16" font-size="10" font-weight="700" fill="#475569">参考标尺 0 ───────▶ +x (地面不动)</text></svg>';
+      var svgR='<svg viewBox="0 0 280 76" style="width:100%;height:auto">'
+        +'<line x1="16" y1="58" x2="264" y2="58" stroke="#64748b" stroke-width="2"/>'
+        +'<rect x="92" y="46" width="96" height="12" rx="3" fill="rgba(16,185,129,.25)" stroke="#059669" stroke-width="1.5"/>'
+        +'<line x1="'+bxR.toFixed(1)+'" y1="52" x2="152" y2="52" stroke="#f97316" stroke-width="3" stroke-dasharray="4 2"/>'
+        +'<rect x="'+(bxR-12).toFixed(1)+'" y="26" width="24" height="20" rx="3" fill="#f97316"/><text x="'+bxR.toFixed(1)+'" y="40" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">m</text>'
+        +'<text x="16" y="16" font-size="10" font-weight="700" fill="#059669">随动零点锁定（直接读出相对划痕/间距）</text></svg>';
+      return '<div class="ref-grid">'
+        +'<div class="ref-pane"><div class="ref-pane-hd"><span>'+esc(sc.leftLbl)+'</span></div>'+svgL+'<div class="mini-note" style="color:var(--fg)">'+esc(st.statL)+'</div></div>'
+        +'<div class="ref-pane" style="border-color:var(--ok)"><div class="ref-pane-hd"><span>'+esc(sc.rightLbl)+'</span></div>'+svgR+'<div class="mini-note" style="color:var(--ok);font-weight:700">'+esc(st.statR)+'</div></div>'
+        +'</div>';
+    }
+    function render(){
+      var sc=SCENES[sIdx];
+      return '<div class="card">'
+        +'<div class="card-title"><span>👀 双参考系同屏对照台</span><span class="tag pri">'+(sIdx+1)+'/'+SCENES.length+'</span></div>'
+        +'<div class="mini-note">地面参考系 vs 随动/质心参考系并排运行，看懂「相对位移算热量」与质心瞬间动能极限：</div>'
+        +'<div class="seg v5-seg" style="margin:6px 0">'+SCENES.map(function(x,i){return '<button class="'+(i===sIdx?"on":"")+'" onclick="PhysLabs.rfScene('+i+')">'+(i+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:800;font-size:13.5px">'+esc(sc.title)+'</div>'
+        +'<div class="mini-note" style="margin:3px 0 6px;color:var(--fg)">'+esc(sc.note)+'</div>'
+        +'<div id="rf-host">'+renderPanes()+'</div>'
+        +'<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><button type="button" class="btn sm primary" onclick="PhysLabs.rfPlay()">'+(playing?"⏸ 暂停":"▶ 同步演示")+'</button>'
+        +'<input type="range" min="0" max="1" step="0.02" value="'+phase+'" style="flex:1;min-width:0" oninput="PhysLabs.rfPhase(this.value)"></div>'
+        +'</div>';
+    }
+    return {render:render,setScene:setScene,setPhase:setPhase,togglePlay:togglePlay,stop:stop,SCENES:SCENES};
+  })();
+
+  /* ==================== Z. 机械波多解穷举 & 棱镜光路临界器 (WaveOpticsLab) ==================== */
+  const WaveOpticsLab=(function(){
+    var tab="wave", dir=1, dx=2, nSol=0, lam=8, dt=0.4;
+    var incDeg=35, nRed=1.45, nVio=1.62;
+    function setTab(t){ tab=t; renderView("none",true); }
+    function setDir(d){ dir=d; renderView("none",true); }
+    function setN(n){ nSol=Math.max(0,Math.min(3,Number(n)||0)); renderView("none",true); }
+    function setInc(v){ incDeg=Math.max(5,Math.min(82,Number(v)||35)); renderView("none",true); }
+    function renderWave(){
+      // Draw t=0 solid blue wave & t=dt dashed orange wave
+      var shiftPx=(dir>0)?((dx+nSol*lam)/lam*96):(-(dx+nSol*lam)/lam*96);
+      var pts0=[], pts1=[];
+      for(var x=0;x<=260;x+=4){
+        var y0=65-28*Math.sin((x/96)*2*Math.PI);
+        var y1=65-28*Math.sin(((x-shiftPx)/96)*2*Math.PI);
+        pts0.push((x+20)+","+y0.toFixed(1));
+        pts1.push((x+20)+","+y1.toFixed(1));
+      }
+      var dist=dx+nSol*lam;
+      var v=(dist/dt).toFixed(1), T=((lam*dt)/dist).toFixed(2);
+      return '<div class="seg" style="margin-bottom:7px"><button class="on" onclick="PhysLabs.woTab(\'wave\')">🌊 机械波多解穷举仪</button><button class="" onclick="PhysLabs.woTab(\'opt\')">🔦 光路折射与全反射临界</button></div>'
+        +'<div class="mini-note">已知波长 λ = 8 m、Δt = 0.4 s 内波形至少移过 2 m。切换方向与周期倍数 n，查看全部合理多解：</div>'
+        +'<div class="wave-svg-box"><svg viewBox="0 0 300 128" style="width:100%;max-width:320px;height:auto">'
+        +'<line x1="16" y1="65" x2="288" y2="65" stroke="#94a3b8" stroke-width="1.2"/>'
+        +'<polyline points="'+pts0.join(" ")+'" fill="none" stroke="#3b82f6" stroke-width="2.4"/>'
+        +'<polyline points="'+pts1.join(" ")+'" fill="none" stroke="#f97316" stroke-width="2.2" stroke-dasharray="5 3"/>'
+        +'<text x="20" y="18" font-size="10.5" font-weight="700" fill="#3b82f6">━━ t=0 实线波形</text>'
+        +'<text x="150" y="18" font-size="10.5" font-weight="700" fill="#f97316">┄┄ t=0.4 s 虚线波形</text>'
+        +'<text x="150" y="116" text-anchor="middle" font-size="11" font-weight="800" fill="#10b981">'+(dir>0?"向右 +x 传播":"向左 −x 传播")+' · 整数周期 n='+nSol+' · 传播 Δx = '+(dir>0?dx:(lam-dx))+'+'+nSol+'λ</text>'
+        +'</svg></div>'
+        +'<div class="seg" style="margin-bottom:6px"><button class="'+(dir>0?"on":"")+'" onclick="PhysLabs.woDir(1)">向右传播 (+x)</button><button class="'+(dir<0?"on":"")+'" onclick="PhysLabs.woDir(-1)">向左传播 (−x)</button></div>'
+        +'<div class="seg" style="margin-bottom:6px">'+[0,1,2,3].map(function(n){return '<button class="'+(n===nSol?"on":"")+'" onclick="PhysLabs.woN('+n+')">n = '+n+'</button>';}).join("")+'</div>'
+        +'<div class="reveal-panel ok" style="margin-top:4px">'
+        +'<div><b>当前通解方程：</b>传播距离 Δs = '+((dir>0?dx:(lam-dx))+nSol*lam)+' m（'+(dir>0?"右行通式 (nλ+2)":"左行通式 (nλ+6)")+'）</div>'
+        +'<div class="mini-note" style="color:var(--fg);margin-top:3px"><b>波速 v =</b> '+(((dir>0?dx:(lam-dx))+nSol*lam)/dt).toFixed(1)+' m/s · <b>周期 T =</b> '+(lam/(((dir>0?dx:(lam-dx))+nSol*lam)/dt)).toFixed(3)+' s</div>'
+        +'</div>';
+    }
+    function renderOpt(){
+      var critRed=Math.asin(1/nRed)*180/Math.PI, critVio=Math.asin(1/nVio)*180/Math.PI;
+      var rad=incDeg*Math.PI/180;
+      var ix=150, iy=78, x0=ix-62*Math.sin(rad), y0=iy+62*Math.cos(rad);
+      var xr=ix+62*Math.sin(rad), yr=iy+62*Math.cos(rad);
+      var redTir=(incDeg>=critRed), vioTir=(incDeg>=critVio);
+      var outRed="", outVio="";
+      if(!redTir){
+        var rAng=Math.asin(nRed*Math.sin(rad));
+        outRed='<line x1="'+ix+'" y1="'+iy+'" x2="'+(ix+62*Math.sin(rAng)).toFixed(1)+'" y2="'+(iy-62*Math.cos(rAng)).toFixed(1)+'" stroke="#ef4444" stroke-width="2.3"/>';
+      }
+      if(!vioTir){
+        var vAng=Math.asin(nVio*Math.sin(rad));
+        outVio='<line x1="'+ix+'" y1="'+iy+'" x2="'+(ix+62*Math.sin(vAng)).toFixed(1)+'" y2="'+(iy-62*Math.cos(vAng)).toFixed(1)+'" stroke="#8b5cf6" stroke-width="2.1"/>';
+      }
+      return '<div class="seg" style="margin-bottom:7px"><button class="" onclick="PhysLabs.woTab(\'wave\')">🌊 机械波多解穷举仪</button><button class="on" onclick="PhysLabs.woTab(\'opt\')">🔦 光路折射与全反射临界</button></div>'
+        +'<div class="mini-note">由玻璃介质（下，n紫=1.62 > n红=1.45）射向空气（上），拖动入射角观察紫光先全反射消失、红光后消失！</div>'
+        +'<div class="wave-svg-box"><svg viewBox="0 0 300 148" style="width:100%;max-width:320px;height:auto">'
+        +'<rect x="20" y="78" width="260" height="62" fill="rgba(59,130,246,.12)"/>'
+        +'<line x1="20" y1="78" x2="280" y2="78" stroke="#475569" stroke-width="2"/>'
+        +'<line x1="150" y1="12" x2="150" y2="138" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1.2"/>'
+        +'<line x1="'+x0.toFixed(1)+'" y1="'+y0.toFixed(1)+'" x2="'+ix+'" y2="'+iy+'" stroke="#f59e0b" stroke-width="2.6"/>'
+        +'<line x1="'+ix+'" y1="'+iy+'" x2="'+xr.toFixed(1)+'" y2="'+yr.toFixed(1)+'" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3"/>'
+        +outRed+outVio
+        +'<text x="26" y="28" font-size="10.5" font-weight="700" fill="#64748b">空气 (n=1.00)</text>'
+        +'<text x="26" y="132" font-size="10.5" font-weight="700" fill="#2563eb">介质玻璃 (入射角 '+incDeg+'°)</text>'
+        +'</svg></div>'
+        +'<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><span style="font-size:12px;font-weight:700">入射角 θ：'+incDeg+'°</span><input type="range" min="5" max="75" step="1" value="'+incDeg+'" style="flex:1;min-width:0" oninput="PhysLabs.woInc(this.value)"></div>'
+        +'<div class="reveal-panel '+((redTir||vioTir)?"warn":"ok")+'">'
+        +'<div><b>紫光 (n=1.62，临界角 '+critVio.toFixed(1)+'°)：</b>'+(vioTir?"⚡ 折射光已消失，发生全反射！":"正常折射射出空气")+'</div>'
+        +'<div style="margin-top:3px"><b>红光 (n=1.45，临界角 '+critRed.toFixed(1)+'°)：</b>'+(redTir?"⚡ 折射光已消失，发生全反射！":"正常折射射出空气")+'</div>'
+        +'</div>';
+    }
+    function render(){
+      return '<div class="card">'
+        +'<div class="card-title"><span>🌈 波动多解与几何光路临界实验室</span><span class="tag pri">选修一</span></div>'
+        +(tab==="wave"?renderWave():renderOpt())
+        +'</div>';
+    }
+    return {render:render,setTab:setTab,setDir:setDir,setN:setN,setInc:setInc};
+  })();
+
+  /* ==================== AA2. 物理里的数学卡点专训 (MathBridgeLab) ==================== */
+  const MathBridgeLab=(function(){
+    var CASES=[
+      {id:"mb_aux",title:"1. 辅助角公式求斜拉最小力",
+       stem:"质量 m 的物体置于水平桌面，动摩擦因数 μ，用仰角 θ 斜向上拉物体匀速前进，已知拉力 F = μmg ÷ (cosθ + μsinθ)，何时拉力 F 取得最小值？",
+       opts:[
+         {k:"a",t:"将分母合成为 √(1+μ²)·sin(θ+φ)，当 tanθ = μ（即 θ 等于摩擦角）时 F_min = μmg ÷ √(1+μ²)",ok:true},
+         {k:"b",t:"水平拉 θ = 0° 时肯定最省力（F_min = μmg）",ok:false},
+         {k:"c",t:"θ = 45° 时恒取极小值",ok:false}
+       ],why:"辅助角合一铁律：a·cosθ + b·sinθ 最大值永远是 √(a²+b²)，此时 tanθ = b ÷ a = μ（向上斜拉减轻了正压力，比平拉更省力！）"},
+      {id:"mb_geo",title:"2. 圆形有界磁场找圆心弦垂半径法",
+       stem:"粒子以速度 v 径直正对半径 R₀ 圆形磁场圆心 O 射入，偏转角 60° 后射出，怎么用 1 步几何算出轨道圆半径 r？",
+       opts:[
+         {k:"a",t:"正对圆心射入速度垂直圆周半径 ⇒ 径向直连对称三角形，直接得 r = R₀ ÷ tan(60° ÷ 2) = √3 R₀",ok:true},
+         {k:"b",t:"直接用弦长公式 2r·sin60° = R₀",ok:false},
+         {k:"c",t:"轨迹半径必等于磁场半径 r = R₀",ok:false}
+       ],why:"圆心连入/出射点的半径垂直于速度，而磁场圆心连入射点本身也是速度方向 ⇒ 构成两直角对称直角三角形，半偏向角 θ÷2 正对磁场半径 R₀！"},
+      {id:"mb_quad",title:"3. 匀变速追及二次方程判别式临界",
+       stem:"甲以 v₀ 匀速追从静止加速 a 的乙（初始相距 Δx₀），列位移相等化为 ½at² − v₀t + Δx₀ = 0，何时恰好追不上又不相撞？",
+       opts:[
+         {k:"a",t:"判别式 Δ = v₀² − 2aΔx₀ ≤ 0 ⇒ 当且仅当两车速度相等时刻仍有距离余量或恰好 Δ=0 擦身",ok:true},
+         {k:"b",t:"只要 Δ > 0 就只有一次相遇",ok:false},
+         {k:"c",t:"判别式 Δ = 0 代表永远追不上且越甩越远",ok:false}
+       ],why:"二次函数视角与“共速判据”完全等效：Δ > 0 有两解（追上一次再被反超一次）；Δ = 0 唯一切点正好共速；Δ < 0 无实根追不上！"},
+      {id:"mb_ineq",title:"4. 均值不等式求闭合电路外阻极值",
+       stem:"输出功率 P = E²R ÷ (R + r)² = E² ÷ (R + r²÷R + 2r)，如何用均值不等式一眼锁定峰值条件与双解 R₁R₂ 规律？",
+       opts:[
+         {k:"a",t:"当且仅当 R = r² ÷ R 即 R = r 时分母最小输出功率最大 P_max = E² ÷ (4r)；且任意两等功率电阻必满足 R₁R₂ = r²",ok:true},
+         {k:"b",t:"当 R₁ + R₂ = r 时两阻值输出功率相等",ok:false},
+         {k:"c",t:"R 越大输出功率越大",ok:false}
+       ],why:"由均值不等式 ab ≤ ((a+b)÷2)² 及对称双解 R₁·R₂ = r²（比如 r=4 Ω 时，R₁=2 Ω 和 R₂=8 Ω 输出功率严格相等！）"},
+      {id:"mb_star",title:"5. 双星轨道半径比与总周期消元技巧",
+       stem:"已知双星间距 L、角速度 ω 相等且 m₁ω²r₁ = m₂ω²r₂，怎么 2 步消掉 r₁ 求周期 T？",
+       opts:[
+         {k:"a",t:"由质量反比得 r₁ = m₂L ÷ (m₁+m₂)，代入 Gm₁m₂ ÷ L² = m₁(4π²÷T²)r₁ 两边约去 m₁m₂ 得 T = 2π√(L³÷G(m₁+m₂))",ok:true},
+         {k:"b",t:"把 L ÷ 2 直接当作 r₁ 代入牛顿万有引力公式",ok:false},
+         {k:"c",t:"令 r₁ = m₁L ÷ (m₁+m₂) 正比于质量",ok:false}
+       ],why:"距离 L 越重的一方离共同质心越近（反比按对方质量占比），消元后分母出现质量之和 m₁ + m₂！"},
+      {id:"mb_sum",title:"6. 微元累加 ∑iΔt = q 在导轨变加速中的收割",
+       stem:"两根未知规律变化的变加速切割导轨过程滑过距离 x，已知平均电阻 R，不用求瞬时 v(t) 怎么立刻求出总电荷量与末速差？",
+       opts:[
+         {k:"a",t:"对微小时间内 BILΔt = mΔv 两边累加求和得 BL·q = m(v₂−v₁)，且总电量 q = ΔΦ ÷ R总 = BLx ÷ R总！",ok:true},
+         {k:"b",t:"先算末速再按 q = ½(I₀+I_t)·t 求平均值",ok:false},
+         {k:"c",t:"变加速运动不能使用动量定理累加",ok:false}
+       ],why:"非匀变速过程中平均电流不一定等于首尾电流一半，但法拉第平均电动势乘时间 q = ΔΦ ÷ R 永远精确无条件成立！"}
+    ];
+    var idx=0, pick=null;
+    function setIdx(i){ idx=((i%CASES.length)+CASES.length)%CASES.length; pick=null; renderView("none",true); }
+    function choose(k){
+      if(pick) return;
+      pick=k;
+      var c=CASES[idx], o=c.opts.find(function(x){return x.k===k;});
+      global.PhysStore.recordConcept(c.id, !!(o&&o.ok));
+      renderView("none",true);
+    }
+    function render(){
+      var c=CASES[idx], po=pick?c.opts.find(function(x){return x.k===pick;}):null;
+      return '<div class="card">'
+        +'<div class="card-title"><span>🧮 物理里的数学卡点专训（最后2步）</span><span class="tag pri">'+(idx+1)+'/'+CASES.length+'</span></div>'
+        +'<div class="mini-note">物理方程列对了却总在辅助角、均值不等式、弦垂几何或微元消元前卡壳？专练这 6 把数学钥匙：</div>'
+        +'<div class="seg v5-seg" style="margin:6px 0">'+CASES.map(function(x,i){return '<button class="'+(i===idx?"on":"")+'" onclick="PhysLabs.mbIdx('+i+')">'+(i+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:800;font-size:13.5px;margin-bottom:4px">'+esc(c.title)+'</div>'
+        +'<div style="font-size:12.5px;line-height:1.6;padding:8px;border-radius:9px;background:var(--card-alt);border:1px solid var(--border);margin-bottom:8px">'+rmt(c.stem)+'</div>'
+        +c.opts.map(function(o){
+          var cls="opt-btn";
+          if(pick){ if(o.ok) cls+=" ok"; else if(o.k===pick) cls+=" err"; }
+          return '<button type="button" class="'+cls+'" style="margin-bottom:6px" onclick="PhysLabs.mbPick(\''+o.k+'\')"><span>'+rmt(o.t)+'</span></button>';
+        }).join("")
+        +(pick?('<div class="reveal-panel '+(po&&po.ok?"ok":"err")+'" style="margin-top:6px">'
+          +'<div style="font-weight:800;margin-bottom:4px">'+(po&&po.ok?"✅ 数学收割精确！":"❌ 卡点思路偏了")+'</div>'
+          +'<div class="mini-note" style="color:var(--fg)">'+rmt(c.why)+'</div>'
+          +'<button type="button" class="btn sm primary" style="margin-top:6px" onclick="PhysLabs.mbIdx('+(idx+1)+')">下一道数学卡点 ›</button></div>'):"")
+        +'</div>';
+    }
+    return {render:render,setIdx:setIdx,choose:choose,CASES:CASES};
+  })();
+
+  /* ==================== AB2. 高考命题人反设陷阱工坊 (TrapSetterLab) ==================== */
+  const TrapSetterLab=(function(){
+    var ITEMS=[
+      {id:"ts_brake",title:"1. 刹车位移防超算命题陷阱",stem:"汽车初速度 v₀=20 m/s 刹车做 a=−5 m/s² 匀减速运动，求 6 秒内位移（正解：t停=4 s ⇒ x=40 m）。作为命题人，以下哪 3 个错误数字最能诱捕粗心考生？",
+       choices:[
+         {id:"t1",txt:"30 m（直接按 t=6 s 硬代 x = 20×6 − ½×5×36 = 30 m）",deadly:true,why:"超级高杀伤率：80% 没先判断停车时间的学生都会精准算成 30 m！"},
+         {id:"t2",txt:"60 m（漏掉 ½ 写成 v₀t−½·0 或 20×4 − ½×5×4² 等粗心算术）",deadly:true,why:"中杀伤率：常见把减速当匀速或符号乘错"},
+         {id:"t3",txt:"210 m（误把刹车加速当正向加速 +5 m/s² 代入）",deadly:true,why:"高迷惑性：正负号代入相反结果刚好凑整"},
+         {id:"w1",txt:"39.9999 m（毫无意义的小数）",deadly:false,why:"无效干扰项：学生一眼看出不可能选这种无规律小数"},
+         {id:"w2",txt:"−120 km/h（连单位都不是位移 m）",deadly:false,why:"送分破绽：单位维度完全不对，起不到欺骗作用"}
+       ]},
+      {id:"ts_cap",title:"2. 电容器断开后场强不变命题陷阱",stem:"电容器充电断开电源后将上板下移使间距减半 d' = d/2，油滴原先静止（正解：C翻倍、U减半、E不变、油滴仍静止）。如何编出高杀伤力错项？",
+       choices:[
+         {id:"t1",txt:"电压 U 保持不变，故 d 减半后场强 E 加倍，油滴向上加速",deadly:true,why:"顶级错项：专骗分不清「接电源 U 不变」与「断电源 Q 不变」的学生"},
+         {id:"t2",txt:"带电量 Q 减半，因为电容增大而电量平摊",deadly:true,why:"经典逻辑误区：把断开极板的守恒电量 Q 误认成会流失"},
+         {id:"t3",txt:"场强 E 变为原来一半，油滴向下做匀加速运动",deadly:true,why:"高诱捕力：顺着 U 减半误用 E=U÷d 但忘 d 也减半"},
+         {id:"w1",txt:"油滴变成正电电荷并立刻消失",deadly:false,why:"荒谬破绽：违背电荷守恒常识"}
+       ]},
+      {id:"ts_rope",title:"3. 绳杆竖直圆周最高点反命题陷阱",stem:"轻绳拉球刚好通过半径 R=0.9 m 竖直最高点（正解 v=√(gR)=3 m/s）。选出最有水平的 3 个陷阱错项：",
+       choices:[
+         {id:"t1",txt:"0 m/s（故意拿轻杆/光滑圆管最高点临界 0 来混淆）",deadly:true,why:"最致命错项！每年大把学生混用轻绳与轻杆模型临界速度"},
+         {id:"t2",txt:"3√2 m/s 或 6 m/s（误把绳子重力充当半圆动能差或直径 2R 当 R 代入）",deadly:true,why:"常见计算坑：把 R 误代成 2R 算出 √(2gR)"},
+         {id:"t3",txt:"受重力、拉力和一个独立的「向心力」共三个力",deadly:true,why:"经典概念诱饵：专抓乱画独立向心力的学生"},
+         {id:"w1",txt:"速率等于光速 3×10⁸ m/s",deadly:false,why:"低级凑数：不可能选"}
+       ]},
+      {id:"ts_flux",title:"4. 翻转线圈磁通量变化 ΔΦ 命题陷阱",stem:"面积 S 线圈在 B 磁场中垂直放置（Φ₁=BS），翻转 180° 后（正解：|ΔΦ| = 2BS）。作为命题人怎么设坑？",
+       choices:[
+         {id:"t1",txt:"0 Wb（误认为转动一周回原对称面 Φ₂ = Φ₁ 相减为 0）",deadly:true,why:"头号错项！忽视磁通量正反面穿透方向规定，少乘 2 倍"},
+         {id:"t2",txt:"BS（误以 Φ₂ = 0 来算 ΔΦ = BS − 0）",deadly:true,why:"把旋转 180° 错当成旋转 90°"},
+         {id:"t3",txt:"½BS（混入正弦三角因子错误）",deadly:true,why:"记忆模糊诱骗"},
+         {id:"w1",txt:"BS·T²（单位都不是 Wb）",deadly:false,why:"量纲明显错误"}
+       ]}
+    ];
+    var idx=0, picks={}, checked=false;
+    function setIdx(i){ idx=((i%ITEMS.length)+ITEMS.length)%ITEMS.length; picks={}; checked=false; renderView("none",true); }
+    function toggle(id){ if(checked) return; picks[id]=!picks[id]; renderView("none",true); }
+    function check(){
+      checked=true;
+      var it=ITEMS[idx], hit=0, bad=0;
+      it.choices.forEach(function(c){ if(c.deadly&&picks[c.id]) hit++; if(!c.deadly&&picks[c.id]) bad++; });
+      global.PhysStore.recordConcept(it.id, hit>=3&&bad===0);
+      renderView("none",true);
+    }
+    function render(){
+      var it=ITEMS[idx], hit=0, bad=0;
+      it.choices.forEach(function(c){ if(c.deadly&&picks[c.id]) hit++; if(!c.deadly&&picks[c.id]) bad++; });
+      return '<div class="card">'
+        +'<div class="card-title"><span>🎭 高考命题人反设陷阱工坊</span><span class="tag pri">'+(idx+1)+'/'+ITEMS.length+'</span></div>'
+        +'<div class="mini-note">换位当一次命题老师：挑出最具欺骗性、最能抓到学生常见错因的「高杀伤干扰项」（选 3 个致命陷阱）：</div>'
+        +'<div class="seg v5-seg" style="margin:6px 0">'+ITEMS.map(function(x,i){return '<button class="'+(i===idx?"on":"")+'" onclick="PhysLabs.tsIdx('+i+')">'+(i+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:800;font-size:13.5px;margin-bottom:4px">'+esc(it.title)+'</div>'
+        +'<div style="font-size:12.5px;line-height:1.6;padding:8px;border-radius:9px;background:var(--card-alt);border:1px solid var(--border);margin-bottom:8px">'+rmt(it.stem)+'</div>'
+        +it.choices.map(function(c){
+          var cls="opt-btn";
+          if(checked){ if(c.deadly&&picks[c.id]) cls+=" ok"; else if(!c.deadly&&picks[c.id]) cls+=" err"; else if(c.deadly) cls+=" on"; }
+          else if(picks[c.id]) cls+=" on";
+          return '<button type="button" class="'+cls+'" style="margin-bottom:6px" onclick="PhysLabs.tsPick(\''+c.id+'\')"><span>'+rmt(c.txt)+(checked?('<div class="mini-note" style="margin-top:3px;color:var(--fg)">'+rmt(c.why)+'</div>'):"")+'</span></button>';
+        }).join("")
+        +'<div class="btn-row">'
+        +(!checked?'<button type="button" class="btn primary" onclick="PhysLabs.tsCheck()">✅ 评估干扰项杀伤力</button>':'<button type="button" class="btn primary" onclick="PhysLabs.tsIdx('+(idx+1)+')">下一道反命题 ›</button>')
+        +'<button type="button" class="btn ghost" onclick="PhysLabs.tsIdx('+idx+')">重置</button>'
+        +'</div>'
+        +(checked?'<div class="reveal-panel '+((hit===3&&bad===0)?"ok":"warn")+'" style="margin-top:8px"><b>🎯 命题命中率：'+hit+'/3 个致命陷阱</b>'+(bad?('（选了 '+bad+' 个低级无效破绽选项）'):'')+' — 看透出题人套路后做选择题再难掉坑！</div>':"")
+        +'</div>';
+    }
+    return {render:render,setIdx:setIdx,toggle:toggle,check:check,ITEMS:ITEMS};
+  })();
+
+  /* ==================== AC2. 45分钟考场时间预算与科学跳题模拟器 (TriageArenaLab) ==================== */
+  const TriageArenaLab=(function(){
+    var DECK=[
+      {id:"tr1",tag:"单选第1题·稳拿",pts:4,estMin:1.2,trap:false,title:"衰变方程守恒秒杀",stem:"²³⁸₉₂U 经一次 α 衰变后变为新核 X，X 的质量数与核电荷数为（速答）",opts:["234 与 90","234 与 94","238 与 90"],ans:0},
+      {id:"tr2",tag:"单选第3题·稳拿",pts:4,estMin:1.5,trap:false,title:"理想变压器功率匹配",stem:"理想变压器匝数比 n₁:n₂ = 2:1，副线圈接 22 Ω 纯电阻输出 220 W，原线圈输入功率与电流约",opts:["220 W，0.5 A","440 W，1.0 A","220 W，2.0 A"],ans:0},
+      {id:"tr3",tag:"多选第8题·高耗陷阱 ⚠️",pts:6,estMin:9.5,trap:true,title:"多过程三体嵌套多临界极值（硬骨头！）",stem:"倾斜双段不等宽导轨含电容充电与弹簧反复碰撞五阶段极值区间判定，至少需要推 6 行代数方程才敢确定 C/D 边界……",opts:["立刻死磕推演 (扣减 9.5 分钟预算!)"],ans:0},
+      {id:"tr4",tag:"单选第5题·稳拿",pts:4,estMin:1.8,trap:false,title:"天体高轨低速长周期",stem:"同一中心天体两颗圆轨道卫星轨道半径 r_A > r_B，下列必定成立的是",opts:["A 周期更大、线速度更小","A 周期更小、角速度更大","A 加速度更大"],ans:0},
+      {id:"tr5",tag:"多选第9题·中档拿下",pts:6,estMin:2.5,trap:false,title:"平行板电容器 Q 不变改间距",stem:"充电后断开电源，下板下移使间距 d 增大（其他不变），电容器电压与油滴运动状态",opts:["电压 U 增大，场强不变油滴仍静止","电压减小，场强减小油滴下落","电压不变"],ans:0},
+      {id:"tr6",tag:"计算第15(3)问·超高耗陷阱 ⚠️",pts:5,estMin:11.0,trap:true,title:"压轴粒子三次跨磁边界轨迹放缩极限问",stem:"需要几何分类讨论 3 种打到右壁/上壁的不同圆心角边界，考场极易耗时超过 11 分钟！",opts:["硬着头皮手推 11 分钟"],ans:0},
+      {id:"tr7",tag:"实验第一问·稳拿分",pts:6,estMin:2.0,trap:false,title:"电表内外接法与游标卡尺读数",stem:"待测小电阻 Rx ≈ 4 Ω（A 内阻 0.5 Ω，V 内阻 3 kΩ）与螺旋测微器基线 2.500 mm",opts:["电流表外接法 + 估读到 0.001 mm","电流表内接法 + 0.01 mm"],ans:0},
+      {id:"tr8",tag:"计算第14(1)(2)问·稳拿基础分",pts:8,estMin:3.5,trap:false,title:"光滑曲面+平抛基础列式得分",stem:"滑块从高 h=1.8 m 曲面静止滑下平抛，只做前面稳拿的机械能守恒速率与平抛时间",opts:["v₀ = 6 m/s，规范列两式拿下 8 分"],ans:0}
+    ];
+    var cur=0, budget=25.0, gotPts=0, tackled=0, skippedTraps=0, hitTraps=0, done=false, log=[];
+    function reset(){ cur=0; budget=25.0; gotPts=0; tackled=0; skippedTraps=0; hitTraps=0; done=false; log=[]; renderView("none",true); }
+    function act(mode,optIdx){
+      if(done) return;
+      var q=DECK[cur];
+      if(mode==="skip"){
+        if(q.trap) skippedTraps++;
+        budget=Math.max(0,budget-0.4);
+        log.push({t:q.title,act:"🔖 战略先跳过 (-0.4m)",pts:0,good:q.trap});
+      }else{
+        budget=Math.max(0,budget-q.estMin);
+        tackled++;
+        if(q.trap){ hitTraps++; gotPts+=Math.round(q.pts*0.4); log.push({t:q.title,act:"⚠️ 陷入硬磕 (-"+q.estMin+"m)",pts:Math.round(q.pts*0.4),good:false}); }
+        else if(optIdx===q.ans){ gotPts+=q.pts; log.push({t:q.title,act:"✅ 稳拿全分 (-"+q.estMin+"m)",pts:q.pts,good:true}); }
+        else { log.push({t:q.title,act:"❌ 选错 (-"+q.estMin+"m)",pts:0,good:false}); }
+      }
+      cur++;
+      if(cur>=DECK.length||budget<=0.3){ done=true; global.PhysStore.recordConcept("triage_arena",gotPts>=28); }
+      renderView("none",true);
+    }
+    function render(){
+      var maxPts=DECK.reduce(function(s,x){return s+x.pts;},0);
+      if(done){
+        // Compare user triage score vs brute-force (gets stuck on tr3=9.5m and tr6=11m -> runs out before tr7/tr8!)
+        var brutePts=16;
+        return '<div class="card">'
+          +'<div class="card-title"><span>⏱ 考场抉择复盘战绩</span><span class="tag ok">'+gotPts+' / '+maxPts+' 分</span></div>'
+          +'<div class="tri-stat">'
+          +'<div class="tri-box"><b>'+gotPts+'</b><span>科学跳题得分</span></div>'
+          +'<div class="tri-box"><b style="color:var(--err)">'+brutePts+'</b><span>死磕到底约得分</span></div>'
+          +'<div class="tri-box"><b style="color:var(--ok)">'+(skippedTraps)+'/2</b><span>成功避开耗时坑</span></div>'
+          +'</div>'
+          +'<div class="reveal-panel '+(gotPts>=26?"ok":"warn")+'">'
+          +'<b>策略差异洞察：</b>'+(gotPts>=26?"✅ 你精准绕开了消耗 20 分钟的 2 道多过程硬骨头，稳稳吃下后面实验与基础计算高性价比大餐！":"⚠️ 前面在 9～11 分钟超难题消耗了太多预算，导致后面本来稳拿的 14 分大餐没时间动笔！")
+          +'</div>'
+          +'<div style="margin-top:8px">'+log.map(function(l){return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)"><span>'+esc(l.t)+'</span><span style="font-weight:700;color:'+(l.good?"var(--ok)":"var(--warn)")+'">'+esc(l.act)+(l.pts?(' +'+l.pts):'')+'</span></div>';}).join("")+'</div>'
+          +'<button type="button" class="btn primary" style="width:100%;margin-top:9px" onclick="PhysLabs.trReset()">再来一局考场预算训练</button>'
+          +'</div>';
+      }
+      var q=DECK[cur];
+      return '<div class="card">'
+        +'<div class="card-title"><span>⏱ 考场时间预算与跳题决策赛</span><span class="tag pri">'+(cur+1)+'/'+DECK.length+'</span></div>'
+        +'<div class="mini-note">共 25 分钟压轴残局预算：遇到超过 8 分钟高耗硬骨头果断「先跳保大局」，把时间留给高性价比实验和计算第一问！</div>'
+        +'<div class="tri-stat" style="margin-top:6px">'
+        +'<div class="tri-box"><b style="color:'+(budget<6?"var(--err)":"var(--primary)")+'">'+budget.toFixed(1)+' m</b><span>剩余预算</span></div>'
+        +'<div class="tri-box"><b style="color:var(--ok)">'+gotPts+' 分</b><span>当前实得</span></div>'
+        +'<div class="tri-box"><b>'+skippedTraps+'</b><span>避坑跳题</span></div>'
+        +'</div>'
+        +'<div style="margin-bottom:5px"><span class="tag '+(q.trap?"warn":"ok")+'">'+esc(q.tag)+'</span> <span class="tag">分值 '+q.pts+' 分 · 预计耗时 '+q.estMin+' 分</span></div>'
+        +'<div style="font-weight:800;font-size:13.5px;margin-bottom:4px">'+esc(q.title)+'</div>'
+        +'<div style="font-size:12.5px;line-height:1.6;padding:8px;border-radius:9px;background:var(--card-alt);border:1px solid var(--border);margin-bottom:8px">'+esc(q.stem)+'</div>'
+        +q.opts.map(function(o,oi){
+          return '<button type="button" class="opt-btn" style="margin-bottom:6px" onclick="PhysLabs.trDo('+oi+')">⚡ 强攻选中：'+esc(o)+'</button>';
+        }).join("")
+        +'<button type="button" class="btn ghost" style="width:100%" onclick="PhysLabs.trSkip()">🔖 太耗时先标记跳过（只花 0.4 分钟审题保大局）</button>'
+        +'</div>';
+    }
+    return {render:render,reset:reset,act:act,DECK:DECK};
+  })();
+
+  /* ==================== AD2. 费米数量级与生活物理常识快估赛 (FermiLab) ==================== */
+  const FermiLab=(function(){
+    var PROBLEMS=[
+      {id:"fm1",t:"我国「复兴号」高铁在 350 km/h 满负荷巡航时的牵引总功率约为",opts:["10² W (电风扇级)","10⁴ W (小轿车空调)","10⁷ W (约 10 MW 兆瓦级)","10¹⁰ W (三峡大坝)"],ans:2,why:"v ≈ 97 m/s，整列 8 节编组迎风+轨道阻约 10⁵ N，由 P = Fv ≈ 10⁵ × 10² = 10⁷ W（实际约 9.6 MW）！"},
+      {id:"fm2",t:"成年人双脚立正静止站立在水平地面上时，对地面产生的压强约为",opts:["10² Pa","1.5×10⁴ Pa（约 0.15 个标准大气压）","10⁷ Pa","10⁹ Pa"],ans:1,why:"体重约 60 kg (mg≈600 N)，双脚触地面积约 400 cm² = 0.04 m²，故 p = 600 ÷ 0.04 = 1.5×10⁴ Pa！"},
+      {id:"fm3",t:"一台额定功率 1.5 kW 的家用壁挂空调连续制冷运行 8 小时的耗电量约为",opts:["0.12 度","1.2 度","12 度（12 kW·h）","120 度"],ans:2,why:"1 度电 = 1 kW·h，故 W = P·t = 1.5 kW × 8 h = 12 kW·h = 12 度！"},
+      {id:"fm4",t:"20000 mAh（额定电压 3.7 V）智能手机充电宝满电储存的电能数量级约为",opts:["2.7×10⁵ J（约 0.07 度电）","7.4×10² J","2.7×10⁸ J","3.7×10¹⁰ J"],ans:0,why:"Q = 20 A·h = 72000 C，W = UQ = 3.7 × 72000 ≈ 2.66×10⁵ J（难怪坐飞机上限卡在 100 W·h = 3.6×10⁵ J）！"},
+      {id:"fm5",t:"绕近地轨道运行的空间站（如中国天和核心舱，距地面 400 km）绕地一周周期约为",opts:["9 分钟","92 分钟（约 1.5 小时）","24 小时","365 天"],ans:1,why:"近地第一宇宙速度 7.9 km/s，绕地球周长约 2π×6770 km ≈ 42500 km ⇒ T ≈ 5400 s ≈ 90 分钟！"},
+      {id:"fm6",t:"原子直径数量级与原子核直径数量级相比，大约大几倍",opts:["10 倍","10⁵ 倍（10⁻¹⁰ m vs 10⁻¹⁵ m）","10² 倍","10¹² 倍"],ans:1,why:"原子直径 ≈ 10⁻¹⁰ m（1 Å），原子核 ≈ 10⁻¹⁵ m，卢瑟福 α 散射正是据此推算「原子内部极其空旷」差了十万倍！"},
+      {id:"fm7",t:"我国普通家庭空调开启工作时，干路接入的电流大约处于哪个数量级",opts:["0.05 A","5–10 A","500 A","10⁴ A"],ans:1,why:"家电压 U = 220 V，功率 1.1–2.2 kW，由 I = P ÷ U 得电流约为 5–10 A！"},
+      {id:"fm8",t:"一枚 5 号普通干电池的电动势，与高压线输电常用电压分别是",opts:["1.5 V 与 110 kV～500 kV","15 V 与 220 V","3.7 V 与 36 V","220 V 与 380 V"],ans:0,why:"常见电压锚点：干电池 1.5 V，铅蓄电池 2 V，手机锂电 3.7 V，安全电压 ≤36 V，家用 220 V，高压输电百千伏级别。"},
+      {id:"fm9",t:"中学生以正常慢跑速度 3 m/s 跑上三楼（楼层净高共上升 6 m）期间克服重力做功与动能数量级比值",opts:["重力功 mgh 比动能 ½mv² 大约 10 倍以上（mgh ≈ 3600 J vs ½mv² ≈ 270 J）","两者完全同大小","动能比重力势能大 100 倍"],ans:0,why:"h=6 m 对应势能比速率 3 m/s (h等价≈v²÷2g=0.45 m) 大 13 倍！"},
+      {id:"fm10",t:"一盏教室 40 W LED 日光灯正常发光时，每秒钟向四周释放的光子总数数量级约为",opts:["10⁸ 个","10¹⁵ 个","10²⁰ 个","10³⁰ 个"],ans:2,why:"可见光单个光子能量 E = hc÷λ ≈ 3.3×10⁻¹⁹ J，每秒总能量 40 J ⇒ N ≈ 40 ÷ (3.3×10⁻¹⁹) ≈ 10²⁰ 个！"},
+      {id:"fm11",t:"太阳辐射到达地球大气上界的太阳常数（垂直面积功率密度）约 1.4 kW/m²，估算正午太阳光垂直照射 100 m² 屋顶一小时的总光能",opts:["5×10⁵ J","5×10⁸ J（500 MJ）","5×10¹³ J"],ans:1,why:"总功率 P = 1400 × 100 = 1.4×10⁵ W，一小时 3600 s ⇒ W = 1.4×10⁵ × 3600 ≈ 5.04×10⁸ J！"},
+      {id:"fm12",t:"高二物理学生用手向上丢一只乒乓球，离手能跳到头顶上 1 m 高，则离手时初速度大小约为",opts:["0.45 m/s","4.5 m/s","45 m/s"],ans:1,why:"v = √(2gh) = √(2×10×1) ≈ 4.47 m/s ≈ 4.5 m/s！"}
+    ];
+    var idx=0, pick=null, rightCnt=0, totCnt=0;
+    function setIdx(i){ idx=((i%PROBLEMS.length)+PROBLEMS.length)%PROBLEMS.length; pick=null; renderView("none",true); }
+    function choose(oi){
+      if(pick!==null) return;
+      pick=oi; totCnt++;
+      var ok=(oi===PROBLEMS[idx].ans);
+      if(ok) rightCnt++;
+      global.PhysStore.recordConcept(PROBLEMS[idx].id, ok);
+      renderView("none",true);
+    }
+    function render(){
+      var p=PROBLEMS[idx];
+      return '<div class="card">'
+        +'<div class="card-title"><span>🪐 费米数量级与物理常识快估赛</span><span class="tag pri">'+(idx+1)+'/'+PROBLEMS.length+' · 对 '+rightCnt+'/'+totCnt+'</span></div>'
+        +'<div class="fermi-anchors">'
+        +'<span class="fermi-anc">g≈10 m/s²</span><span class="fermi-anc">R地≈6400 km</span><span class="fermi-anc">p₀≈10⁵ Pa</span><span class="fermi-anc">e≈1.6×10⁻¹⁹ C</span><span class="fermi-anc">hν_可见≈3×10⁻¹⁹ J</span>'
+        +'</div>'
+        +'<div class="mini-note">利用上述 5 大基石常数做量级估算，告别生活题“多一个零少一个零”低级丢分：</div>'
+        +'<div style="font-size:13.5px;font-weight:750;line-height:1.6;margin:8px 0">'+rmt(p.t)+'</div>'
+        +p.opts.map(function(o,oi){
+          var cls="opt-btn";
+          if(pick!==null){ if(oi===p.ans) cls+=" ok"; else if(oi===pick) cls+=" err"; }
+          return '<button type="button" class="'+cls+'" style="margin-bottom:6px" onclick="PhysLabs.fmPick('+oi+')"><span>'+rmt(o)+'</span></button>';
+        }).join("")
+        +(pick!==null?('<div class="reveal-panel '+(pick===p.ans?"ok":"err")+'" style="margin-top:6px">'
+          +'<div style="font-weight:800;margin-bottom:4px">'+(pick===p.ans?"✅ 数量级拿捏准确！":"❌ 数量级差了一档")+'</div>'
+          +'<div class="mini-note" style="color:var(--fg)"><b>🔢 量级拆解：</b>'+rmt(p.why)+'</div>'
+          +'<button type="button" class="btn sm primary" style="margin-top:6px" onclick="PhysLabs.fmIdx('+(idx+1)+')">下一题快估 ›</button></div>'):"")
+        +'</div>';
+    }
+    return {render:render,setIdx:setIdx,choose:choose,PROBLEMS:PROBLEMS};
+  })();
+  const PhysLabs={
+@@@ END
+
+@@@ RULE v45-expose-labs-b
+@@@ FROM
+    tlChain:TimelineLab.setChain, renderTimeline:TimelineLab.render,
+    ebScene:EqBuilderLab.setScene, ebPick:EqBuilderLab.toggleChip, ebCheck:EqBuilderLab.submit, renderEqBuild:EqBuilderLab.render,
+    mdPick:MicroDrillLab.select, mdStart:MicroDrillLab.startDrill, renderMicroDrill:MicroDrillLab.render,
+    fltScene:FaultLab.setScene, fltPick:FaultLab.choose, renderFault:FaultLab.render,
+    dmChain:CausalDominoLab.setChain, dmMode:CausalDominoLab.setMode, dmStep:CausalDominoLab.stepNext, dmAll:CausalDominoLab.showAll, renderDomino:CausalDominoLab.render,
+    _models:{ModelFlashLab:ModelFlashLab,InfoExtractLab:InfoExtractLab,ApparatusLab:ApparatusLab,TimelineLab:TimelineLab,
+      EqBuilderLab:EqBuilderLab,MicroDrillLab:MicroDrillLab,FaultLab:FaultLab,CausalDominoLab:CausalDominoLab}
+@@@ TO
+    tlChain:TimelineLab.setChain, renderTimeline:TimelineLab.render,
+    ebScene:EqBuilderLab.setScene, ebPick:EqBuilderLab.toggleChip, ebCheck:EqBuilderLab.submit, renderEqBuild:EqBuilderLab.render,
+    mdPick:MicroDrillLab.select, mdStart:MicroDrillLab.startDrill, renderMicroDrill:MicroDrillLab.render,
+    fltScene:FaultLab.setScene, fltPick:FaultLab.choose, renderFault:FaultLab.render,
+    dmChain:CausalDominoLab.setChain, dmMode:CausalDominoLab.setMode, dmStep:CausalDominoLab.stepNext, dmAll:CausalDominoLab.showAll, renderDomino:CausalDominoLab.render,
+    vdRoot:VariantDialLab.setRoot, vdBranch:VariantDialLab.setBranch, renderVarDial:VariantDialLab.render,
+    rfScene:RefFrameLab.setScene, rfPhase:RefFrameLab.setPhase, rfPlay:RefFrameLab.togglePlay, renderRefFrame:RefFrameLab.render,
+    woTab:WaveOpticsLab.setTab, woDir:WaveOpticsLab.setDir, woN:WaveOpticsLab.setN, woInc:WaveOpticsLab.setInc, renderWaveOpt:WaveOpticsLab.render,
+    mbIdx:MathBridgeLab.setIdx, mbPick:MathBridgeLab.choose, renderMathBridge:MathBridgeLab.render,
+    tsIdx:TrapSetterLab.setIdx, tsPick:TrapSetterLab.toggle, tsCheck:TrapSetterLab.check, renderTrapSetter:TrapSetterLab.render,
+    trDo:function(i){ TriageArenaLab.act("do",i); }, trSkip:function(){ TriageArenaLab.act("skip"); }, trReset:TriageArenaLab.reset, renderTriage:TriageArenaLab.render,
+    fmIdx:FermiLab.setIdx, fmPick:FermiLab.choose, renderFermi:FermiLab.render,
+    _models:{ModelFlashLab:ModelFlashLab,InfoExtractLab:InfoExtractLab,ApparatusLab:ApparatusLab,TimelineLab:TimelineLab,
+      EqBuilderLab:EqBuilderLab,MicroDrillLab:MicroDrillLab,FaultLab:FaultLab,CausalDominoLab:CausalDominoLab,
+      VariantDialLab:VariantDialLab,RefFrameLab:RefFrameLab,WaveOpticsLab:WaveOpticsLab,MathBridgeLab:MathBridgeLab,
+      TrapSetterLab:TrapSetterLab,TriageArenaLab:TriageArenaLab,FermiLab:FermiLab}
+@@@ END
+
+@@@ RULE v45-topbar-titles
+@@@ FROM
+      if(UI.lab.mode==="timeline") title="同模型真题演变轴";
+    }
+@@@ TO
+      if(UI.lab.mode==="timeline") title="同模型真题演变轴";
+      if(UI.lab.mode==="eqbuild") title="大题只列方程快训";
+      if(UI.lab.mode==="microdrill") title="AI 错步闭环微特训";
+      if(UI.lab.mode==="fault") title="实验异常故障诊断";
+      if(UI.lab.mode==="domino") title="因果多米诺推演器";
+      if(UI.lab.mode==="vardial") title="母题条件微扰开关";
+      if(UI.lab.mode==="refframe") title="双参考系同屏对照";
+      if(UI.lab.mode==="waveopt") title="波动多解与光路临界";
+      if(UI.lab.mode==="mathbridge") title="物理中的数学卡点";
+      if(UI.lab.mode==="trapsetter") title="命题人反设陷阱工坊";
+      if(UI.lab.mode==="triage") title="考场跳题决策竞技场";
+      if(UI.lab.mode==="fermi") title="费米数量级快估赛";
+    }
+@@@ END
+
+@@@ RULE v45-renderlab-dispatch
+@@@ FROM
+    if(UI.lab.mode==="timeline") return PhysLabs.renderTimeline();
+    return renderLabHub();
+@@@ TO
+    if(UI.lab.mode==="timeline") return PhysLabs.renderTimeline();
+    if(UI.lab.mode==="eqbuild") return PhysLabs.renderEqBuild();
+    if(UI.lab.mode==="microdrill") return PhysLabs.renderMicroDrill();
+    if(UI.lab.mode==="fault") return PhysLabs.renderFault();
+    if(UI.lab.mode==="domino") return PhysLabs.renderDomino();
+    if(UI.lab.mode==="vardial") return PhysLabs.renderVarDial();
+    if(UI.lab.mode==="refframe") return PhysLabs.renderRefFrame();
+    if(UI.lab.mode==="waveopt") return PhysLabs.renderWaveOpt();
+    if(UI.lab.mode==="mathbridge") return PhysLabs.renderMathBridge();
+    if(UI.lab.mode==="trapsetter") return PhysLabs.renderTrapSetter();
+    if(UI.lab.mode==="triage") return PhysLabs.renderTriage();
+    if(UI.lab.mode==="fermi") return PhysLabs.renderFermi();
+    return renderLabHub();
+@@@ END
+
+@@@ RULE v45-print-upgrade
+@@@ FROM
+      return `<div class="q"><div class="stem"><span class="n">${i+1}.</span>（${type}）${R.renderMathText(q.stem)}</div>
+        ${q.fig&&R.safeImg(q.fig)?`<div class="fig"><img src="${R.safeImg(q.fig)}" alt="题目配图" style="max-width:92%;max-height:240px;object-fit:contain"></div>`:""}${q.figSvg?`<div class="fig">${q.figSvg}</div>`:""}${opts}${subHtml||work}
+        ${(o.causes&&o.causes[q.id])?`<div class="cause">错因：${esc(o.causes[q.id])}　订正：</div>`:""}</div>`;
+    }).join("");
+    const aHtml=(qs||[]).map((q,i)=>`<div class="ansrow"><b>${i+1}.</b> <span class="akey">${esc(String(q.ans||""))}</span><div class="aexp">${R.renderMathText(q.exp||"")}</div></div>`).join("");
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>${esc(title)}</title>
+<style>
+@page{size:A4;margin:16mm 14mm}
+*{box-sizing:border-box}
+:root{--primary:#3b5bdb;--ok:#2f9e44;--err:#e03131;--warn:#f08c00;--accent:#7048e8;--fg:#111;--muted:#666;--card-alt:#f1f3f5;--border:#ccc}
+body{margin:0;color:#000;font:15px/1.85 "Songti SC","Noto Serif CJK SC",serif}
+h1{font-size:19px;text-align:center;margin:0 0 4px}
+.sub{text-align:center;font-size:12px;color:#444;margin-bottom:10px}
+.meta{display:flex;justify-content:space-between;border-bottom:1px solid #000;padding-bottom:6px;margin-bottom:12px;font-size:12.5px}
+.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 12px}
+.stem{text-align:justify}
+.n{font-weight:700}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:1px 14px;margin:4px 0 0 18px}
+.work{height:34px;border-bottom:1px dotted #999;margin:6px 0 0 18px}
+.work.short{height:22px}
+.cause{font-size:12.5px;color:#222;margin:6px 0 0 18px;padding-bottom:22px;border-bottom:1px dashed #999}
+.subq{font-size:13.5px;margin:4px 0 0 18px}
+.fig{text-align:center;margin:6px 0}
+.fig svg{width:78%;max-width:360px;height:auto}
+.answer-page{page-break-before:always;break-before:page}
+.ansrow{break-inside:avoid;margin:0 0 10px;font-size:14px}
+.akey{font-weight:700}
+.aexp{color:#222;margin-top:3px;font-size:13.5px;line-height:1.75}
+.note{font-size:12px;color:#444;border:1px solid #999;padding:8px;margin-top:14px}
+${css}
+</style></head><body>
+<h1>${esc(title)}</h1>
+<div class="sub">满分 100 分 · 建议用时 75 分钟 · 答案与解析见末页</div>
+<div class="meta"><span>姓名：____________</span><span>班级：____________</span><span>日期：____________</span><span>得分：________</span></div>
+${qHtml}
+<div class="note">提示：先独立完成再对答案；计算题写出公式与代入过程，实验题注意有效数字与单位。</div>
+<div class="answer-page"><h1>参考答案与解析</h1>${aHtml}</div>
+</body></html>`;
+@@@ TO
+      const synSvg=(!q.fig&&!q.figSvg&&global.PhysDiag)?global.PhysDiag.forQuestion(q):null;
+      return `<div class="q"><div class="stem"><span class="n">${i+1}.</span>（${type}）${R.renderMathText(q.stem)}</div>
+        ${q.fig&&R.safeImg(q.fig)?`<div class="fig"><img src="${R.safeImg(q.fig)}" alt="题目配图" style="max-width:92%;max-height:240px;object-fit:contain"></div>`:""}${q.figSvg?`<div class="fig">${q.figSvg}</div>`:(synSvg?`<div class="fig">${synSvg.svg}</div>`:"")}${opts}${subHtml||work}
+        ${(o.causes&&o.causes[q.id])?`<div class="cause">错因：${esc(o.causes[q.id])}　订正：</div>`:""}</div>`;
+    }).join("");
+    const shareCode=E.encodeShareSet?E.encodeShareSet(title,(qs||[]).map(q=>q.id)):"";
+    const qrSvg=(global.PhysQR&&shareCode)?global.PhysQR(shareCode):"";
+    const aHtml=(qs||[]).map((q,i)=>`<div class="ansrow"><b>${i+1}.</b> <span class="akey">${esc(String(q.ans||""))}</span><div class="aexp">${R.renderMathText(q.exp||"")}</div></div>`).join("");
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>${esc(title)}</title>
+<style>
+@page{size:A4;margin:14mm 12mm}
+*{box-sizing:border-box}
+:root{--primary:#3b5bdb;--ok:#2f9e44;--err:#e03131;--warn:#f08c00;--accent:#7048e8;--fg:#111;--muted:#666;--card-alt:#f1f3f5;--border:#ccc}
+body{margin:0;color:#111;background:${o.eyecare?"#fbf8ee":"#fff"};font:${o.twoCol?"13px/1.68":"15px/1.85"} "Songti SC","Noto Serif CJK SC",serif}
+.hd-wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px}
+.hd-main{flex:1}
+.hd-qr{width:76px;text-align:center;flex-shrink:0}
+.hd-qr svg{width:72px;height:72px;display:block;margin:0 auto;border:1px solid #999;background:#fff;padding:2px}
+.hd-qr span{display:block;font-size:9px;color:#555;margin-top:2px}
+h1{font-size:18px;text-align:left;margin:0 0 4px}
+.sub{font-size:11.5px;color:#444;margin-bottom:4px}
+.meta{display:flex;justify-content:space-between;border-bottom:1.5px solid #000;padding-bottom:5px;margin-bottom:10px;font-size:12px}
+.qwrap{${o.twoCol?"column-count:2;column-gap:16px;column-rule:1px dashed #ccc;":""}}
+.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 11px}
+.stem{text-align:justify}
+.n{font-weight:700}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;margin:3px 0 0 14px}
+.work{height:${o.twoCol?"26px":"34px"};border-bottom:1px dotted #999;margin:5px 0 0 14px}
+.work.short{height:20px}
+.cause{font-size:12px;color:#222;margin:5px 0 0 14px;padding-bottom:18px;border-bottom:1px dashed #999}
+.subq{font-size:13px;margin:4px 0 0 14px}
+.fig{text-align:center;margin:5px 0}
+.fig svg{width:78%;max-width:300px;height:auto}
+.answer-page{page-break-before:always;break-before:page}
+.ansrow{break-inside:avoid;margin:0 0 10px;font-size:13.5px}
+.akey{font-weight:700}
+.aexp{color:#222;margin-top:3px;font-size:13px;line-height:1.7}
+.note{font-size:11.5px;color:#444;border:1px solid #999;padding:7px 9px;margin-top:12px;background:#fff}
+@media print{body{background:#fff}}
+${css}
+</style></head><body>
+<div class="hd-wrap">
+  <div class="hd-main"><h1>${esc(title)}</h1><div class="sub">${o.eyecare?"护眼米黄纸面专训卷 · ":""}纸上完整写出过程，计算题做完打开【物理工作台】直接拍照 AI 识图判分 · 答案见末页</div></div>
+  ${qrSvg?`<div class="hd-qr">${qrSvg}<span>题单编码校验</span></div>`:""}
+</div>
+<div class="meta"><span>姓名：____________</span><span>班级：____________</span><span>日期：____________</span><span>得分：________</span></div>
+<div class="qwrap">${qHtml}</div>
+<div class="note">📎 纸笔闭环说明：推荐用笔在答题纸完成推导，打开物理工作台进入对应题号/扫题单编码，点击「📷 拍纸面解答」由 AI 按采分点判分并记录首个错步。</div>
+<div class="answer-page"><h1>参考答案与解析</h1>${aHtml}</div>
+</body></html>`;
+@@@ END
+
+@@@ RULE v45-paper-sheet-sprint
+@@@ FROM
+        <button class="btn" style="width:100%;margin-bottom:8px" onclick="App.doPrintPaper('weak')">薄弱考点卷（最多 15 题）</button>
+@@@ TO
+        <button class="btn primary" style="width:100%;margin-bottom:8px;background:var(--ok);border-color:var(--ok)" onclick="App.doPrintPaper('sprint')">🌿 护眼双栏冲刺卷（含错步微特训 + 二维码闭环）</button>
+        <button class="btn" style="width:100%;margin-bottom:8px" onclick="App.doPrintPaper('weak')">薄弱考点卷（最多 15 题）</button>
+@@@ END
+
+@@@ RULE v45-doprint-sprint-mode
+@@@ FROM
+      }else{
+        const rpt=E.computeMastery(), ids=[];
+        rpt.gapList.slice(0,6).forEach(g=>E.filterQuestions({kpId:g.id}).forEach(q=>ids.push(q.id)));
+        qs=Array.from(new Set(ids)).slice(0,15).map(id=>E.getQuestion(id)).filter(Boolean);
+        title="物理薄弱考点专练卷";
+        if(!qs.length){ toast("还没有薄弱考点记录，先做一次基础检测"); return; }
+      }
+@@@ TO
+      }else if(mode==="sprint"){
+        const mis=E.getMistakeSummary(), ids=[], causes={};
+        mis.all.slice(0,8).forEach(m=>{ if(m.qid){ ids.push(m.qid); causes[m.qid]=m.cause||"纸笔复盘"; } });
+        const ranked=(global.PhysLabs&&PhysLabs._models&&PhysLabs._models.MicroDrillLab)?PhysLabs._models.MicroDrillLab.aggregate():[];
+        if(ranked.length&&PhysLabs._models.MicroDrillLab.getDrillQids){
+          PhysLabs._models.MicroDrillLab.getDrillQids(ranked[0].def.k).forEach(id=>ids.push(id));
+        }
+        const rpt=E.computeMastery();
+        rpt.gapList.slice(0,4).forEach(g=>E.filterQuestions({kpId:g.id}).slice(0,2).forEach(q=>ids.push(q.id)));
+        if(ids.length<12) E.buildMockPaper(12).forEach(q=>ids.push(q.id));
+        qs=Array.from(new Set(ids)).slice(0,16).map(id=>E.getQuestion(id)).filter(Boolean);
+        title="物理护眼双栏纸笔闭环冲刺卷（含二维码）";
+        opt={eyecare:true,twoCol:true,causes:causes};
+      }else{
+        const rpt=E.computeMastery(), ids=[];
+        rpt.gapList.slice(0,6).forEach(g=>E.filterQuestions({kpId:g.id}).forEach(q=>ids.push(q.id)));
+        qs=Array.from(new Set(ids)).slice(0,15).map(id=>E.getQuestion(id)).filter(Boolean);
+        title="物理薄弱考点专练卷";
+        if(!qs.length){ toast("还没有薄弱考点记录，先做一次基础检测"); return; }
+      }
+@@@ END
+
+@@@ RULE v45-labhub-cards
+@@@ FROM
+        <div class="row" onclick="App.openTimelineLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🗓 同模型真题演变时间轴</div><div class="row-sub">2021–2025 高考真题与名校模拟题同模型设问升级全景对照</div></div><span class="chev">›</span></div>
+      </div>`;
+@@@ TO
+        <div class="row" onclick="App.openTimelineLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🗓 同模型真题演变时间轴</div><div class="row-sub">2021–2025 高考真题与名校模拟题同模型设问升级全景对照</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openEqBuilderLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">📐 大题只列核心方程快训</div><div class="row-sub">不硬算30秒拼装必备方程与临界约束，直击高考按方程踩分点</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openMicroDrillLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🧬 AI 错步闭环 · 同病灶微特训</div><div class="row-sub">聚合拍照 AI 批改识别的首个错步，对比纠偏并启动 3 题靶向回炉</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openFaultLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🛠 异常实验现象反推故障台</div><div class="row-sub">V≈E 断路 / 滑片不调 / 指针反偏 / 打点短线：逆向排除考场故障</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openDominoLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🔗 多过程因果多米诺推演器</div><div class="row-sub">单杆恒力恒功率 / 电容通断开关 / 不等宽导轨因果拐点逐环推演</div></div><span class="chev">›</span></div>
+      </div>
+      <div class="card" style="border-color:var(--accent)">
+        <div class="card-title"><span>⚡ 高阶物理思维与考场决策工坊</span><span class="tag ok">v6.0 全能版</span></div>
+        <div class="row" onclick="App.openVariantDialLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🎚 母题条件微扰开关（一题多变）</div><div class="row-sub">轻绳↔轻杆 / 光滑↔粗糙 / 垂直↔斜入：一秒对照失效方程与突变边界</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openRefFrameLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">👀 双参考系同屏对照台</div><div class="row-sub">地面系 vs 传送带/木板/质心随动系同步演示，看穿相对位移与能量损耗</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openWaveOptLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🌈 波动多解与棱镜光路临界器</div><div class="row-sub">机械波双向 nλ 通解穷举 + 玻璃空气全反射入射角临界光线消失仪</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openMathBridgeLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🧮 物理中的数学卡点专训</div><div class="row-sub">辅助角最小拉力 / 磁场弦垂定圆心 / 均值不等式 / 微元求和最后两步</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openTrapSetterLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🎭 高考命题人反设陷阱工坊</div><div class="row-sub">换位命题人亲手挑选最致命干扰项，彻底免疫刹车超算/断电U不变等老坑</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openTriageArenaLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">⏱ 考场时间预算与科学跳题模拟器</div><div class="row-sub">高压 25 分钟实战抉择：体验避开 10 分钟硬骨头后的总分大幅净增</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openFermiLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🪐 费米数量级与生活物理快估赛</div><div class="row-sub">5 大物理锚点常数快估复兴号功率/空间站周期/充电宝储能等新高考热点</div></div><span class="chev">›</span></div>
+      </div>`;
+@@@ END
+
+@@@ RULE v45-mistakes-quick-entry
+@@@ FROM
+      <button class="btn ghost" style="width:100%;margin-bottom:11px" onclick="App.exportWrongMd()">📄 导出错题（Markdown，可打印）</button>
+@@@ TO
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="btn" onclick="App.openMicroDrillLab()">🧬 AI 错步同病灶微特训</button>
+        <button class="btn" onclick="App.doPrintPaper('sprint')">🌿 护眼双栏纸质卷</button>
+      </div>
+      <button class="btn ghost" style="width:100%;margin-bottom:11px" onclick="App.exportWrongMd()">📄 导出错题（Markdown，可打印）</button>
+@@@ END
+
+@@@ RULE v45-app-methods
+@@@ FROM
+    openTimelineLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="timeline"; renderView("push-in"); },
+@@@ TO
+    openTimelineLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="timeline"; renderView("push-in"); },
+    openEqBuilderLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="eqbuild"; renderView("push-in"); },
+    openMicroDrillLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="microdrill"; renderView("push-in"); },
+    openFaultLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="fault"; renderView("push-in"); },
+    openDominoLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="domino"; renderView("push-in"); },
+    openVariantDialLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="vardial"; renderView("push-in"); },
+    openRefFrameLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="refframe"; renderView("push-in"); },
+    openWaveOptLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="waveopt"; renderView("push-in"); },
+    openMathBridgeLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="mathbridge"; renderView("push-in"); },
+    openTrapSetterLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="trapsetter"; renderView("push-in"); },
+    openTriageArenaLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="triage"; renderView("push-in"); },
+    openFermiLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="fermi"; renderView("push-in"); },
+    startCustomSet(ids,title){ const q=E.buildQueue(ids||[]); if(!q.length){ toast("未找到可练题目"); return; } startSession(q, title||"同病灶微特训"); },
+@@@ END

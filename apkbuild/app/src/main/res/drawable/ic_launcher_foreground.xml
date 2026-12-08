@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标前景：三条轨道 + 原子核 + 两颗电子，集中在 108dp 安全区内 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:rotation="0" android:pivotX="54" android:pivotY="54">
+        <path android:pathData="M30,54a24,9.5 0 1,0 48,0a24,9.5 0 1,0 -48,0"
+            android:strokeColor="#A5B4FC" android:strokeWidth="3"
+            android:fillColor="@android:color/transparent" />
+    </group>
+    <group android:rotation="60" android:pivotX="54" android:pivotY="54">
+        <path android:pathData="M30,54a24,9.5 0 1,0 48,0a24,9.5 0 1,0 -48,0"
+            android:strokeColor="#C7D2FE" android:strokeWidth="3"
+            android:fillColor="@android:color/transparent" />
+    </group>
+    <group android:rotation="120" android:pivotX="54" android:pivotY="54">
+        <path android:pathData="M30,54a24,9.5 0 1,0 48,0a24,9.5 0 1,0 -48,0"
+            android:strokeColor="#818CF8" android:strokeWidth="3"
+            android:fillColor="@android:color/transparent" />
+    </group>
+    <path android:pathData="M54,54m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0"
+        android:fillColor="#FBBF24" />
+    <path android:pathData="M80,47m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0"
+        android:fillColor="#FDE68A" />
+    <path android:pathData="M33,68m-3.2,0a3.2,3.2 0 1,0 6.4,0a3.2,3.2 0 1,0 -6.4,0"
+        android:fillColor="#E0E7FF" />
+    <path android:pathData="M76,74m-2.6,0a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0"
+        android:fillColor="#A5B4FC" />
+</vector>

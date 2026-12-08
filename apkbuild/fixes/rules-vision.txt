@@ -1,0 +1,401 @@
+@@@ RULE 拍照错题说明按视觉能力切换
+@@@ FROM
+        <div class="mini-note" style="margin-bottom:10px">拍下错题 → AI 自动识别考点、分析错因、生成 7 天复习规划。图片仅存本机，不外传。</div>
+@@@ TO
+       <div class="mini-note" style="margin-bottom:10px">${global.PhysAI.hasVision()?"拍下错题 → 视觉模型转写题干与图形 → DeepSeek 分析考点、错因并生成 7 天规划。":"拍下错题 → 手动补充题干文字 → DeepSeek 分析考点、错因并生成 7 天规划。也可在 AI 配置中启用视觉模型。"}图片仅存本机，不外传。</div>
+@@@ END
+
+@@@ RULE 设置迁移加入视觉模型配置
+@@@ FROM
+      aiUrl:String(cfg.aiUrl||"").slice(0,300), aiModel:String(cfg.aiModel||"").slice(0,120), aiKey:String(cfg.aiKey||"").slice(0,300)
+@@@ TO
+      aiUrl:String(cfg.aiUrl||"").slice(0,300), aiModel:String(cfg.aiModel||"").slice(0,120), aiKey:String(cfg.aiKey||"").slice(0,300),
+      visionUrl:String(cfg.visionUrl||"").slice(0,300), visionModel:String(cfg.visionModel||"").slice(0,120), visionKey:String(cfg.visionKey||"").slice(0,300)
+@@@ END
+
+@@@ RULE 拍照错题迁移保留识图文字
+@@@ FROM
+      return {id:safeId(p.id)||("pm_"+Date.now()),ts:Number(p.ts)||Date.now(),
+        img:safeImg(p.img),text:String(p.text||"").slice(0,2000),ai:ai,
+        status:String(p.status||"pending").slice(0,20),plan:null};
+@@@ TO
+      return {id:safeId(p.id)||("pm_"+Date.now()),ts:Number(p.ts)||Date.now(),
+        img:safeImg(p.img),text:String(p.text||"").slice(0,2000),
+        ocr:String(p.ocr||"").slice(0,8000),figure:String(p.figure||"").slice(0,4000),
+        visionAt:Number(p.visionAt)||0,ai:ai,
+        status:String(p.status||"pending").slice(0,20),plan:null};
+@@@ END
+
+@@@ RULE 设置读取默认值加入视觉字段
+@@@ FROM
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20},(stateCache&&stateCache.settings)||{}),
+@@@ TO
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,visionUrl:"",visionModel:"",visionKey:""},(stateCache&&stateCache.settings)||{}),
+@@@ END
+
+@@@ RULE 设置白名单加入视觉字段
+@@@ FROM
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey"].indexOf(k)<0) return "mem";
+@@@ TO
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey","visionUrl","visionModel","visionKey"].indexOf(k)<0) return "mem";
+@@@ END
+
+@@@ RULE 拍照记录初始化识图字段
+@@@ FROM
+    const rec={id:"pm_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),
+      ts:Date.now(),img:dataUrl,text:text||"",ai:null,status:"pending",plan:null};
+@@@ TO
+    const rec={id:"pm_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),
+      ts:Date.now(),img:dataUrl,text:text||"",ocr:"",figure:"",visionAt:0,ai:null,status:"pending",plan:null};
+@@@ END
+
+@@@ RULE 新增拍照文字与识图结果存储接口
+@@@ FROM
+  function setPhotoAi(id,ai){
+    const s=stateCache||defaultState();
+    const p=(s.photoMistakes||[]).find(x=>x.id===id);
+    if(p){ p.ai=ai; p.plan=ai.plan||null; p.status="organized"; saveState(); }
+    invalidateMastery();
+  }
+@@@ TO
+  function setPhotoAi(id,ai){
+    const s=stateCache||defaultState();
+    const p=(s.photoMistakes||[]).find(x=>x.id===id);
+    if(p){ p.ai=ai; p.plan=ai.plan||null; p.status="organized"; saveState(); }
+    invalidateMastery();
+  }
+  function setPhotoText(id,text){
+    const s=stateCache||defaultState();
+    const p=(s.photoMistakes||[]).find(x=>x.id===id);
+    if(p){ p.text=String(text||"").slice(0,2000); saveState(); }
+  }
+  function setPhotoVision(id,ocr,figure){
+    const s=stateCache||defaultState();
+    const p=(s.photoMistakes||[]).find(x=>x.id===id);
+    if(p){ p.ocr=String(ocr||"").slice(0,8000); p.figure=String(figure||"").slice(0,4000); p.visionAt=Date.now(); saveState(); }
+  }
+@@@ END
+
+@@@ RULE 导出拍照文字与识图接口
+@@@ FROM
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,commitState,mergeStates,storageHealth,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,tier:()=>tier};
+@@@ TO
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,commitState,mergeStates,storageHealth,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,setPhotoText,setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,tier:()=>tier};
+@@@ END
+
+@@@ RULE AI 请求支持独立视觉配置
+@@@ FROM
+    messages=(messages||[]).slice();
+    const sysIdx=messages.findIndex(m=>m&&m.role==="system");
+    if(sysIdx>=0) messages[sysIdx]=Object.assign({},messages[sysIdx],{content:String(messages[sysIdx].content||"")+"\n\n"+FORMULA_RULE});
+    else messages.unshift({role:"system",content:FORMULA_RULE});
+    const cfg=global.PhysStore.getSettingsSync();
+    if(!cfg.aiKey||!cfg.aiUrl) throw new Error("尚未配置 AI（需要 API 地址与 Key）");
+@@@ TO
+    if(!opts.noFormulaRule){
+      messages=(messages||[]).slice();
+      const sysIdx=messages.findIndex(m=>m&&m.role==="system");
+      if(sysIdx>=0) messages[sysIdx]=Object.assign({},messages[sysIdx],{content:String(messages[sysIdx].content||"")+"\n\n"+FORMULA_RULE});
+      else messages.unshift({role:"system",content:FORMULA_RULE});
+    }
+    const baseCfg=global.PhysStore.getSettingsSync();
+    const useCfg=opts.cfg||{};
+    const cfg={aiUrl:useCfg.url||useCfg.aiUrl||baseCfg.aiUrl,aiKey:useCfg.key||useCfg.aiKey||baseCfg.aiKey,aiModel:useCfg.model||useCfg.aiModel||baseCfg.aiModel};
+    if(!cfg.aiKey||!cfg.aiUrl) throw new Error("尚未配置 AI（需要 API 地址与 Key）");
+@@@ END
+
+@@@ RULE 增加视觉配置检测并导出
+@@@ FROM
+  global.PhysAI={chat:aiChat,renderMd,cancel:cancelAi,stream(messages,onDone,seed){
+@@@ TO
+  function visionConfig(){
+    const s=global.PhysStore.getSettingsSync();
+    if(!s.visionModel) return null;
+    const url=s.visionUrl||s.aiUrl, key=s.visionKey||s.aiKey;
+    if(!url||!key) return null;
+    return {url,key,model:s.visionModel};
+  }
+  function hasVision(){ return !!visionConfig(); }
+  global.PhysAI={chat:aiChat,renderMd,cancel:cancelAi,visionConfig,hasVision,stream(messages,onDone,seed){
+@@@ END
+
+@@@ RULE 拍照错题卡显示识图状态与问答入口
+@@@ FROM
+          ${p.text?`<div class="mini-note" style="margin-top:8px">${esc(p.text).slice(0,120)}</div>`:""}
+          ${p.ai&&p.ai.summary?`<div class="reveal-panel" style="margin-top:10px">
+            <div style="font-weight:700;margin-bottom:5px">🤖 AI 整理结果</div>
+            <div style="font-size:13px;line-height:1.7">${rmt(p.ai.summary||"")}</div>
+            ${(p.ai.plan||[]).length?`<div class="exp-label" style="margin-top:9px">7 天复习规划</div>
+              <div style="font-size:12.5px">${p.ai.plan.map(x=>"• "+esc(x)).join("<br>")}</div>`:""}
+          </div>`:`<button class="btn sm primary" style="width:100%;margin-top:9px" onclick="App.organizePhoto('${esc(p.id)}')">🤖 AI 整理并规划</button>`}
+@@@ TO
+          ${p.text?`<div class="mini-note" style="margin-top:8px">${esc(p.text).slice(0,120)}</div>`:""}
+          ${p.ocr?`<div class="mini-note" style="margin-top:8px;color:var(--ok)">🖼 已识图转写 ${p.ocr.length} 字${p.figure?" · 含图形描述":""}</div>`:""}
+          ${p.ai&&p.ai.summary?`<div class="reveal-panel" style="margin-top:10px">
+            <div style="font-weight:700;margin-bottom:5px">🤖 AI 整理结果</div>
+            <div style="font-size:13px;line-height:1.7">${rmt(p.ai.summary||"")}</div>
+            ${(p.ai.plan||[]).length?`<div class="exp-label" style="margin-top:9px">7 天复习规划</div>
+              <div style="font-size:12.5px">${p.ai.plan.map(x=>"• "+esc(x)).join("<br>")}</div>`:""}
+          </div>`:""}
+          <div class="btn-row" style="margin-top:9px">
+            ${!p.ai?`<button class="btn sm primary" onclick="App.organizePhoto('${esc(p.id)}')">${global.PhysAI.hasVision()?"🤖 AI 识图整理":"📝 输入题干后解析"}</button>`:""}
+            ${(p.ocr||p.text||p.ai)?`<button class="btn sm accent" onclick="App.askPhoto('${esc(p.id)}')">💬 问 AI 这道题</button>`:""}
+          </div>
+@@@ END
+
+@@@ RULE AI 配置弹层增加视觉模型区
+@@@ FROM
+        <div style="margin:8px 0"><b>API Key</b><input type="password" id="ai-key" autocomplete="off" placeholder="${st.aiKey?"已配置，留空保持不变":"sk-..."}" value=""></div>
+        <div class="mini-note" style="margin:6px 0">密钥不会回显；留空表示保持当前密钥不变。</div>
+        <button class="btn primary" style="width:100%;margin-top:8px" onclick="App.saveAiConfig()">保存配置</button>
+        <button class="btn" style="width:100%;margin-top:6px" onclick="App.testAi()">测试连通性</button>
+@@@ TO
+        <div style="margin:8px 0"><b>API Key</b><input type="password" id="ai-key" autocomplete="off" placeholder="${st.aiKey?"已配置，留空保持不变":"sk-..."}" value=""></div>
+        <div class="mini-note" style="margin:6px 0">密钥不会回显；留空表示保持当前密钥不变。</div>
+        <div class="exp-label" style="margin-top:16px">视觉模型（可选，仅用于识图）</div>
+        <div class="mini-note" style="margin-bottom:7px">DeepSeek 文本模型不支持图片。识图时会先让视觉模型转写题干和图形，再交给 DeepSeek 分析；不配置视觉模型时可手动输入题干文字解析。</div>
+        <div class="seg" style="margin-bottom:8px">
+          <button onclick="App.applyVisionPreset('qwen')">通义 VL</button><button onclick="App.applyVisionPreset('zhipu')">GLM-4V</button><button onclick="App.applyVisionPreset('openai')">GPT-4o</button>
+        </div>
+        <div style="margin:8px 0"><b>视觉 API 地址</b><input type="text" id="vision-url" placeholder="留空则沿用上方 API 地址" value="${esc(st.visionUrl||"")}"></div>
+        <div style="margin:8px 0"><b>视觉模型名</b><input type="text" id="vision-model" placeholder="如 qwen-vl-max / glm-4v-plus / gpt-4o-mini" value="${esc(st.visionModel||"")}"></div>
+        <div style="margin:8px 0"><b>视觉 API Key</b><input type="password" id="vision-key" autocomplete="off" placeholder="${st.visionKey?"已配置，留空保持不变":"留空则沿用上方 Key"}" value=""></div>
+        <div class="btn-row"><button class="btn primary" style="flex:1" onclick="App.saveAiConfig()">保存配置</button><button class="btn" onclick="App.testVision()">测试视觉</button></div>
+        ${st.visionModel?`<button class="btn ghost" style="width:100%;margin-top:7px" onclick="App.clearVision()">关闭视觉模型，改用文字解析</button>`:""}
+@@@ END
+
+@@@ RULE 整理弹层显示两段式进度
+@@@ FROM
+    } else if(sh.type==="photoorganize"){
+      const p=S.getPhotoMistakes().find(x=>x.id===sh.id);
+      title="🤖 AI 整理错题";
+      body=`<div class="mini-note">正在识别题目、匹配考点并生成复习规划…</div>
+        ${p&&R.safeImg(p.img)?`<img src="${R.safeImg(p.img)}" style="width:100%;border-radius:10px;margin:8px 0;max-height:220px;object-fit:contain">`:""}
+        <div id="ai-out" class="rich-text" style="font-size:13.5px;line-height:1.75">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>`;
+@@@ TO
+    } else if(sh.type==="photoorganize"){
+      const p=S.getPhotoMistakes().find(x=>x.id===sh.id);
+      const stage=sh.stage==="vision"?"视觉模型正在转写题干与图形…":sh.stage==="analyze"?"DeepSeek 正在分析错因与复习规划…":"准备中…";
+      title="🤖 AI 整理错题";
+      body=`<div class="mini-note" id="photo-stage">${stage}</div>
+        ${p&&R.safeImg(p.img)?`<img src="${R.safeImg(p.img)}" style="width:100%;border-radius:10px;margin:8px 0;max-height:220px;object-fit:contain">`:""}
+        <div id="ai-out" class="rich-text" style="font-size:13.5px;line-height:1.75">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>`;
+@@@ END
+
+@@@ RULE 增加文字降级与拍照问答弹层
+@@@ FROM
+    } else if(sh.type==="kptutor"){
+@@@ TO
+    } else if(sh.type==="phototext"){
+      const p=S.getPhotoMistakes().find(x=>x.id===sh.id);
+      title="📝 补充题干文字";
+      body=`<div class="mini-note">当前文本模型不支持直接看图。把题目文字粘贴到下面，DeepSeek 仍然可以分析考点、错因和复习规划；也可以配置视觉模型实现自动识图。</div>
+        ${p&&R.safeImg(p.img)?`<img src="${R.safeImg(p.img)}" style="width:100%;border-radius:10px;margin:8px 0;max-height:200px;object-fit:contain">`:""}
+        <textarea id="photo-ocr-text" rows="7" placeholder="粘贴题目文字，图形可用文字描述，如：斜面倾角30°，物块质量2kg…">${esc(p?p.text:"")}</textarea>
+        <button class="btn primary" style="width:100%;margin-top:10px" onclick="App.analyzePhotoText('${esc(sh.id)}')">用 DeepSeek 解析</button>
+        <button class="btn ghost" style="width:100%;margin-top:7px" onclick="App.openAiConfig()">配置视觉模型（自动识图）</button>`;
+    } else if(sh.type==="phototutor"){
+      const p=S.getPhotoMistakes().find(x=>x.id===sh.id);
+      title="💬 问 AI 这道题";
+      body=`${p&&R.safeImg(p.img)?`<img src="${R.safeImg(p.img)}" style="width:100%;border-radius:10px;margin-bottom:8px;max-height:180px;object-fit:contain">`:""}
+        <div class="mini-note">${p&&p.ocr?"已使用识图转写内容作为题目上下文":"使用你补充的题目文字作为上下文"}</div>
+        <div id="ai-out" class="rich-text" style="font-size:13.5px;line-height:1.8">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>`;
+      footer=`<div style="display:flex;gap:8px;align-items:center"><input type="text" id="photo-ai-follow" style="flex:1;min-width:0" placeholder="继续追问，例如：为什么摩擦力方向向右？" onkeydown="if(event.key==='Enter')App.photoFollowup()"><button class="btn sm primary" style="flex-shrink:0;min-height:38px" onclick="App.photoFollowup()">发送</button></div>`;
+    } else if(sh.type==="kptutor"){
+@@@ END
+
+@@@ RULE 保存视觉模型配置
+@@@ FROM
+    saveAiConfig(){
+      const g=id=>{const e=document.getElementById(id);return e?e.value.trim():"";};
+      const st=S.getSettingsSync();
+      const url=g("ai-url")||st.aiUrl, model=g("ai-model")||st.aiModel;
+      const keyRaw=g("ai-key"); const key=keyRaw?keyRaw:st.aiKey;   // 留空保持原值，不再用掩码哨兵误判
+      S.setSetting("aiUrl",url); S.setSetting("aiModel",model); S.setSetting("aiKey",key);
+      toast(S.tier&&S.tier()==="mem"?"⚠️ 仅暂存内存，重启会丢失":"AI 配置已保存到本机");
+      UI.sheet=null; renderSheet();
+    },
+@@@ TO
+    saveAiConfig(){
+      const g=id=>{const e=document.getElementById(id);return e?e.value.trim():"";};
+      const st=S.getSettingsSync();
+      const url=g("ai-url")||st.aiUrl, model=g("ai-model")||st.aiModel;
+      const keyRaw=g("ai-key"); const key=keyRaw?keyRaw:st.aiKey;
+      const vUrl=g("vision-url"), vModel=g("vision-model"), vKeyRaw=g("vision-key");
+      const vKey=vKeyRaw?vKeyRaw:(st.visionKey||"");
+      S.setSetting("aiUrl",url); S.setSetting("aiModel",model); S.setSetting("aiKey",key);
+      S.setSetting("visionUrl",vUrl); S.setSetting("visionModel",vModel); S.setSetting("visionKey",vKey);
+      toast(S.tier&&S.tier()==="mem"?"⚠️ 仅暂存内存，重启会丢失":(vModel?"AI 与视觉模型配置已保存":"AI 配置已保存，视觉模型未启用"));
+      UI.sheet=null; renderSheet();
+    },
+    applyVisionPreset(kind){
+      const p={
+        qwen:{url:"https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",model:"qwen-vl-max"},
+        zhipu:{url:"https://open.bigmodel.cn/api/paas/v4/chat/completions",model:"glm-4v-plus"},
+        openai:{url:"https://api.openai.com/v1/chat/completions",model:"gpt-4o-mini"}
+      }[kind];
+      if(!p) return;
+      const u=document.getElementById("vision-url"), m=document.getElementById("vision-model");
+      if(u) u.value=p.url; if(m) m.value=p.model;
+      toast("已填入 "+p.model+" 预设，请补全对应 API Key");
+    },
+    clearVision(){
+      if(!confirm("关闭视觉模型？拍照错题将改为手动输入题干文字。")) return;
+      S.setSetting("visionUrl",""); S.setSetting("visionModel",""); S.setSetting("visionKey","");
+      UI.sheet={type:"aiconfig"}; renderSheet(); toast("已关闭视觉模型");
+    },
+    async testVision(){
+      const out=document.getElementById("ai-test-out"); if(out) out.textContent="正在测试视觉接口…";
+      const vc=global.PhysAI.visionConfig();
+      if(!vc){ if(out) out.textContent="❌ 请先填写视觉模型名、API 地址和 Key"; return; }
+      try{
+        const r=await aiChat([{role:"user",content:"回复两个字：正常"}],{cfg:vc,maxTokens:20,noFormulaRule:true});
+        if(out) out.textContent="✅ 视觉接口连通："+r.slice(0,50);
+      }catch(e){ if(out) out.textContent="❌ 视觉接口失败："+e.message; }
+    },
+@@@ END
+
+@@@ RULE 导出不包含视觉密钥
+@@@ FROM
+      if(safe.settings){ delete safe.settings.aiKey; delete safe.settings.aiUrl; delete safe.settings.aiModel; }
+@@@ TO
+      if(safe.settings){ delete safe.settings.aiKey; delete safe.settings.aiUrl; delete safe.settings.aiModel; delete safe.settings.visionKey; delete safe.settings.visionUrl; delete safe.settings.visionModel; }
+@@@ END
+
+@@@ RULE 我的页显示视觉模型状态
+@@@ FROM
+          <div class="row-sub">${settings.aiKey?"已配置 · "+esc(settings.aiModel||"DeepSeek"):"未配置 · 可用 AI 精讲与学情报告"}</div></div><span class="chev">›</span></div>
+@@@ TO
+          <div class="row-sub">${settings.aiKey?"已配置 · "+esc(settings.aiModel||"DeepSeek"):"未配置 · 可用 AI 精讲与学情报告"}${settings.visionModel?" · 识图："+esc(settings.visionModel):" · 识图未配置"}</div></div><span class="chev">›</span></div>
+@@@ END
+
+@@@ RULE 重写拍照整理为视觉转写加文本分析
+@@@ FROM
+    organizePhoto(id){
+      if(!App.aiReady()) return;
+      const p=S.getPhotoMistakes().find(x=>x.id===id); if(!p) return;
+      UI.aiBuf=""; UI.sheet={type:"photoorganize",id}; renderSheet();
+      const isVision=/gpt-4o|claude|vl|vision|qvq|gemini/i.test(S.getSettingsSync().aiModel||"");
+      const content=[
+        {type:"text",text:"你是高中物理教研员。请分析这道错题：1)识别题目内容并转述；2)判断考查的核心知识点（从给出列表中选，用逗号分隔）；3)分析最可能的错因；4)给出 7 天复习规划（每天一条，具体可执行）。请以 JSON 返回：{\"summary\":\"转述+考点+错因的简明分析（可用Markdown）\",\"kps\":[\"知识点名\"],\"plan\":[\"第1天：...\"]}。只返回 JSON。"},
+        {type:"text",text:"学生补充文字："+(p.text||"无")+"\n可选知识点列表："+E.kpList.slice(0,60).map(k=>k.t).join("、")}
+      ];
+      if(isVision&&p.img) content.push({type:"image_url",image_url:{url:p.img}});
+      else content[1].text+="\n注意：当前模型可能不支持图片识别，请主要依据文字分析；若文字不足，请说明需要学生补充题目文字。";
+      streamAi([
+        {role:"system",content:"你是资深高中物理教研员，输出严格 JSON。"},
+        {role:"user",content}
+      ],txt=>{
+        try{
+          const clean=txt.replace(/```json|```/g,"").trim();
+          const m=clean.match(/\{[\s\S]*\}/);
+          const obj=m?JSON.parse(m[0]):null;
+          if(obj&&obj.summary){
+            S.setPhotoAi(id,obj);
+            toast("AI 整理完成，已生成复习规划");
+          }
+        }catch(e){ /* 解析失败保留原文，用户可见 */ }
+      });
+    },
+@@@ TO
+    organizePhoto(id){
+      if(!App.aiReady()) return;
+      const p=S.getPhotoMistakes().find(x=>x.id===id); if(!p) return;
+      if(!global.PhysAI.hasVision() || !p.img){
+        UI.sheet={type:"phototext",id}; renderSheet(); return;
+      }
+      UI.aiBuf=""; UI.sheet={type:"photoorganize",id,stage:"vision"}; renderSheet();
+      App.runVisionAnalyze(p);
+    },
+    parsePhotoJson(txt){
+      try{
+        const clean=String(txt||"").replace(/```json|```/g,"").trim();
+        const m=clean.match(/\{[\s\S]*\}/);
+        const obj=m?JSON.parse(m[0]):null;
+        return (obj&&typeof obj==="object")?obj:null;
+      }catch(_){ return null; }
+    },
+    async runVisionAnalyze(p){
+      const vc=global.PhysAI.visionConfig();
+      if(!vc){ UI.sheet={type:"phototext",id:p.id}; renderSheet(); return; }
+      try{
+        const raw=await aiChat([
+          {role:"system",content:"你是高中物理题 OCR 转写器。只输出 JSON，不要 Markdown、不要解释。JSON 格式：{\"problem\":\"完整题干文字，保留选项和数字\",\"figure\":\"图形/图表/实验装置的客观描述；没有则空字符串\",\"confidence\":0.0}"},
+          {role:"user",content:[
+            {type:"text",text:"请转写这张错题图片。若为选择题，逐项写出 A/B/C/D；公式用 LaTeX；不要解题。"},
+            {type:"image_url",image_url:{url:p.img}}
+          ]}
+        ],{cfg:vc,maxTokens:1200,noFormulaRule:true});
+        const obj=App.parsePhotoJson(raw);
+        if(!obj||!obj.problem) throw new Error("视觉模型未返回可读题干，请改用文字解析");
+        S.setPhotoVision(p.id,obj.problem,obj.figure||"");
+        UI.sheet.stage="analyze"; const stage=document.getElementById("photo-stage"); if(stage) stage.textContent="DeepSeek 正在分析错因与复习规划…";
+        await App.runTextAnalyze(p,{problem:obj.problem,figure:obj.figure||""});
+      }catch(e){
+        const err=document.getElementById("ai-err"); if(err) err.textContent="⚠️ 视觉识图失败："+e.message;
+        const tip=document.getElementById("photo-stage"); if(tip) tip.textContent="识图未完成，可改用文字解析";
+        UI.sheet.stage="text";
+        const out=document.getElementById("ai-out");
+        if(out) out.innerHTML='<div class="note-box">视觉模型调用失败。你可以点击下方「输入题干文字」，用 DeepSeek 继续分析。</div><button class="btn primary" style="width:100%;margin-top:8px" onclick="App.openPhotoText(\''+p.id+'\')">📝 输入题干文字</button>';
+      }
+    },
+    async runTextAnalyze(p,vision){
+      const problem=(vision&&vision.problem)||p.ocr||p.text||"";
+      if(!problem.trim()) throw new Error("没有题干文字，请先补充");
+      const figure=(vision&&vision.figure)||p.figure||"";
+      const msgs=[
+        {role:"system",content:"你是资深高中物理教研员。只输出 JSON：{\"summary\":\"转述+考点+错因的简明分析（可用Markdown）\",\"kps\":[\"知识点名\"],\"plan\":[\"第1天：...\"]}。不要输出 JSON 以外的内容。"},
+        {role:"user",content:"题目文字："+problem+"\n图形描述："+(figure||"无")+"\n学生补充："+(p.text||"无")+"\n可选知识点："+E.kpList.slice(0,60).map(k=>k.t).join("、")}
+      ];
+      UI.aiHist=msgs; UI.aiBuf="";
+      const out=document.getElementById("ai-out");
+      if(out) out.innerHTML='<span class="ai-dots"><i></i><i></i><i></i></span>';
+      const txt=await aiChat(msgs,{onToken:tok=>{ UI.aiBuf+=tok; },maxTokens:1200,noFormulaRule:true});
+      const obj=App.parsePhotoJson(txt);
+      if(obj&&obj.summary){
+        S.setPhotoAi(p.id,obj); UI.aiBuf=obj.summary;
+        if(out) out.innerHTML=renderMd(obj.summary);
+        toast("AI 整理完成，已生成复习规划");
+      } else {
+        S.setPhotoAi(p.id,{summary:txt.slice(0,4000),kps:[],plan:[]});
+        if(out) out.innerHTML=renderMd(txt);
+        toast("AI 返回了非结构化内容，已保留原文");
+      }
+      renderView("none",true);
+    },
+    openPhotoText(id){ UI.sheet={type:"phototext",id}; renderSheet(); },
+    analyzePhotoText(id){
+      const p=S.getPhotoMistakes().find(x=>x.id===id); if(!p) return;
+      const el=document.getElementById("photo-ocr-text"); const text=(el&&el.value||"").trim();
+      if(!text){ toast("请先输入题目文字"); return; }
+      S.setPhotoText(id,text);
+      const p2=S.getPhotoMistakes().find(x=>x.id===id);
+      UI.aiBuf=""; UI.sheet={type:"photoorganize",id,stage:"analyze"}; renderSheet();
+      App.runTextAnalyze(p2,{problem:text,figure:""}).catch(e=>{ const err=document.getElementById("ai-err"); if(err) err.textContent="⚠️ "+e.message; });
+    },
+    askPhoto(id){
+      if(!App.aiReady()) return;
+      const p=S.getPhotoMistakes().find(x=>x.id===id); if(!p) return;
+      const problem=p.ocr||p.text||"";
+      if(!problem.trim()&&!p.ai){ UI.sheet={type:"phototext",id}; renderSheet(); return; }
+      UI.aiBuf=""; UI.sheet={type:"phototutor",id}; renderSheet();
+      UI.aiHist=[
+        {role:"system",content:"你是高中物理老师。基于下面的题目文字和图形描述，先讲思路再逐步推导，最后指出易错点；公式用 LaTeX。"},
+        {role:"user",content:"题目："+problem+"\n图形描述："+(p.figure||"无")+"\n已有分析："+((p.ai&&p.ai.summary)||"无")+"\n请先判断我可能卡在哪里，再讲解。"}
+      ];
+      streamAi(UI.aiHist);
+    },
+    photoFollowup(){
+      if(!App.aiReady()) return;
+      const el=document.getElementById("photo-ai-follow"); const v=(el&&el.value||"").trim(); if(!v) return;
+      if(el) el.value="";
+      if(!UI.aiHist) UI.aiHist=[];
+      UI.aiHist.push({role:"user",content:v});
+      UI.aiBuf+="\n\n---\n**🙋 追问：**"+v+"\n\n";
+      const out=document.getElementById("ai-out"); if(out) out.innerHTML=renderMd(UI.aiBuf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+      streamAi(UI.aiHist,null,UI.aiBuf);
+    },
+@@@ END

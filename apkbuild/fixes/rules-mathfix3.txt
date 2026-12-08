@@ -1,0 +1,17 @@
+@@@ RULE MATH3-symbols
+@@@ FROM
+    to:"→",quad:" ",qquad:"  ",colon:";",thinspace:" "
+  };
+@@@ TO
+    to:"→",quad:" ",qquad:"  ",colon:";",thinspace:" ",
+    le:"≤",ge:"≥",ne:"≠",ll:"≪",gg:"≫",sim:"∼",simeq:"≃",
+    sum:"Σ",prod:"∏",int:"∫",oint:"∮",circ:"°",prime:"′",
+    nu:"ν",eta:"η",kappa:"κ",zeta:"ζ",xi:"ξ",chi:"χ",psi:"ψ",
+    varphi:"φ",varepsilon:"ε",vartheta:"ϑ",
+    uparrow:"↑",downarrow:"↓",updownarrow:"↕",
+    ldots:"…",cdots:"⋯",vdots:"⋮",ddots:"⋱",
+    langle:"⟨",rangle:"⟩",notin:"∉",subset:"⊂",supset:"⊃",subseteq:"⊆",supseteq:"⊇",
+    Leftarrow:"⇐",Leftrightarrow:"⇔",iff:"⇔",implies:"⇒",
+    triangle:"△",square:"□",odot:"⊙",oplus:"⊕",otimes:"⊗"
+  };
+@@@ END

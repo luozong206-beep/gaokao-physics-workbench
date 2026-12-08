@@ -1,0 +1,76 @@
+@@@ RULE 分问作答输入
+@@@ FROM
+    const essayBox=isEssay?`<div style="margin-top:10px">
+        <div class="exp-label" style="margin-bottom:5px">✍️ 我的解答（先独立完成，再对照答案）</div>
+        <textarea id="essay-answer" rows="4" placeholder="${examMode?"写出解题过程、公式与结果，交卷后对照参考答案自评":"写出解题过程、公式与结果；可留空直接查看参考答案"}" oninput="App.setEssayAnswer(this.value)">${esc(ans.myAnswer||"")}</textarea>
+      </div>`:"";
+@@@ TO
+    const subList=(q.subs&&q.subs.length)?q.subs:[];
+    const subVals=Array.isArray(ans.subAns)?ans.subAns:[];
+    const essayBox=isEssay?`<div style="margin-top:10px">
+        <div class="exp-label" style="margin-bottom:5px">✍️ 我的解答（先独立完成，再对照答案）</div>
+        ${subList.length
+          ? subList.map((sb,i)=>`<div style="margin-bottom:9px"><div style="font-size:12.5px;line-height:1.6;margin-bottom:4px">${esc(sb.t)}</div><textarea id="sub-answer-${i}" rows="2" placeholder="写出这一问的解答" oninput="App.setSubAnswer(${i},this.value)">${esc(subVals[i]||"")}</textarea></div>`).join("")
+          : `<textarea id="essay-answer" rows="4" placeholder="${examMode?"写出解题过程、公式与结果，交卷后对照参考答案自评":"写出解题过程、公式与结果；可留空直接查看参考答案"}" oninput="App.setEssayAnswer(this.value)">${esc(ans.myAnswer||"")}</textarea>`}
+      </div>`:"";
+@@@ END
+
+@@@ RULE 分问作答写入
+@@@ FROM
+    submitEssay(){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx], ta=document.getElementById("essay-answer");
+      const my=(ta&&ta.value)?ta.value.slice(0,4000):((ss.answers[q.id]||{}).myAnswer||"");
+@@@ TO
+    setSubAnswer(i,val){
+      const ss=UI.session; if(!ss) return; const q=ss.qs[ss.idx];
+      const a=Object.assign({},ss.answers[q.id]||{});
+      const arr=Array.isArray(a.subAns)?a.subAns.slice():[];
+      arr[i]=String(val||"").slice(0,2000);
+      a.subAns=arr;
+      a.myAnswer=arr.map((x,k)=>((k+1)+". "+(x||"")).trim()).join("\n").slice(0,4000);
+      ss.answers[q.id]=a;
+    },
+    submitEssay(){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx], ta=document.getElementById("essay-answer");
+      const cur=ss.answers[q.id]||{};
+      const my=(q.subs&&q.subs.length)?String(cur.myAnswer||"").slice(0,4000):((ta&&ta.value)?ta.value.slice(0,4000):(cur.myAnswer||""));
+@@@ END
+
+@@@ RULE 草稿保存分问答案
+@@@ FROM
+        if(typeof a.myAnswer==="string") clean.myAnswer=a.myAnswer.slice(0,4000);
+@@@ TO
+        if(typeof a.myAnswer==="string") clean.myAnswer=a.myAnswer.slice(0,4000);
+        if(Array.isArray(a.subAns)) clean.subAns=a.subAns.filter(x=>typeof x==="string").slice(0,8).map(x=>x.slice(0,2000));
+@@@ END
+
+@@@ RULE 结算展示分问参考答案
+@@@ FROM
+          <details style="margin-top:6px"><summary style="font-size:12px;color:var(--primary);cursor:pointer">查看参考答案与评分要点</summary><div style="font-size:12.5px;line-height:1.7;margin-top:5px">${rmt(q.exp)}</div></details>
+@@@ TO
+          <details style="margin-top:6px"><summary style="font-size:12px;color:var(--primary);cursor:pointer">查看参考答案与评分要点</summary><div style="font-size:12.5px;line-height:1.7;margin-top:5px">
+            ${Array.isArray(q.subs)?`<div style="margin-bottom:6px">${q.subs.map((sb,i)=>`<div>(${i+1}) ${rmt(sb.t)} → <b>${rmt(sb.ans)}</b></div>`).join("")}</div>`:""}
+            ${rmt(q.exp)}</div></details>
+@@@ END
+
+@@@ RULE 打印试卷分问版式
+@@@ FROM
+      const work=needWork?`<div class="work"></div><div class="work"></div><div class="work"></div>`:`<div class="work short"></div>`;
+      return `<div class="q"><div class="stem"><span class="n">${i+1}.</span>（${type}）${R.renderMathText(q.stem)}</div>
+        ${q.figSvg?`<div class="fig">${q.figSvg}</div>`:""}${opts}${work}
+@@@ TO
+      const work=needWork?`<div class="work"></div><div class="work"></div><div class="work"></div>`:`<div class="work short"></div>`;
+      const subHtml=(q.subs&&q.subs.length)?q.subs.map((sb,k)=>`<div class="subq"><b>(${k+1})</b> ${R.renderMathText(sb.t)}</div><div class="work"></div>`).join(""):"";
+      return `<div class="q"><div class="stem"><span class="n">${i+1}.</span>（${type}）${R.renderMathText(q.stem)}</div>
+        ${q.figSvg?`<div class="fig">${q.figSvg}</div>`:""}${opts}${subHtml||work}
+@@@ END
+
+@@@ RULE 分问打印样式
+@@@ FROM
+.cause{font-size:12.5px;color:#222;margin:6px 0 0 18px;padding-bottom:22px;border-bottom:1px dashed #999}
+@@@ TO
+.cause{font-size:12.5px;color:#222;margin:6px 0 0 18px;padding-bottom:22px;border-bottom:1px dashed #999}
+.subq{font-size:13.5px;margin:4px 0 0 18px}
+@@@ END

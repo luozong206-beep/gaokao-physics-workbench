@@ -1,0 +1,282 @@
+@@@ RULE 模拟卷按广东卷结构组卷
+@@@ FROM
+  function buildMockPaper(n){
+    const qs=D.questions.filter(q=>!q.needsFig);
+    const singles=qs.filter(q=>q.type==="single"), multis=qs.filter(q=>q.type==="multi");
+    const rand=a=>a.slice().sort(()=>Math.random()-.5);
+    return rand(singles).slice(0,(n||10)-2).concat(rand(multis).slice(0,2)).sort(()=>Math.random()-.5);
+  }
+@@@ TO
+  // 模拟卷按广东卷结构组卷：单选 → 多选 → 实验 → 计算，各段内部随机。
+  // 之前的实现只抽单选/多选，实验题和计算题永远进不了卷子（丢 40 分）。
+  function buildMockPaper(n){
+    const qs=D.questions.filter(q=>!q.needsFig);
+    const rand=a=>a.slice().sort(()=>Math.random()-.5);
+    const of=t=>qs.filter(q=>q.type===t);
+    const total=n||14;
+    const multi=Math.max(1,Math.round(total*0.21));
+    const exp=Math.max(1,Math.round(total*0.14));
+    const calc=Math.max(1,Math.round(total*0.15));
+    const single=Math.max(4,total-multi-exp-calc);
+    let paper=rand(of("single")).slice(0,single)
+      .concat(rand(of("multi")).slice(0,multi))
+      .concat(rand(of("experiment")).slice(0,exp))
+      .concat(rand(of("calculation")).slice(0,calc));
+    // 某一类题目不足时，用单选补足，保证卷子长度稳定
+    if(paper.length<total){
+      const used={}; paper.forEach(q=>used[q.id]=1);
+      const spare=rand(qs.filter(q=>!used[q.id]&&q.type==="single"));
+      paper=paper.concat(spare.slice(0,total-paper.length));
+    }
+    return paper;
+  }
+@@@ END
+
+@@@ RULE 模拟卷入口改为 14 题结构
+@@@ FROM
+          <button class="btn" onclick="App.startMock()">📝 模拟卷 10 题</button>
+@@@ TO
+          <button class="btn" onclick="App.startMock()">📝 模拟卷（14 题 · 含实验计算）</button>
+@@@ END
+
+@@@ RULE 模拟卷启动改为 14 题
+@@@ FROM
+    startMock(){ startSession(E.buildMockPaper(10),"模拟卷 · 10 题（考试模式）",true); },
+@@@ TO
+    startMock(){ startSession(E.buildMockPaper(14),"模拟卷 · 广东卷结构（考试模式）",true); },
+@@@ END
+
+@@@ RULE 交卷时记录主观题作答
+@@@ FROM
+        if(isEssayQ(q)){
+          if(typeof a.rate!=="number"){ pendingIds.push(q.id); details.push({id:q.id,pending:true}); continue; }
+@@@ TO
+        if(isEssayQ(q)){
+          if(typeof a.rate!=="number"){ pendingIds.push(q.id); details.push({id:q.id,pending:true,myAnswer:String(a.myAnswer||"").slice(0,2000)}); continue; }
+@@@ END
+
+@@@ RULE 交卷前提示未作答的主观题
+@@@ FROM
+      let blank=0;
+      for(const q of ss.qs){ const a=ss.answers[q.id]||{}; if(!isEssayQ(q)&&!(a.picked&&(!Array.isArray(a.picked)||a.picked.length))) blank++; }
+      if(blank>0&&!confirm("还有 "+blank+" 题未作答，确定交卷？")) return;
+@@@ TO
+      let blank=0, essayBlank=0;
+      for(const q of ss.qs){
+        const a=ss.answers[q.id]||{};
+        if(isEssayQ(q)){ if(!String(a.myAnswer||"").trim()) essayBlank++; }
+        else if(!(a.picked&&(!Array.isArray(a.picked)||a.picked.length))) blank++;
+      }
+      if((blank||essayBlank)&&!confirm("还有 "+(blank?blank+" 道客观题":"")+(blank&&essayBlank?"、":"")+(essayBlank?essayBlank+" 道主观题":"")+"未作答，确定交卷？")) return;
+@@@ END
+
+@@@ RULE 结算页支持主观题自评
+@@@ FROM
+        if(d.pending) return `<div class="result-item"><div class="mk">…</div><div class="tx"><div>${esc(t.slice(0,52))}${t.length>52?"…":""}</div><div class="sub">主观题待自评，未计入成绩与错题</div></div></div>`;
+@@@ TO
+        if(d.pending) return `<div class="result-item" style="align-items:flex-start"><div class="mk">…</div><div class="tx" style="flex:1;min-width:0">
+          <div>${esc(t.slice(0,52))}${t.length>52?"…":""}</div>
+          <div class="sub">主观题待自评：对照参考答案给出得分率，会计入成绩与复习计划</div>
+          ${d.myAnswer?`<div class="mini-note" style="margin-top:5px">我的解答：${esc(String(d.myAnswer).slice(0,140))}${String(d.myAnswer).length>140?"…":""}</div>`:`<div class="mini-note" style="margin-top:5px;color:var(--warn)">本题未作答</div>`}
+          <details style="margin-top:6px"><summary style="font-size:12px;color:var(--primary);cursor:pointer">查看参考答案与评分要点</summary><div style="font-size:12.5px;line-height:1.7;margin-top:5px">${rmt(q.exp)}</div></details>
+          <div class="cause-chips" style="margin-top:7px">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip" onclick="App.gradePending('${q.id}',${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+        </div></div>`;
+@@@ END
+
+@@@ RULE 新增主观题自评结算
+@@@ FROM
+    startKpFlash(){
+@@@ TO
+    gradePending(qid,rate){
+      const sh=UI.sheet; if(!sh||sh.type!=="result"||!sh.rec) return;
+      const rec=sh.rec;
+      const d=(rec.details||[]).find(x=>x.id===qid&&x.pending); if(!d) return;
+      const q=E.getQuestion(qid); if(!q) return;
+      const r=Math.max(0,Math.min(1,Number(rate)||0));
+      const correct=r>=0.85;
+      d.pending=false; d.rate=r; d.correct=correct; d.cause=correct?"":"表述不规范或过程不完整";
+      rec.pendingIds=(rec.pendingIds||[]).filter(id=>id!==qid);
+      rec.graded=(rec.graded||0)+1;
+      if(correct) rec.correct=(rec.correct||0)+1;
+      else {
+        rec.wrongIds=(rec.wrongIds||[]);
+        if(rec.wrongIds.indexOf(qid)<0) rec.wrongIds.push(qid);
+        rec.weak=rec.weak||[];
+        for(const k of (q.k||[])) if(rec.weak.indexOf(k)<0) rec.weak.push(k);
+        rec.weak=rec.weak.slice(0,8);
+      }
+      rec.score=rec.graded?Math.round((rec.correct||0)/rec.graded*100):0;
+      try{ sessionStorage.setItem("phys_last_result",JSON.stringify(rec)); }catch(_){}
+      S.recordAttempt(q,{ms:Number(d.ms)||0},correct,d.cause,r);
+      E.scheduleReview(qid,"0",correct,d.cause);
+      UI.sheet.rec=rec; renderSheet();
+      toast("已记录自评 "+Math.round(r*100)+"% · 得分更新为 "+rec.score+" 分");
+    },
+    startKpFlash(){
+@@@ END
+
+@@@ RULE 模拟卷按得分率计分
+@@@ FROM
+      if((blank||essayBlank)&&!confirm("还有 "+(blank?blank+" 道客观题":"")+(blank&&essayBlank?"、":"")+(essayBlank?essayBlank+" 道主观题":"")+"未作答，确定交卷？")) return;
+      let correctN=0,gradedN=0; const details=[], wrongIds=[], weakSet={}, pendingIds=[];
+@@@ TO
+      if((blank||essayBlank)&&!confirm("还有 "+(blank?blank+" 道客观题":"")+(blank&&essayBlank?"、":"")+(essayBlank?essayBlank+" 道主观题":"")+"未作答，确定交卷？")) return;
+      // 主观题按自评得分率折算，不再“80% 也算全错”，分数更接近真实卷面
+      let correctN=0,gradedN=0,sumRate=0; const details=[], wrongIds=[], weakSet=[], pendingIds=[];
+@@@ END
+
+@@@ RULE 累计主观题得分率
+@@@ FROM
+        gradedN++; const cause=correct?"":(isEssayQ(q)?"表述不规范或过程不完整":"未作答或答错");
+@@@ TO
+        gradedN++; sumRate+=(isEssayQ(q)?rate:(correct?1:0)); const cause=correct?"":(isEssayQ(q)?"表述不规范或过程不完整":"未作答或答错");
+@@@ END
+
+@@@ RULE 结算分数按得分率
+@@@ FROM
+      const total=ss.qs.length, score=gradedN?Math.round(correctN/gradedN*100):0;
+      const seconds=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/1000));
+      const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,
+@@@ TO
+      const total=ss.qs.length, score=gradedN?Math.round(sumRate/gradedN*100):0;
+      const seconds=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/1000));
+      const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,sumRate,
+@@@ END
+
+@@@ RULE 自评后按得分率重算分数
+@@@ FROM
+      rec.graded=(rec.graded||0)+1;
+      if(correct) rec.correct=(rec.correct||0)+1;
+@@@ TO
+      rec.graded=(rec.graded||0)+1;
+      rec.sumRate=(Number(rec.sumRate)||0)+r;
+      if(correct) rec.correct=(rec.correct||0)+1;
+@@@ END
+
+@@@ RULE 自评分数用累计得分率
+@@@ FROM
+      rec.score=rec.graded?Math.round((rec.correct||0)/rec.graded*100):0;
+@@@ TO
+      rec.score=rec.graded?Math.round((Number(rec.sumRate)||0)/rec.graded*100):0;
+@@@ END
+
+@@@ RULE 修正模拟卷标题重复
+@@@ FROM
+    startMock(){ startSession(E.buildMockPaper(14),"模拟卷 · 广东卷结构（考试模式）",true); },
+@@@ TO
+    startMock(){ startSession(E.buildMockPaper(14),"模拟卷 · 广东卷结构",true); },
+@@@ END
+
+@@@ RULE 考试模式下主观题提示改文案
+@@@ FROM
+placeholder="写出解题过程、公式与结果；可留空直接查看参考答案"
+@@@ TO
+placeholder="${examMode?"写出解题过程、公式与结果，交卷后对照参考答案自评":"写出解题过程、公式与结果；可留空直接查看参考答案"}"
+@@@ END
+
+@@@ RULE 自评按钮改为三列网格
+@@@ FROM
+          <div class="cause-chips" style="margin-top:7px">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip" onclick="App.gradePending('${q.id}',${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+@@@ TO
+          <div class="rate-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip" onclick="App.gradePending('${q.id}',${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+@@@ END
+
+@@@ RULE 自评按钮网格样式
+@@@ FROM
+.kp-chip:active{background:var(--primary-soft)}
+@@@ TO
+.kp-chip:active{background:var(--primary-soft)}
+.rate-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:7px}
+.rate-chips .cause-chip{text-align:center}
+@@@ END
+
+@@@ RULE 模拟卷分配 100 分分值
+@@@ FROM
+    if(paper.length<total){
+      const used={}; paper.forEach(q=>used[q.id]=1);
+      const spare=rand(qs.filter(q=>!used[q.id]&&q.type==="single"));
+      paper=paper.concat(spare.slice(0,total-paper.length));
+    }
+    return paper;
+@@@ TO
+    if(paper.length<total){
+      const used={}; paper.forEach(q=>used[q.id]=1);
+      const spare=rand(qs.filter(q=>!used[q.id]&&q.type==="single"));
+      paper=paper.concat(spare.slice(0,total-paper.length));
+    }
+    // 广东卷分值：单选 4×7=28、多选 6×3=18、实验 8×2=16、计算 19×2=38，合计 100
+    const W={single:4,multi:6,experiment:8,calculation:19};
+    const sumW=paper.reduce((s,q)=>s+(W[q.type]||0),0);
+    if(sumW>0){
+      const pts={};
+      paper.forEach(q=>{ pts[q.id]=100*(W[q.type]||0)/sumW; });
+      paper.pts=pts; paper.fullScore=100;
+    }
+    return paper;
+@@@ END
+
+@@@ RULE 交卷累计卷面得分
+@@@ FROM
+      let correctN=0,gradedN=0,sumRate=0; const details=[], wrongIds=[], weakSet=[], pendingIds=[];
+@@@ TO
+      const ptsMap=(ss.qs&&ss.qs.pts)||null, fullScore=(ss.qs&&ss.qs.fullScore)||0;
+      let gotPts=0;
+      let correctN=0,gradedN=0,sumRate=0; const details=[], wrongIds=[], weakSet=[], pendingIds=[];
+@@@ END
+
+@@@ RULE 待自评项保留分值
+@@@ FROM
+          if(typeof a.rate!=="number"){ pendingIds.push(q.id); details.push({id:q.id,pending:true,myAnswer:String(a.myAnswer||"").slice(0,2000)}); continue; }
+@@@ TO
+          if(typeof a.rate!=="number"){ pendingIds.push(q.id); details.push({id:q.id,pending:true,myAnswer:String(a.myAnswer||"").slice(0,2000),pts:ptsMap?(Number(ptsMap[q.id])||0):0}); continue; }
+@@@ END
+
+@@@ RULE 客观题累计卷面分
+@@@ FROM
+        if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+        details.push({id:q.id,correct:correct,rate:rate,cause:cause});
+@@@ TO
+        if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+        const qPts=ptsMap?(Number(ptsMap[q.id])||0):0;
+        gotPts+=qPts*(isEssayQ(q)?rate:(correct?1:0));
+        details.push({id:q.id,correct:correct,rate:rate,cause:cause,pts:qPts});
+@@@ END
+
+@@@ RULE 结算分数改为卷面分
+@@@ FROM
+      const total=ss.qs.length, score=gradedN?Math.round(sumRate/gradedN*100):0;
+      const seconds=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/1000));
+      const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,sumRate,
+@@@ TO
+      const total=ss.qs.length, score=fullScore?Math.round(gotPts):(gradedN?Math.round(sumRate/gradedN*100):0);
+      const seconds=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/1000));
+      const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,sumRate,fullScore,
+@@@ END
+
+@@@ RULE 结算页显示满分
+@@@ FROM
+          <div class="result-score" style="color:${(rec.score||0)>=60?"var(--ok)":"var(--err)"}">${rec.score||0}<span style="font-size:15px;color:var(--muted)"> 分</span></div>
+@@@ TO
+          <div class="result-score" style="color:${(rec.score||0)>=60?"var(--ok)":"var(--err)"}">${rec.score||0}<span style="font-size:15px;color:var(--muted)">${rec.fullScore?" / "+rec.fullScore+" 分":" 分"}</span></div>
+@@@ END
+
+@@@ RULE 自评后按卷面分重算
+@@@ FROM
+      rec.score=rec.graded?Math.round((Number(rec.sumRate)||0)/rec.graded*100):0;
+@@@ TO
+      rec.score=rec.fullScore?Math.round((rec.details||[]).reduce((s,d)=>s+(Number(d.pts)||0)*(d.pending?0:(typeof d.rate==="number"?d.rate:(d.correct?1:0))),0)):(rec.graded?Math.round((Number(rec.sumRate)||0)/rec.graded*100):0);
+@@@ END
+
+@@@ RULE 最近练习卡片显示满分
+@@@ FROM
+        <div class="card-title"><span>✅ 最近一次练习</span><span class="tag ok">${Number(last.score)||0} 分 · 复盘 ›</span></div>
+@@@ TO
+        <div class="card-title"><span>✅ 最近一次练习</span><span class="tag ok">${Number(last.score)||0}${last.fullScore?" / "+last.fullScore:""} 分 · 复盘 ›</span></div>
+@@@ END
+
+@@@ RULE 交卷提示显示满分
+@@@ FROM
+      toast((g.done?"🎉 今日目标已达标！":"")+"交卷完成："+correctN+"/"+total+"（"+score+"分）",3200);
+@@@ TO
+      toast((g.done?"🎉 今日目标已达标！":"")+"交卷完成："+correctN+"/"+total+"（"+score+(fullScore?"/"+fullScore:"")+" 分）",3200);
+@@@ END

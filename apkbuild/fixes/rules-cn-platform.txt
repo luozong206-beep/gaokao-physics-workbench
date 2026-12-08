@@ -1,0 +1,170 @@
+@@@ RULE 新增考点标签样式
+@@@ FROM
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;background:var(--card-alt);color:var(--muted);border:1px solid var(--border)}
+@@@ TO
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;background:var(--card-alt);color:var(--muted);border:1px solid var(--border)}
+.kp-chip{display:inline-block;padding:2px 8px;margin:0 3px 3px 0;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--primary);font-size:12px;cursor:pointer;line-height:1.5}
+.kp-chip:active{background:var(--primary-soft)}
+@@@ END
+
+@@@ RULE 引擎新增同类题检索
+@@@ FROM
+  function buildQueue(ids){
+@@@ TO
+  // 同类题：同考点优先，其次同题型、同难度，真题优先（纯本地计算，不依赖 AI）
+  function similarQuestions(qid,limit){
+    const q=qMap.get(qid); if(!q) return [];
+    const ks={}; for(const k of (q.k||[])) ks[k]=1;
+    const out=[];
+    for(const x of D.questions){
+      if(x.id===qid||x.needsFig) continue;
+      let share=0; for(const k of (x.k||[])) if(ks[k]) share++;
+      if(!share) continue;
+      let sc=share*10;
+      if(x.type===q.type) sc+=3;
+      if(x.d===q.d) sc+=2;
+      if(x.real) sc+=1;
+      out.push({x:x,s:sc});
+    }
+    out.sort((a,b)=>b.s-a.s);
+    return out.slice(0,limit||5).map(o=>o.x);
+  }
+  function buildQueue(ids){
+@@@ END
+
+@@@ RULE 导出同类题接口
+@@@ FROM
+    filterQuestions,buildQueue,buildMockPaper,getStudyStats,
+@@@ TO
+    filterQuestions,buildQueue,buildMockPaper,getStudyStats,similarQuestions,
+@@@ END
+
+@@@ RULE 考点改为可点标签并加同类题入口
+@@@ FROM
+        <div class="reveal-panel" style="background:var(--card-alt);border-style:dashed;color:var(--muted);font-size:12.5px">
+          关联考点：${(q.k||[]).map(id=>esc((E.getKp(id)||{}).t||id)).join("、")} · ${isMulti?"可多选，选完点提交":isEssay?"主观题：独立作答后对照评分":"单选直接判定"}
+        </div>
+@@@ TO
+        <div class="reveal-panel" style="background:var(--card-alt);border-style:dashed;color:var(--muted);font-size:12.5px">
+          关联考点：${(q.k||[]).map(id=>`<span class="kp-chip" role="button" tabindex="0" onclick="App.viewKpFromMap('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.viewKpFromMap('${id}')}">${esc((E.getKp(id)||{}).t||id)}</span>`).join("")} · ${isMulti?"可多选，选完点提交":isEssay?"主观题：独立作答后对照评分":"单选直接判定"}
+        </div>
+        ${(!examMode&&(q.k||[]).length)?`<div style="margin-top:9px"><button class="btn sm" style="width:100%" onclick="App.startSimilar('${q.id}')">🎯 同类题精练（同考点）</button></div>`:""}
+@@@ END
+
+@@@ RULE 新增同类题练习入口
+@@@ FROM
+    startSingle(id){
+@@@ TO
+    startSimilar(id){
+      const list=E.similarQuestions(id,5);
+      if(!list.length){ toast("题库里暂时没有同考点的其他题目，可先用 AI 变式题"); return; }
+      startSession(E.buildQueue(list.map(q=>q.id)),"同类题精练");
+    },
+    startSingle(id){
+@@@ END
+
+@@@ RULE 我的页面加入时长与周报统计
+@@@ FROM
+  function renderMe(){
+@@@ TO
+  function fmtDur(ms){
+    const sec=Math.round((Number(ms)||0)/1000);
+    if(sec<=0) return "—";
+    if(sec<60) return sec+" 秒";
+    const min=Math.round(sec/60);
+    if(min<60) return min+" 分钟";
+    return (min/60).toFixed(1)+" 小时";
+  }
+  function getTimeStats(){
+    const st=S.getStateSync?S.getStateSync():{attempts:[]};
+    const now=new Date(); now.setHours(0,0,0,0);
+    const t0=now.getTime(), ws=t0-((now.getDay()+6)%7)*86400000;
+    let today=0, week=0, all=0, n=0;
+    for(const a of (st.attempts||[])){
+      const ms=Number(a.ms)||0; if(!ms) continue;
+      all+=ms; n++;
+      if(a.ts>=t0) today+=ms;
+      if(a.ts>=ws) week+=ms;
+    }
+    return {today:today,week:week,all:all,n:n};
+  }
+  function getWeeklyStats(){
+    const st=S.getStateSync?S.getStateSync():{attempts:[]};
+    const now=new Date(); now.setHours(0,0,0,0);
+    const ws=now.getTime()-((now.getDay()+6)%7)*86400000;
+    let n=0, ok=0, ms=0, missN=0;
+    const miss={};
+    for(const a of (st.attempts||[])){
+      if(!a||!a.ts||a.ts<ws) continue;
+      n++; ms+=Number(a.ms)||0;
+      if(a.scoreRate>=0.85) ok++;
+      else { missN++; for(const k of (a.kps||[])) miss[k]=(miss[k]||0)+1; }
+    }
+    const weak=Object.keys(miss).sort((x,y)=>miss[y]-miss[x]).slice(0,3).map(id=>({id:id,t:(E.getKp(id)||{}).t||id,c:miss[id]}));
+    return {n:n,pct:n?Math.round(ok/n*100):0,ms:ms,missN:missN,weak:weak};
+  }
+  function renderMe(){
+@@@ END
+
+@@@ RULE 我的页面插入时长与周报卡片
+@@@ FROM
+      <div class="card">
+        <div class="card-title"><span>🗺 考点掌握热力图</span></div>
+@@@ TO
+      <div class="card">
+        <div class="card-title"><span>⏱ 学习时长</span><span class="tag">按每题作答累计</span></div>
+        <div class="stat-row">
+          <div class="stat-chip"><b>${fmtDur(__ts.today)}</b><span>今日</span></div>
+          <div class="stat-chip"><b>${fmtDur(__ts.week)}</b><span>本周</span></div>
+          <div class="stat-chip"><b>${fmtDur(__ts.all)}</b><span>累计</span></div>
+        </div>
+        <div class="mini-note">只统计真正作答的时间；页面挂着不算。已记录 ${__ts.n} 道题的用时。</div>
+      </div>
+      <div class="card" style="border-color:var(--accent)">
+        <div class="card-title"><span>📮 本周学情周报</span><span class="tag ${__ws.n?"pri":""}">${__ws.n?__ws.n+" 题":"本周还没练"}</span></div>
+        ${__ws.n?`
+          <div class="kv"><span class="k">本周做题</span><span class="v mono">${__ws.n} 道</span></div>
+          <div class="kv"><span class="k">正确率</span><span class="v mono" style="color:${__ws.pct>=80?"var(--ok)":__ws.pct>=60?"var(--warn)":"var(--err)"}">${__ws.pct}%</span></div>
+          <div class="kv"><span class="k">学习时长</span><span class="v">${fmtDur(__ws.ms)}</span></div>
+          <div class="kv"><span class="k">错题次数</span><span class="v mono">${__ws.missN} 次</span></div>
+          ${__ws.weak.length?`<div class="exp-label" style="margin-top:9px">本周最薄弱</div>${__ws.weak.map(w=>`<div class="kv"><span class="k">${esc(w.t)}</span><span class="v">${w.c} 次</span></div>`).join("")}`:""}
+          <button class="btn sm ghost" style="width:100%;margin-top:9px" onclick="App.copyWeeklyReport()">📋 复制周报</button>`
+        :`<div class="mini-note">本周还没有练习记录。做完一套题后，这里会自动生成本周正确率、学习时长与薄弱考点。</div>`}
+      </div>
+      <div class="card">
+        <div class="card-title"><span>🗺 考点掌握热力图</span></div>
+@@@ END
+
+@@@ RULE 计算时长与周报数据
+@@@ FROM
+    const __ins=(function(){
+@@@ TO
+    const __ts=getTimeStats();
+    const __ws=getWeeklyStats();
+    const __ins=(function(){
+@@@ END
+
+@@@ RULE 新增周报复制
+@@@ FROM
+    copyStudyReport(){
+@@@ TO
+    copyWeeklyReport(){
+      const w=getWeeklyStats();
+      if(!w.n){ toast("本周还没有练习记录"); return; }
+      const now=new Date(); const mon=new Date(now.getTime()-((now.getDay()+6)%7)*86400000);
+      const fmt=d=>(d.getMonth()+1)+"/"+d.getDate();
+      const lines=[
+        "【物理学习周报】"+fmt(mon)+"–"+fmt(now),
+        "本周做题："+w.n+" 道 · 正确率 "+w.pct+"%",
+        "学习时长："+fmtDur(w.ms),
+        "错题次数："+w.missN+" 次",
+        w.weak.length?("最薄弱考点："+w.weak.map(x=>x.t+"（"+x.c+" 次）").join("、")):"本周没有明显薄弱考点",
+        w.weak.length?("建议：先补「"+w.weak[0].t+"」，再做同考点同类题 3 道。"):"建议：保持节奏，适当提高难度。"
+      ];
+      const txt=lines.join("\n");
+      if(global.PhysNative&&global.PhysNative.copyText){ global.PhysNative.copyText(txt); toast("本周周报已复制"); return; }
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(()=>toast("本周周报已复制")).catch(()=>toast("复制失败")); return; }
+      toast("当前环境不支持复制");
+    },
+    copyStudyReport(){
+@@@ END

@@ -1,0 +1,110 @@
+@@@ RULE 新手引导样式
+@@@ FROM
+</head>
+<body>
+@@@ TO
+<style>
+  /* 逐步高亮式新手引导：只遮罩非目标区域，直接指向真实按钮 */
+  #phys-coach{position:fixed;inset:0;z-index:9999;display:none;pointer-events:none}
+  #phys-coach.on{display:block}
+  #phys-coach .hole{position:absolute;border:2px solid #6d5cf0;border-radius:14px;
+    box-shadow:0 0 0 9999px rgba(8,12,26,.66);pointer-events:none;transition:top .22s,left .22s,width .22s,height .22s}
+  #phys-coach .card{position:fixed;left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom,0px));
+    background:#fff;border-radius:16px;padding:14px 16px;color:#1a2138;pointer-events:auto;
+    box-shadow:0 16px 44px rgba(0,0,0,.4)}
+  #phys-coach .card b{font-size:16px}
+  #phys-coach .card p{margin:7px 0 12px;font-size:13.5px;line-height:1.65;color:#4b5570}
+  #phys-coach .bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #phys-coach .num{font-size:12px;color:#8b93b8}
+  #phys-coach button{min-height:36px;padding:7px 16px;border-radius:10px;border:1px solid var(--border,#e2e6f0);
+    background:#fff;color:#3a4360;font-size:13px;font-weight:700;margin-left:8px}
+  #phys-coach button.go{background:#4f46c9;color:#fff;border-color:#4f46c9}
+</style>
+</head>
+<body>
+@@@ END
+
+@@@ RULE 新手引导逻辑
+@@@ FROM
+    openGuide(){ UI.sheet={type:"guide"}; renderSheet(); },
+@@@ TO
+    /* 新手引导：逐步高亮真实入口，完成后写入本地标记并自动消失 */
+    openGuide(){ UI.sheet={type:"guide"}; renderSheet(); },
+    replayCoach(){ try{ localStorage.removeItem("phys_coach_done"); }catch(e){} App.closeSheet(); setTimeout(function(){ Coach.start(); },260); },
+@@@ END
+
+@@@ RULE 指南页加重看入口
+@@@ FROM
+        <p style="margin-top:10px;color:var(--muted)">💡 数据全部离线保存在本机，建议定期在「我的」导出备份。支持添加到手机主屏幕，像 App 一样全屏使用。</p></div>`;
+@@@ TO
+        <p style="margin-top:10px;color:var(--muted)">💡 数据全部离线保存在本机，建议定期在「我的」导出备份。支持添加到手机主屏幕，像 App 一样全屏使用。</p>
+        <div class="btn-row" style="margin-top:12px"><button class="btn primary" onclick="App.replayCoach()">▶ 重看新手引导</button></div></div>`;
+@@@ END
+
+@@@ RULE 启动后尝试显示引导
+@@@ FROM
+    if(S.tier&&S.tier()==="mem") toast("⚠️ 本机存储不可用，数据仅暂存内存，请勿清除应用数据",5000);
+@@@ TO
+    if(S.tier&&S.tier()==="mem") toast("⚠️ 本机存储不可用，数据仅暂存内存，请勿清除应用数据",5000);
+    setTimeout(function(){ try{ Coach.maybeStart(); }catch(e){} },900);
+@@@ END
+
+@@@ RULE 注入 Coach 对象
+@@@ FROM
+  global.App=App;
+@@@ TO
+  /* Coach：用 DOM 遮罩把注意力集中在当前该点的按钮上 */
+  var Coach=(function(){
+    var STEPS=[
+      {tab:"home",sel:"#view-body .ai-card",title:"先看 AI 能做什么",desc:"这里能问 AI 老师、拍照识图、按你的数据写诊断。先点一下试试。"},
+      {tab:"home",sel:'#view-body button[onclick*="startOnboarding"]',fallback:"#view-body .ai-card",title:"做一次基础检测",desc:"30 道题覆盖六册，做完自动按考点正确率排 7 天计划。约 25 分钟，也可以选 15 题。"},
+      {tab:"textbook",sel:'#view-body [onclick*="openBook"]',title:"按册学考点",desc:"六册书按章展开，每个考点都有图解、公式、易错点和例题。"},
+      {tab:"practice",sel:"#view-body .card",title:"做题才有反馈",desc:"做完立刻判对错；有解析、动态演示，还能继续追问 AI。"},
+      {tab:"me",sel:'#view-body [onclick*="openAiHistory"]',title:"你的东西都在这",desc:"错题、笔记、变式题、AI 对话记录和备份，都从这个页面进。"}
+    ];
+    var root=null,i=0,tries=0;
+    function place(){
+      if(!root) return;
+      var s=STEPS[i], el=document.querySelector(s.sel)||document.querySelector(s.fallback||"#view-body .card");
+      var hole=root.querySelector(".hole");
+      if(!el){ setTimeout(place,180); return; }
+      var r=el.getBoundingClientRect();
+      hole.style.top=Math.max(4,r.top-6)+"px";
+      hole.style.left=Math.max(4,r.left-6)+"px";
+      hole.style.width=Math.min(window.innerWidth-8,r.width+12)+"px";
+      hole.style.height=Math.max(44,r.height+12)+"px";
+      root.querySelector("b").textContent=s.title;
+      root.querySelector("p").textContent=s.desc;
+      root.querySelector(".num").textContent=(i+1)+" / "+STEPS.length;
+      root.querySelector(".go").textContent=(i===STEPS.length-1)?"开始使用":"下一步";
+    }
+    function show(){
+      var s=STEPS[i];
+      if(s.tab&&window.App&&UI.tab!==s.tab){ App.switchTab(s.tab); setTimeout(place,140); }
+      else place();
+    }
+    return {
+      start:function(){
+        if(root) return;
+        root=document.createElement("div"); root.id="phys-coach";
+        root.innerHTML='<div class="hole"></div><div class="card"><b></b><p></p><div class="bar"><span class="num"></span><div>'+
+          '<button id="coach-skip">跳过</button><button id="coach-next" class="go">下一步</button></div></div></div>';
+        document.body.appendChild(root); root.className="on"; i=0;
+        root.querySelector("#coach-next").onclick=function(){ if(i>=STEPS.length-1){ Coach.end(); } else { i++; show(); } };
+        root.querySelector("#coach-skip").onclick=function(){ Coach.end(); };
+        show();
+      },
+      end:function(){ try{ localStorage.setItem("phys_coach_done","1"); }catch(e){} if(root){ root.remove(); root=null; } },
+      maybeStart:function(){
+        if(!UI.ready||UI.compatBlocked||root) return;
+        if(typeof navigator==="undefined"||!/Mozilla|Edge|Chrome|Safari/i.test(navigator.userAgent||"")) return;
+        if(!document.body||typeof document.body.appendChild!=="function") return;
+        if(UI.sheet){ if(++tries<25) setTimeout(function(){ Coach.maybeStart(); },400); return; }
+        try{ if(localStorage.getItem("phys_coach_done")==="1") return; }catch(e){}
+        if(!(S.getSettingsSync().onboarded||S.getPlan())) return;
+        Coach.start();
+      }
+    };
+  })();
+  global.App=App;
+@@@ END

@@ -1,0 +1,136 @@
+@@@ RULE 可打印试卷生成器
+@@@ FROM
+  function renderPractice(){
+@@@ TO
+  // 打印用数学样式：只挑出公式相关规则，避免把整份 App 布局 CSS 带进 A4 版式
+  function paperMathCss(){
+    const out=[];
+    try{
+      for(const sheet of document.styleSheets){
+        let rules=null; try{ rules=sheet.cssRules; }catch(_){ continue; }
+        if(!rules) continue;
+        for(const r of rules){
+          const sel=r.selectorText||"";
+          if(/(^|,)\s*\.(mth|frac|sqrt|radic|tex-|mth-nw)/.test(sel) && r.cssText) out.push(r.cssText);
+        }
+      }
+    }catch(_){}
+    return out.join("\n");
+  }
+  function buildPaperHtml(qs,title){
+    const css=paperMathCss();
+    const qHtml=(qs||[]).map((q,i)=>{
+      const type=({single:"单选",multi:"多选",experiment:"实验",calculation:"计算"})[q.type]||"单选";
+      const opts=(q.opts||[]).length?`<div class="opts">${q.opts.map((o,j)=>`<div><b>${"ABCDEFG"[j]}.</b> ${R.renderMathText(o)}</div>`).join("")}</div>`:"";
+      const needWork=(q.type==="experiment"||q.type==="calculation");
+      const work=needWork?`<div class="work"></div><div class="work"></div><div class="work"></div>`:`<div class="work short"></div>`;
+      return `<div class="q"><div class="stem"><span class="n">${i+1}.</span>（${type}）${R.renderMathText(q.stem)}</div>
+        ${q.figSvg?`<div class="fig">${q.figSvg}</div>`:""}${opts}${work}</div>`;
+    }).join("");
+    const aHtml=(qs||[]).map((q,i)=>`<div class="ansrow"><b>${i+1}.</b> <span class="akey">${esc(String(q.ans||""))}</span><div class="aexp">${R.renderMathText(q.exp||"")}</div></div>`).join("");
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>${esc(title)}</title>
+<style>
+@page{size:A4;margin:16mm 14mm}
+*{box-sizing:border-box}
+:root{--primary:#3b5bdb;--ok:#2f9e44;--err:#e03131;--warn:#f08c00;--accent:#7048e8;--fg:#111;--muted:#666;--card-alt:#f1f3f5;--border:#ccc}
+body{margin:0;color:#000;font:15px/1.85 "Songti SC","Noto Serif CJK SC",serif}
+h1{font-size:19px;text-align:center;margin:0 0 4px}
+.sub{text-align:center;font-size:12px;color:#444;margin-bottom:10px}
+.meta{display:flex;justify-content:space-between;border-bottom:1px solid #000;padding-bottom:6px;margin-bottom:12px;font-size:12.5px}
+.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 12px}
+.stem{text-align:justify}
+.n{font-weight:700}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:1px 14px;margin:4px 0 0 18px}
+.work{height:34px;border-bottom:1px dotted #999;margin:6px 0 0 18px}
+.work.short{height:22px}
+.fig{text-align:center;margin:6px 0}
+.fig svg{width:78%;max-width:360px;height:auto}
+.answer-page{page-break-before:always;break-before:page}
+.ansrow{break-inside:avoid;margin:0 0 10px;font-size:14px}
+.akey{font-weight:700}
+.aexp{color:#222;margin-top:3px;font-size:13.5px;line-height:1.75}
+.note{font-size:12px;color:#444;border:1px solid #999;padding:8px;margin-top:14px}
+${css}
+</style></head><body>
+<h1>${esc(title)}</h1>
+<div class="sub">满分 100 分 · 建议用时 75 分钟 · 答案与解析见末页</div>
+<div class="meta"><span>姓名：____________</span><span>班级：____________</span><span>日期：____________</span><span>得分：________</span></div>
+${qHtml}
+<div class="note">提示：先独立完成再对答案；计算题写出公式与代入过程，实验题注意有效数字与单位。</div>
+<div class="answer-page"><h1>参考答案与解析</h1>${aHtml}</div>
+</body></html>`;
+  }
+  function renderPractice(){
+@@@ END
+
+@@@ RULE 练习中心加入导出试卷入口
+@@@ FROM
+          <button class="btn" onclick="App.startDue()">📕 错题重做</button>
+        </div>
+@@@ TO
+          <button class="btn" onclick="App.startDue()">📕 错题重做</button>
+          <button class="btn" onclick="App.openPaper()">🖨 导出试卷（可打印）</button>
+        </div>
+@@@ END
+
+@@@ RULE 试卷导出弹层
+@@@ FROM
+    } else if(sh.type==="result"){
+@@@ TO
+    } else if(sh.type==="paper"){
+      title="🖨 导出可打印试卷";
+      body=`<div style="font-size:13.5px;line-height:1.75">
+        <p>生成 A4 版式 HTML：题目、配图、答题区，答案与解析单独一页。用浏览器打开后可打印或「另存为 PDF」。</p>
+        <button class="btn primary" style="width:100%;margin:10px 0" onclick="App.doPrintPaper('mock')">模拟卷（14 题 · 100 分）</button>
+        <button class="btn" style="width:100%;margin-bottom:8px" onclick="App.doPrintPaper('wrong')">错题重练卷（最多 20 题）</button>
+        <button class="btn" style="width:100%;margin-bottom:8px" onclick="App.doPrintPaper('weak')">薄弱考点卷（最多 15 题）</button>
+        <div class="mini-note">文件保存在应用文档目录（Android/data/…/files/Documents），可用文件管理器或浏览器打开。试卷只含题目与解析，不含你的作答记录。</div></div>`;
+    } else if(sh.type==="result"){
+@@@ END
+
+@@@ RULE 试卷导出方法
+@@@ FROM
+    exportBackup(){ UI.sheet={type:"backup"}; renderSheet(); },
+@@@ TO
+    openPaper(){ UI.sheet={type:"paper"}; renderSheet(); },
+    async doPrintPaper(mode){
+      let qs=[], title="";
+      if(mode==="mock"){
+        qs=E.buildMockPaper(14); title="物理模拟卷（广东卷结构 · 14 题）";
+      }else if(mode==="wrong"){
+        const mis=E.getMistakeSummary();
+        qs=mis.all.slice(0,20).map(m=>E.getQuestion(m.qid)).filter(Boolean);
+        title="物理错题重练卷";
+        if(!qs.length){ toast("错题队列是空的，先做几道题吧"); return; }
+      }else{
+        const rpt=E.computeMastery(), ids=[];
+        rpt.gapList.slice(0,6).forEach(g=>E.filterQuestions({kpId:g.id}).forEach(q=>ids.push(q.id)));
+        qs=Array.from(new Set(ids)).slice(0,15).map(id=>E.getQuestion(id)).filter(Boolean);
+        title="物理薄弱考点专练卷";
+        if(!qs.length){ toast("还没有薄弱考点记录，先做一次基础检测"); return; }
+      }
+      const html=buildPaperHtml(qs,title);
+      const stamp=new Date().toISOString().slice(0,10);
+      const name="物理试卷_"+(mode==="mock"?"模拟":mode==="wrong"?"错题":"薄弱")+"_"+stamp+".html";
+      if(global.PhysNative&&global.PhysNative.saveFile){
+        try{ const path=await nativeSaveFile(name,html); toast("试卷已保存："+(path||name)); }
+        catch(e){ toast("保存失败："+e.message); }
+        return;
+      }
+      const blob=new Blob([html],{type:"text/html;charset=utf-8"});
+      const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      toast("试卷已生成，可用浏览器打开打印");
+    },
+    exportBackup(){ UI.sheet={type:"backup"}; renderSheet(); },
+@@@ END
+
+@@@ RULE 暴露试卷 HTML 生成（便于自检与二次排版）
+@@@ FROM
+    openPaper(){ UI.sheet={type:"paper"}; renderSheet(); },
+@@@ TO
+    openPaper(){ UI.sheet={type:"paper"}; renderSheet(); },
+    paperHtml(qs,title){ return buildPaperHtml(qs||[],title||"物理试卷"); },
+@@@ END

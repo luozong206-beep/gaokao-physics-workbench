@@ -1,0 +1,50 @@
+# Hidden IDE / workspace metadata & build caches
+/.*/
+!.gitignore
+apkbuild/.gradle/
+apkbuild/app/build/
+apkbuild/build/
+apkbuild/gradle/
+apkbuild/tools/
+*.zip
+*.apk.idsig
+
+# Local signing keys, credentials & backups
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+.env
+.env.*
+local.properties
+*backup*.json
+
+# Temporary debug dumps, backups & generated scratch outputs
+*.bak
+debug-script-*.js
+apkbuild/_*/
+apkbuild/_*
+apkbuild/fixes/_*
+apkbuild/pdfout/
+apkbuild/*.pdf
+apkbuild/snippets/
+
+# Legacy intermediate authoring scripts (runtime build relies solely on apply-all.js + rules-*.txt)
+apkbuild/fixes/*.js
+!apkbuild/fixes/apply-all.js
+apkbuild/apply-data*.js
+apkbuild/audit-data.js
+apkbuild/check-*.js
+apkbuild/deepen*.js
+apkbuild/edge-render-check.js
+apkbuild/expand-*.js
+apkbuild/find-svg-issues.js
+apkbuild/fix-ref*.js
+apkbuild/gen-*.js
+apkbuild/patch-*.js
+apkbuild/real-exam*.js
+apkbuild/review-svg.js
+apkbuild/verify-final.js
+apkbuild/verify-v3*.js
+apkbuild/zoom-svg.js

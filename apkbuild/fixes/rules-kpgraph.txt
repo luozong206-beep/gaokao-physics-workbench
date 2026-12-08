@@ -1,0 +1,47 @@
+@@@ RULE 同单元考点链路
+@@@ FROM
+  function renderKp(){
+@@@ TO
+  // 同单元考点链路：教材顺序即学习顺序，用它能看清“这个考点在整章里的位置”
+  function unitKpChain(k){
+    const b=(D.books||[]).find(x=>x.id===k.bookId); if(!b) return null;
+    const u=(b.u||[]).find(x=>x.id===k.unitId); if(!u) return null;
+    const list=[]; (u.s||[]).forEach(sec=>(sec.k||[]).forEach(x=>list.push(x)));
+    return {list:list,unit:u,book:b,idx:list.findIndex(x=>x.id===k.id)};
+  }
+  function renderKp(){
+@@@ END
+
+@@@ RULE 考点页插入链路卡
+@@@ FROM
+      ${k.diagram?`<div class="card"><div class="card-title"><span>🎬 动态图解</span><span class="tag pri">核心机制</span></div>${k.diagram}<div class="mini-note">图解演示核心机制与方向关系；具体数值以题目条件为准。</div></div>`:""}
+@@@ TO
+      ${(function(){
+        const ch=unitKpChain(k); if(!ch||ch.list.length<2) return "";
+        const prev=ch.idx>0?ch.list[ch.idx-1]:null, next=ch.idx>=0&&ch.idx<ch.list.length-1?ch.list[ch.idx+1]:null;
+        return `<div class="card"><div class="card-title"><span>🧭 本章考点链路</span><span class="tag">${ch.idx+1} / ${ch.list.length}</span></div>
+          <div class="chain">${ch.list.map((x,i)=>`<div class="chain-row ${x.id===k.id?"on":""}" role="button" tabindex="0" onclick="App.openKp('${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.openKp('${x.id}')}">
+            <span class="chain-dot">${i+1}</span><span class="chain-tx">${esc(x.t)}</span>${x.id===k.id?`<span class="tag pri">当前</span>`:""}</div>`).join("")}</div>
+          <div class="btn-row" style="margin-top:9px">
+            ${prev?`<button class="btn sm" onclick="App.openKp('${prev.id}')">‹ ${esc(prev.t.slice(0,10))}</button>`:""}
+            ${next?`<button class="btn sm" onclick="App.openKp('${next.id}')">${esc(next.t.slice(0,10))} ›</button>`:""}
+          </div>
+          <div class="mini-note" style="margin-top:6px">按教材顺序排列；前置考点没掌握时，先补前面的更省力。</div>
+        </div>`;
+      })()}
+      ${k.diagram?`<div class="card"><div class="card-title"><span>🎬 动态图解</span><span class="tag pri">核心机制</span></div>${k.diagram}<div class="mini-note">图解演示核心机制与方向关系；具体数值以题目条件为准。</div></div>`:""}
+@@@ END
+
+@@@ RULE 考点链路样式
+@@@ FROM
+.q-fig svg{width:100%;max-width:420px;height:auto}
+@@@ TO
+.q-fig svg{width:100%;max-width:420px;height:auto}
+.chain{display:flex;flex-direction:column}
+.chain-row{display:flex;align-items:center;gap:9px;padding:7px 2px;border-bottom:1px dashed var(--border);cursor:pointer;font-size:13px}
+.chain-row:last-child{border-bottom:none}
+.chain-row.on{background:var(--primary-soft);border-radius:8px;padding-left:8px;padding-right:8px;font-weight:750}
+.chain-dot{width:22px;height:22px;border-radius:50%;background:var(--card-alt);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.chain-row.on .chain-dot{background:var(--primary);color:#fff}
+.chain-tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@@@ END

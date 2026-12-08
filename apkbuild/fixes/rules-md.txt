@@ -1,0 +1,69 @@
+@@@ RULE MD01-table-and-code
+@@@ FROM
+  function renderMd(md){
+    if(!md) return "";
+    const latexed=renderLatexInMd(md);
+    let out=esc(latexed.text)
+      .replace(/```([\s\S]*?)```/g,(_,c)=>'<pre style="white-space:pre-wrap;background:var(--card-alt);padding:8px;border-radius:8px">'+c+'</pre>')
+      .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+      .replace(/^### (.+)$/gm,'<h4 style="margin:10px 0 4px">$1</h4>')
+      .replace(/^## (.+)$/gm,'<h3 style="margin:12px 0 5px">$1</h3>')
+      .replace(/^[-*] (.+)$/gm,'• $1')
+      .split(/\n+/).map(p=>p.trim().startsWith('<')||p.indexOf('\x01EQ')>=0?p:'<p>'+p+'</p>').join("");
+    return latexed.restore(out);
+  }
+@@@ TO
+  /* Markdown 表格：AI 讲解常用表格做对比，之前会被原样显示成「| 情形 | 结论 |」 */
+  function mdSplitRow(line){
+    return line.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(c=>c.trim());
+  }
+  function mdTables(html){
+    const lines=html.split("\n"), out=[];
+    let i=0, inFence=false;
+    while(i<lines.length){
+      const l=lines[i];
+      if(/^\s*```/.test(l)){ inFence=!inFence; out.push(l); i++; continue; }
+      if(!inFence && /^\s*\|.*\|\s*$/.test(l) && i+1<lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i+1])){
+        const head=mdSplitRow(l);
+        i+=2;
+        const rows=[];
+        while(i<lines.length && /^\s*\|.*\|\s*$/.test(lines[i])){ rows.push(mdSplitRow(lines[i])); i++; }
+        out.push('<div class="md-table-wrap"><table><thead><tr>'+
+          head.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+
+          rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+
+          '</tbody></table></div>');
+      }else{ out.push(l); i++; }
+    }
+    return out.join("\n");
+  }
+
+  function renderMd(md){
+    if(!md) return "";
+    const latexed=renderLatexInMd(md);
+    let out=esc(latexed.text);
+    out=mdTables(out);
+    const pre=c=>'<pre style="white-space:pre-wrap;background:var(--card-alt);padding:8px;border-radius:8px">'+c+'</pre>';
+    out=out
+      .replace(/```[a-zA-Z0-9+#-]*\r?\n([\s\S]*?)```/g,(_,c)=>pre(c))
+      .replace(/```([\s\S]*?)```/g,(_,c)=>pre(c))
+      .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+      .replace(/^### (.+)$/gm,'<h4 style="margin:10px 0 4px">$1</h4>')
+      .replace(/^## (.+)$/gm,'<h3 style="margin:12px 0 5px">$1</h3>')
+      .replace(/^[-*] (.+)$/gm,'• $1')
+      .split(/\n+/).map(p=>{ const t=p.trim(); return t.startsWith('<')||/^\x01EQ\d+\x02$/.test(t)?p:'<p>'+p+'</p>'; }).join("");
+    return latexed.restore(out);
+  }
+@@@ END
+
+@@@ RULE MD02-table-css
+@@@ FROM
+.rich-text h1,.rich-text h2,.rich-text h3,.rich-text h4{margin:.9em 0 .4em;line-height:1.35;font-weight:750}
+@@@ TO
+.rich-text h1,.rich-text h2,.rich-text h3,.rich-text h4{margin:.9em 0 .4em;line-height:1.35;font-weight:750}
+.md-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:9px 0;border:1px solid var(--border);border-radius:9px}
+.md-table-wrap table{min-width:100%;border-collapse:collapse;font-size:12.8px;margin:0}
+.md-table-wrap th,.md-table-wrap td{border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:7px 9px;text-align:left;white-space:nowrap}
+.md-table-wrap th{background:var(--card-alt);font-weight:750}
+.md-table-wrap tr:last-child td{border-bottom:none}
+.md-table-wrap th:last-child,.md-table-wrap td:last-child{border-right:none}
+@@@ END

@@ -1,0 +1,96 @@
+@@@ RULE 首页计算备份状态
+@@@ FROM
+  function renderHome(){
+    const rpt=E.computeMastery(), mis=E.getMistakeSummary(), g=S.getStudyStats();
+@@@ TO
+  // 备份状态：既看“多久没备份”，也看“有多少数据值得备份”，避免新用户被空提醒骚扰
+  function backupStatus(){
+    const st=S.getStateSync?S.getStateSync():null;
+    const n=st?((st.attempts||[]).length+Object.keys(st.reviews||{}).length+(st.photoMistakes||[]).length+(st.bookmarks||[]).length+Object.keys(st.notes||{}).length):0;
+    const last=Number(st&&st.lastBackupAt)||0;
+    const days=last?Math.floor((Date.now()-last)/86400000):null;
+    const snooze=Number((S.getSettingsSync()||{}).backupSnoozeAt)||0;
+    const stale=n>=10&&(!last||days>=14)&&Date.now()>snooze;
+    return {n,last,days,stale};
+  }
+  function renderHome(){
+    const rpt=E.computeMastery(), mis=E.getMistakeSummary(), g=S.getStudyStats();
+    const bk=backupStatus();
+@@@ END
+
+@@@ RULE 首页插入备份提醒卡
+@@@ FROM
+      ${(!S.getPlan())?`<div class="card" style="border-color:var(--primary);background:var(--primary-soft)">
+@@@ TO
+      ${bk.stale?`<div class="card" style="border-color:var(--warn);background:var(--warn-soft)">
+        <div class="card-title"><span>💾 该备份了</span><span class="tag warn">${bk.last?bk.days+" 天未备份":"从未备份"}</span></div>
+        <div style="font-size:13px;line-height:1.7">已积累 <b>${bk.n}</b> 项学习数据（作答记录、错题、笔记）。清除应用数据或换手机会全部丢失。</div>
+        <div class="btn-row" style="margin-top:9px"><button class="btn primary" onclick="App.exportBackup()">立即备份</button><button class="btn ghost" onclick="App.snoozeBackup()">14 天后再提醒</button></div>
+      </div>`:""}
+      ${(!S.getPlan())?`<div class="card" style="border-color:var(--primary);background:var(--primary-soft)">
+@@@ END
+
+@@@ RULE 备份完成后记录时间
+@@@ FROM
+    exportBackup(){ UI.sheet={type:"backup"}; renderSheet(); },
+@@@ TO
+    markBackup(){
+      const s=S.getStateSync?S.getStateSync():null; if(!s) return;
+      s.lastBackupAt=Date.now();
+      if(s.settings) s.settings.backupSnoozeAt=0;
+      // 只打时间戳，不做整份状态提交：避免异步重写把刚保存的设置覆盖回去
+      S.saveState();
+      UI.backupAt=Date.now();
+      try{ renderView("none"); }catch(_){}
+    },
+    snoozeBackup(){
+      S.setSetting("backupSnoozeAt",Date.now()+14*86400000).then(()=>{ renderView("none"); toast("已推迟 14 天提醒"); });
+    },
+    exportBackup(){ UI.sheet={type:"backup"}; renderSheet(); },
+@@@ END
+
+@@@ RULE 原生保存成功后标记已备份
+@@@ FROM
+        try{ const path=await nativeSaveFile(name,data); toast("备份已保存："+(path||name)); }
+@@@ TO
+        try{ const path=await nativeSaveFile(name,data); App.markBackup(); toast("备份已保存："+(path||name)); }
+@@@ END
+
+@@@ RULE 浏览器下载后标记已备份
+@@@ FROM
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast("备份已生成（不含照片与密钥）");
+@@@ TO
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000); App.markBackup(); toast("备份已生成（不含照片与密钥）");
+@@@ END
+
+@@@ RULE 备份弹层显示将导出的条数
+@@@ FROM
+      body=`<div style="font-size:13.5px;line-height:1.7">
+        <p>学习数据保存在本机浏览器，建议定期导出。</p>
+@@@ TO
+      const __bs=backupStatus();
+      const __last=__bs.last?new Date(__bs.last).toLocaleString("zh-CN"):"从未备份";
+      body=`<div style="font-size:13.5px;line-height:1.7">
+        <p>学习数据只保存在本机，建议定期导出。</p>
+        <div class="kv"><span class="k">本次将导出</span><span class="v mono">${__bs.n} 项数据</span></div>
+        <div class="kv"><span class="k">上次备份</span><span class="v">${esc(__last)}</span></div>
+@@@ END
+
+@@@ RULE 导入预览对比当前数据
+@@@ FROM
+        <div class="kv"><span class="k">收藏 / 笔记</span><span class="v">${p.bookmarks.length} / ${Object.keys(p.notes).length}</span></div>
+        <div class="note-box" style="margin-top:12px">导入前会自动保存一份可撤销的精简安全快照。合并保留当前数据，覆盖会替换当前学习数据。</div>
+@@@ TO
+        <div class="kv"><span class="k">收藏 / 笔记</span><span class="v">${p.bookmarks.length} / ${Object.keys(p.notes).length}</span></div>
+        ${(function(){
+          const cur=S.getStateSync()||{attempts:[],reviews:{},photoMistakes:[]};
+          const cn=(cur.attempts||[]).length, cr=Object.keys(cur.reviews||{}).length, cp=(cur.photoMistakes||[]).length;
+          const fewer=cn>0&&(p.attempts.length<cn*0.6);
+          return `<div class="note-box" style="margin-top:10px">
+            <div><b>当前数据</b>：作答 ${cn} 条 · 错题 ${cr} 题 · 拍照 ${cp} 题</div>
+            <div><b>备份数据</b>：作答 ${p.attempts.length} 条 · 错题 ${Object.keys(p.reviews).length} 题 · 拍照 ${p.photoMistakes.length} 题</div>
+            ${fewer?`<div style="color:var(--err);margin-top:6px">⚠ 这份备份的记录明显少于当前数据，选「覆盖」会丢掉现在的内容；建议先导出当前数据或选「合并」。</div>`:""}
+          </div>`;
+        })()}
+        <div class="note-box" style="margin-top:12px">导入前会自动保存一份可撤销的精简安全快照。合并保留当前数据，覆盖会替换当前学习数据。</div>
+@@@ END

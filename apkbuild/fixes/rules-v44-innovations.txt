@@ -1,0 +1,1034 @@
+@@@ RULE v44-splash-version
+@@@ FROM
+v4.2.0 · 概念理解工坊 & 全真题配图
+@@@ TO
+v5.0.0 · 千题名校题库 & 纸面拍照AI判分
+@@@ END
+
+@@@ RULE v44-css-innovations
+@@@ FROM
+.opt-btn.err{border-color:var(--err);background:var(--err-soft);color:var(--err)}
+@@@ TO
+.opt-btn.err{border-color:var(--err);background:var(--err-soft);color:var(--err)}
+/* ===== v5.0 原图草稿 + 3秒识模型 + 自动数值判分 + 信息提取 + 器材匹配 + 真题演变轴 ===== */
+.dpad-wrap{margin:10px 0;text-align:center}
+.dpad-stage{position:relative;display:inline-block;max-width:100%;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#fff}
+.dpad-stage img{display:block;max-width:100%;max-height:360px;width:auto;height:auto;margin:0 auto;user-select:none;-webkit-user-drag:none}
+.dpad-stage svg{display:block;width:300px;max-width:100%;max-height:360px;height:auto;margin:0 auto;user-select:none}
+.dpad-canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.dpad-canvas.readonly{pointer-events:none}
+.dpad-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:7px;padding:7px 8px;border:1px solid var(--border);border-radius:10px;background:var(--card-alt)}
+.dpad-tool{border:1px solid var(--border);background:var(--card);color:var(--fg);border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:700;cursor:pointer}
+.dpad-tool.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.dpad-clr{width:20px;height:20px;border-radius:99px;border:2px solid var(--card);box-shadow:0 0 0 1px var(--border);cursor:pointer;padding:0}
+.dpad-clr.on{box-shadow:0 0 0 2px var(--fg);transform:scale(1.12)}
+.numg-box{margin-top:9px;padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card)}
+.numg-hd{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:750;margin-bottom:6px}
+.numg-row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.numg-row label{font-size:11.5px;color:var(--muted);min-width:78px}
+.numg-row input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--card-alt);color:var(--fg);font-size:13px}
+.numg-res{margin-top:6px;padding:7px 9px;border-radius:8px;font-size:12px;line-height:1.55;background:var(--card-alt);border:1px solid var(--border)}
+.mflash-fig{position:relative;margin:8px 0;text-align:center;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#fff;padding:6px}
+.mflash-fig img,.mflash-fig svg{max-width:100%;max-height:220px;transition:filter .25s ease}
+.mflash-blur img,.mflash-blur svg{filter:blur(10px) opacity(.4)}
+.mflash-cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.38);color:#fff;font-weight:800;font-size:14px;pointer-events:none}
+.ext-passage{background:var(--card-alt);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13.5px;line-height:2.05;margin:8px 0}
+.ext-tok{display:inline;padding:2px 4px;margin:0 1px;border-radius:5px;cursor:pointer;border-bottom:1.5px dashed var(--border);transition:background .12s}
+.ext-tok.given{background:rgba(59,130,246,.22);border-bottom-color:#2563eb;font-weight:700}
+.ext-tok.hidden{background:rgba(245,158,11,.24);border-bottom-color:#d97706;font-weight:700}
+.ext-tok.target{background:rgba(16,185,129,.22);border-bottom-color:#059669;font-weight:700}
+.ext-tok.missed{outline:2px solid var(--err)}
+.app-opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.app-opt{border:1.5px solid var(--border);background:var(--card-alt);color:var(--fg);border-radius:9px;padding:7px 8px;font-size:12px;text-align:left;cursor:pointer;line-height:1.45}
+.app-opt.on{border-color:var(--primary);background:var(--primary-soft);font-weight:700}
+.tl-wrap{position:relative;padding-left:18px;margin-top:10px}
+.tl-wrap::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--border)}
+.tl-node{position:relative;margin-bottom:11px;padding:10px 11px;border-radius:10px;border:1px solid var(--border);background:var(--card-alt)}
+.tl-node::before{content:"";position:absolute;left:-16px;top:14px;width:10px;height:10px;border-radius:99px;background:var(--primary);border:2px solid var(--card)}
+.tl-yr{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:800;background:var(--primary-soft);color:var(--primary);margin-right:6px}
+.seg.v5-seg{flex-wrap:wrap;overflow:visible;gap:4px;padding:4px}
+.seg.v5-seg button{flex:0 0 auto;min-width:34px;padding:5px 9px;font-size:12px}
+#view-body .card{overflow-x:hidden}
+@@@ END
+
+@@@ RULE v44-state-default
+@@@ FROM
+labHistory:[], fbdDone:{}, flawDone:{}, circuitDone:{}, methodDone:{}, conceptDone:{} };
+@@@ TO
+labHistory:[], fbdDone:{}, flawDone:{}, circuitDone:{}, methodDone:{}, conceptDone:{}, scratchpads:{}, modelStats:{} };
+@@@ END
+
+@@@ RULE v44-state-migrate
+@@@ FROM
+    s.conceptDone=Object.create(null);
+    if(raw.conceptDone&&typeof raw.conceptDone==="object"&&!Array.isArray(raw.conceptDone)){
+      Object.keys(raw.conceptDone).slice(0,80).forEach(k=>{ if(safeId(k)){ const v=raw.conceptDone[k]||{}; s.conceptDone[k]={ok:!!v.ok,ts:Number(v.ts)||Date.now()}; } });
+    }
+@@@ TO
+    s.conceptDone=Object.create(null);
+    if(raw.conceptDone&&typeof raw.conceptDone==="object"&&!Array.isArray(raw.conceptDone)){
+      Object.keys(raw.conceptDone).slice(0,80).forEach(k=>{ if(safeId(k)){ const v=raw.conceptDone[k]||{}; s.conceptDone[k]={ok:!!v.ok,ts:Number(v.ts)||Date.now()}; } });
+    }
+    s.scratchpads=Object.create(null);
+    if(raw.scratchpads&&typeof raw.scratchpads==="object"&&!Array.isArray(raw.scratchpads)){
+      Object.keys(raw.scratchpads).slice(0,120).forEach(k=>{
+        if(safeId(k)&&Array.isArray(raw.scratchpads[k])){
+          s.scratchpads[k]=raw.scratchpads[k].slice(0,60).map(st=>{
+            st=st||{};
+            const t=(st.t==="arrow"||st.t==="angle")?st.t:"pen";
+            const c=/^#[0-9a-fA-F]{3,8}$/.test(String(st.c||""))?String(st.c):"#ef4444";
+            const pts=Array.isArray(st.pts)?st.pts.slice(0,200).map(pt=>[Math.max(0,Math.min(1,Number(pt&&pt[0])||0)),Math.max(0,Math.min(1,Number(pt&&pt[1])||0))]):[];
+            return {t:t,c:c,pts:pts};
+          }).filter(st=>st.pts.length>=2);
+        }
+      });
+    }
+    s.modelStats=Object.create(null);
+    if(raw.modelStats&&typeof raw.modelStats==="object"&&!Array.isArray(raw.modelStats)){
+      Object.keys(raw.modelStats).slice(0,24).forEach(k=>{
+        if(safeId(k)){ const v=raw.modelStats[k]||{}; s.modelStats[k]={ok:Math.max(0,Number(v.ok)||0),tot:Math.max(0,Number(v.tot)||0)}; }
+      });
+    }
+@@@ END
+
+@@@ RULE v44-store-records
+@@@ FROM
+    recordConcept:(id,ok)=>{ const s=stateCache||defaultState(); s.conceptDone=s.conceptDone||{};
+      s.conceptDone[id]={ok:!!ok,ts:Date.now()}; saveState(); },
+@@@ TO
+    recordConcept:(id,ok)=>{ const s=stateCache||defaultState(); s.conceptDone=s.conceptDone||{};
+      s.conceptDone[id]={ok:!!ok,ts:Date.now()}; saveState(); },
+    getScratchpad:(qid)=>{ const s=stateCache||defaultState(); return (s.scratchpads&&s.scratchpads[qid])||[]; },
+    saveScratchpad:(qid,strokes)=>{ if(!safeId(qid)) return; const s=stateCache||defaultState(); s.scratchpads=s.scratchpads||{};
+      if(Array.isArray(strokes)&&strokes.length){ s.scratchpads[qid]=strokes.slice(0,60); } else { delete s.scratchpads[qid]; }
+      saveState(); },
+    getModelStats:()=>{ const s=stateCache||defaultState(); return s.modelStats||{}; },
+    recordModelStat:(key,ok)=>{ if(!safeId(key)) return; const s=stateCache||defaultState(); s.modelStats=s.modelStats||{};
+      const cur=s.modelStats[key]||{ok:0,tot:0}; cur.tot++; if(ok) cur.ok++; s.modelStats[key]=cur; saveState(); },
+@@@ END
+
+@@@ RULE v44-innovations-modules
+@@@ FROM
+    return {render:render,setScene:setScene,setParam:setParam};
+  })();
+
+  global.PhysAudio=PhysAudio;
+@@@ TO
+    return {render:render,setScene:setScene,setParam:setParam};
+  })();
+
+  global.PhysAudio=PhysAudio;
+
+  /* ==================== M. 原图画草稿叠加层 (DiagramPad) ==================== */
+  const DiagramPad=(function(){
+    var tool="pen", color="#ef4444", activeStroke=null;
+    function setTool(t){ tool=t; renderView("none",true); }
+    function setColor(c){ color=c; renderView("none",true); }
+    function drawStroke(ctx,w,h,st){
+      var pts=st.pts||[]; if(pts.length<2) return;
+      ctx.save(); ctx.strokeStyle=st.c||"#ef4444"; ctx.fillStyle=st.c||"#ef4444";
+      ctx.lineWidth=2.4; ctx.lineCap="round"; ctx.lineJoin="round";
+      if(st.t==="arrow"){
+        var x0=pts[0][0]*w, y0=pts[0][1]*h, x1=pts[pts.length-1][0]*w, y1=pts[pts.length-1][1]*h;
+        ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+        var ang=Math.atan2(y1-y0,x1-x0), hl=10;
+        ctx.beginPath(); ctx.moveTo(x1,y1);
+        ctx.lineTo(x1-hl*Math.cos(ang-0.42),y1-hl*Math.sin(ang-0.42));
+        ctx.lineTo(x1-hl*Math.cos(ang+0.42),y1-hl*Math.sin(ang+0.42));
+        ctx.closePath(); ctx.fill();
+      }else if(st.t==="angle"){
+        var ax0=pts[0][0]*w, ay0=pts[0][1]*h, ax1=pts[pts.length-1][0]*w, ay1=pts[pts.length-1][1]*h;
+        ctx.beginPath(); ctx.setLineDash([4,3]); ctx.moveTo(ax0,ay0); ctx.lineTo(ax1,ay1);
+        ctx.moveTo(ax0,ay0); ctx.lineTo(ax0+48,ay0); ctx.stroke(); ctx.setLineDash([]);
+        var dx=ax1-ax0, dy=ay0-ay1, deg=Math.round(Math.abs(Math.atan2(dy,dx)*180/Math.PI));
+        ctx.font="bold 12px sans-serif";
+        ctx.fillText(deg+"°",ax0+14,ay0-6);
+      }else{
+        ctx.beginPath(); ctx.moveTo(pts[0][0]*w,pts[0][1]*h);
+        for(var i=1;i<pts.length;i++) ctx.lineTo(pts[i][0]*w,pts[i][1]*h);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    function paint(cv,qid,extra){
+      if(!cv||!cv.getContext) return;
+      var rect=cv.getBoundingClientRect();
+      var w=Math.max(120,Math.round(rect.width||cv.clientWidth||300));
+      var h=Math.max(90,Math.round(rect.height||cv.clientHeight||180));
+      var dpr=(typeof window!=="undefined"&&window.devicePixelRatio)?Math.min(window.devicePixelRatio,2):1;
+      var pw=Math.round(w*dpr), ph=Math.round(h*dpr);
+      if(cv.width!==pw||cv.height!==ph){ cv.width=pw; cv.height=ph; }
+      var ctx=cv.getContext("2d"); if(!ctx) return;
+      if(ctx.setTransform) ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.clearRect(0,0,w,h);
+      var list=global.PhysStore.getScratchpad(qid)||[];
+      for(var i=0;i<list.length;i++) drawStroke(ctx,w,h,list[i]);
+      if(extra) drawStroke(ctx,w,h,extra);
+    }
+    function mount(){
+      if(typeof document==="undefined") return;
+      var cvs=document.querySelectorAll(".dpad-canvas[data-qid]");
+      for(var i=0;i<cvs.length;i++){
+        (function(cv){
+          var qid=cv.getAttribute("data-qid");
+          paint(cv,qid,null);
+          if(cv.classList.contains("readonly")||cv.__dpBound) return;
+          cv.__dpBound=true;
+          function rel(ev){
+            var r=cv.getBoundingClientRect();
+            var cx=ev.clientX!==undefined?ev.clientX:(ev.touches&&ev.touches[0]?ev.touches[0].clientX:0);
+            var cy=ev.clientY!==undefined?ev.clientY:(ev.touches&&ev.touches[0]?ev.touches[0].clientY:0);
+            return [Math.max(0,Math.min(1,(cx-r.left)/Math.max(1,r.width))),Math.max(0,Math.min(1,(cy-r.top)/Math.max(1,r.height)))];
+          }
+          cv.addEventListener("pointerdown",function(e){
+            e.preventDefault();
+            activeStroke={t:tool,c:color,pts:[rel(e)]};
+          });
+          cv.addEventListener("pointermove",function(e){
+            if(!activeStroke) return;
+            e.preventDefault();
+            var p=rel(e);
+            if(activeStroke.t==="pen") activeStroke.pts.push(p);
+            else activeStroke.pts[1]=p;
+            paint(cv,qid,activeStroke);
+          });
+          function finish(){
+            if(!activeStroke) return;
+            if(activeStroke.pts.length>=2){
+              var list=(global.PhysStore.getScratchpad(qid)||[]).slice();
+              list.push(activeStroke);
+              global.PhysStore.saveScratchpad(qid,list);
+            }
+            activeStroke=null;
+            paint(cv,qid,null);
+          }
+          cv.addEventListener("pointerup",finish);
+          cv.addEventListener("pointercancel",finish);
+        })(cvs[i]);
+      }
+    }
+    function undo(qid){
+      var list=(global.PhysStore.getScratchpad(qid)||[]).slice();
+      if(list.length) list.pop();
+      global.PhysStore.saveScratchpad(qid,list);
+      renderView("none",true);
+    }
+    function clear(qid){
+      global.PhysStore.saveScratchpad(qid,[]);
+      renderView("none",true);
+    }
+    function renderBar(qid){
+      var clrs=["#ef4444","#2563eb","#16a34a","#f59e0b"];
+      return '<div class="dpad-bar">'
+        +'<button type="button" class="dpad-tool '+(tool==="pen"?"on":"")+'" onclick="PhysLabs.dpTool(\'pen\')">✏️ 画笔</button>'
+        +'<button type="button" class="dpad-tool '+(tool==="arrow"?"on":"")+'" onclick="PhysLabs.dpTool(\'arrow\')">↗️ 矢量箭头</button>'
+        +'<button type="button" class="dpad-tool '+(tool==="angle"?"on":"")+'" onclick="PhysLabs.dpTool(\'angle\')">📐 量角器</button>'
+        +clrs.map(function(c){return '<button type="button" class="dpad-clr '+(color===c?"on":"")+'" style="background:'+c+'" onclick="PhysLabs.dpClr(\''+c+'\')" aria-label="画笔颜色"></button>';}).join("")
+        +'<button type="button" class="dpad-tool" onclick="PhysLabs.dpUndo(\''+esc(qid)+'\')">↩ 撤销</button>'
+        +'<button type="button" class="dpad-tool" style="color:var(--err)" onclick="PhysLabs.dpClear(\''+esc(qid)+'\')">🗑 清空</button>'
+        +'</div>';
+    }
+    return {mount:mount,setTool:setTool,setColor:setColor,undo:undo,clear:clear,renderBar:renderBar};
+  })();
+
+  /* ==================== N. 计算题数值/单位/有效数字自动判分 (PhysGrader) ==================== */
+  const NumericGrader=(function(){
+    var UNITS={
+      "m":{dim:"len",k:1}, "cm":{dim:"len",k:1e-2}, "mm":{dim:"len",k:1e-3}, "km":{dim:"len",k:1e3}, "nm":{dim:"len",k:1e-9}, "μm":{dim:"len",k:1e-6}, "um":{dim:"len",k:1e-6},
+      "kg":{dim:"mass",k:1}, "g":{dim:"mass",k:1e-3}, "mg":{dim:"mass",k:1e-6}, "t":{dim:"mass",k:1e3},
+      "s":{dim:"time",k:1}, "ms":{dim:"time",k:1e-3}, "μs":{dim:"time",k:1e-6}, "min":{dim:"time",k:60}, "h":{dim:"time",k:3600},
+      "m/s":{dim:"vel",k:1}, "m·s^-1":{dim:"vel",k:1}, "m·s⁻¹":{dim:"vel",k:1}, "km/h":{dim:"vel",k:1/3.6}, "cm/s":{dim:"vel",k:1e-2},
+      "m/s²":{dim:"acc",k:1}, "m/s^2":{dim:"acc",k:1}, "m·s^-2":{dim:"acc",k:1}, "m·s⁻²":{dim:"acc",k:1}, "cm/s²":{dim:"acc",k:1e-2},
+      "N":{dim:"force",k:1}, "kN":{dim:"force",k:1e3}, "mN":{dim:"force",k:1e-3},
+      "J":{dim:"eng",k:1}, "kJ":{dim:"eng",k:1e3}, "mJ":{dim:"eng",k:1e-3},
+      "eV":{dim:"ev",k:1}, "keV":{dim:"ev",k:1e3}, "MeV":{dim:"ev",k:1e6},
+      "W":{dim:"pow",k:1}, "kW":{dim:"pow",k:1e3}, "MW":{dim:"pow",k:1e6}, "mW":{dim:"pow",k:1e-3},
+      "V":{dim:"volt",k:1}, "kV":{dim:"volt",k:1e3}, "mV":{dim:"volt",k:1e-3},
+      "A":{dim:"cur",k:1}, "mA":{dim:"cur",k:1e-3}, "μA":{dim:"cur",k:1e-6}, "uA":{dim:"cur",k:1e-6},
+      "Ω":{dim:"res",k:1}, "ohm":{dim:"res",k:1}, "kΩ":{dim:"res",k:1e3}, "MΩ":{dim:"res",k:1e6},
+      "V/m":{dim:"efield",k:1}, "kV/m":{dim:"efield",k:1e3}, "N/C":{dim:"efield",k:1},
+      "T":{dim:"bfield",k:1}, "mT":{dim:"bfield",k:1e-3},
+      "Wb":{dim:"flux",k:1}, "mWb":{dim:"flux",k:1e-3},
+      "Hz":{dim:"freq",k:1}, "kHz":{dim:"freq",k:1e3}, "MHz":{dim:"freq",k:1e6},
+      "Pa":{dim:"press",k:1}, "kPa":{dim:"press",k:1e3}, "MPa":{dim:"press",k:1e6}, "cmHg":{dim:"cmhg",k:1},
+      "m³":{dim:"vol",k:1}, "m^3":{dim:"vol",k:1}, "L":{dim:"vol",k:1e-3}, "dm³":{dim:"vol",k:1e-3}, "dm^3":{dim:"vol",k:1e-3}, "cm³":{dim:"vol",k:1e-6}, "cm^3":{dim:"vol",k:1e-6}, "mL":{dim:"vol",k:1e-6},
+      "kg·m/s":{dim:"mom",k:1}, "N·s":{dim:"mom",k:1},
+      "Ω·m":{dim:"rho",k:1}, "Ω·cm":{dim:"rho",k:1e-2},
+      "C":{dim:"chg",k:1}, "mC":{dim:"chg",k:1e-3}, "μC":{dim:"chg",k:1e-6}, "uC":{dim:"chg",k:1e-6},
+      "°":{dim:"deg",k:1}, "deg":{dim:"deg",k:1}, "rad":{dim:"rad",k:1}, "rad/s":{dim:"omega",k:1},
+      "N/m":{dim:"k",k:1}, "N/cm":{dim:"k",k:100}, "kg/m³":{dim:"den",k:1}, "kg/m^3":{dim:"den",k:1}, "g/cm³":{dim:"den",k:1000}, "g/cm^3":{dim:"den",k:1000},
+      "cm/s^2":{dim:"acc",k:1e-2},
+      "C/kg":{dim:"qm",k:1}, "C·kg^-1":{dim:"qm",k:1}, "C·kg⁻¹":{dim:"qm",k:1}
+    };
+    var EXTRA_AUTO={
+      "R141":[{label:"待测电阻 R_x",val:990,unit:"Ω",tol:0.03,sigfig:3}],
+      "R137":[{label:"(1) 压缩量 ΔL",val:6.05,unit:"cm",tol:0.02,sigfig:3},{label:"(3) 劲度系数",val:48.6,unit:"N/m",tol:0.03,sigfig:3}],
+      "R138":[{label:"(2) 滑行时间",val:0.2,unit:"s",tol:0.03,sigfig:1}],
+      "R139":[{label:"气体压强",val:1.3e5,unit:"Pa",tol:0.04,sigfig:2}],
+      "R102":[{label:"冰墩墩质量",val:127,unit:"g",tol:0.04,sigfig:3}],
+      "R103":[{label:"折射率 n",val:1.51,unit:"",tol:0.03,sigfig:3}],
+      "R104":[{label:"(2) 最大速率",val:4,unit:"m/s",tol:0.03,sigfig:1},{label:"(3) 上升距离",val:0.089,unit:"m",tol:0.05,sigfig:2}],
+      "R105":[{label:"水底压强",val:3.0e5,unit:"Pa",tol:0.03,sigfig:2},{label:"水深 h",val:20,unit:"m",tol:0.03,sigfig:2}],
+      "R107":[{label:"(1) 阻力做功大小",val:440,unit:"J",tol:0.02,sigfig:2},{label:"(2) 支持力",val:380,unit:"N",tol:0.02,sigfig:2}],
+      "S041":[{label:"(1) 动能增量 ΔEk",val:0.90,unit:"J",tol:0.03,sigfig:2},{label:"(2) 势能减少 ΔEp",val:0.98,unit:"J",tol:0.03,sigfig:2}],
+      "S042":[{label:"(1) 电动势 E",val:1.5,unit:"V",tol:0.03,sigfig:2},{label:"(2) 内阻 r",val:0.5,unit:"Ω",tol:0.05,sigfig:1}],
+      "S043":[{label:"金属丝电阻率",val:1.0e-6,unit:"Ω·m",tol:0.05,sigfig:2}],
+      "S044":[{label:"(1) 侧移量 y",val:6.25e-3,unit:"m",tol:0.04,sigfig:3}],
+      "S045":[{label:"(1) 外力功率",val:0.32,unit:"W",tol:0.03,sigfig:2}],
+      "S046":[{label:"(1) 末态体积 V₂",val:3.0e-3,unit:"m³",tol:0.03,sigfig:2},{label:"(2) 对外做功",val:100,unit:"J",tol:0.03,sigfig:3}]
+    };
+    function normUnit(u){
+      var s=String(u||"").trim().replace(/\s+/g,"").replace(/\*+/g,"·");
+      if(UNITS[s]) return {raw:s,def:UNITS[s]};
+      var keys=Object.keys(UNITS);
+      for(var i=0;i<keys.length;i++){
+        if(keys[i].toLowerCase()===s.toLowerCase()) return {raw:keys[i],def:UNITS[keys[i]]};
+      }
+      return s?{raw:s,def:null}:{raw:"",def:{dim:"",k:1}};
+    }
+    function countSigFigs(mantissa){
+      var s=String(mantissa||"").replace(/^[+\-]+/,"");
+      if(!s || !/\d/.test(s)) return 0;
+      if(s.indexOf(".")>=0){
+        var noDot=s.replace(/\./g,"").replace(/^0+/,"");
+        return noDot.length||1;
+      }
+      var stripped=s.replace(/^0+/,"").replace(/0+$/,"");
+      return stripped.length||1;
+    }
+    function parse(str){
+      var raw=String(str||"").trim();
+      if(!raw) return null;
+      var supMap={"⁰":"0","¹":"1","²":"2","³":"3","⁴":"4","⁵":"5","⁶":"6","⁷":"7","⁸":"8","⁹":"9","⁻":"-"};
+      function mapSup(t){ return String(t||"").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/g,function(c){ return supMap[c]||c; }); }
+      // Convert scientific-notation Unicode superscript exponents (e.g. 1.5×10⁻³) before parsing, while preserving ²/³ in trailing units (m/s², m³)
+      var s=raw.replace(/[×✕＊]/g,"*").replace(/[−—–]/g,"-")
+        .replace(/(\*?\s*10)\s*([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/g,function(_,p1,exp){ return p1+"^"+mapSup(exp); })
+        .replace(/([+\-]?(?:\d+\.?\d*|\.\d+))\s*\^\s*([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/g,function(_,b,exp){ return b+"^"+mapSup(exp); });
+      var val=NaN, sig=0, rest="";
+      var mSci=/^([+\-]?(?:\d+\.?\d*|\.\d+))\s*\*\s*10\s*\^\s*\(?([+\-]?\d+)\)?([\s\S]*)$/.exec(s);
+      if(mSci){
+        val=Number(mSci[1])*Math.pow(10,Number(mSci[2]));
+        sig=countSigFigs(mSci[1]); rest=mSci[3];
+      }else{
+        var mTen=/^([+\-]?)10\s*\^\s*\(?([+\-]?\d+)\)?([\s\S]*)$/.exec(s);
+        if(mTen){
+          val=(mTen[1]==="-"?-1:1)*Math.pow(10,Number(mTen[2]));
+          sig=1; rest=mTen[3];
+        }else{
+          var mE=/^([+\-]?(?:\d+\.?\d*|\.\d+))[eE]([+\-]?\d+)([\s\S]*)$/.exec(s);
+          if(mE){
+            val=Number(mE[1]+"e"+mE[2]);
+            sig=countSigFigs(mE[1]); rest=mE[3];
+          }else{
+            var mRad=/^([+\-]?(?:\d+\.?\d*)?)√(\d+\.?\d*)([\s\S]*)$/.exec(s);
+            if(mRad){
+              var coef=mRad[1]==="-"?-1:(mRad[1]===""||mRad[1]==="+"?1:Number(mRad[1]));
+              val=coef*Math.sqrt(Number(mRad[2]));
+              sig=3; rest=mRad[3];
+            }else{
+              var mFrac=/^([+\-]?\d+\.?\d*)\s*\/\s*(\d+\.?\d*)([\s\S]*)$/.exec(s);
+              if(mFrac){
+                val=Number(mFrac[1])/Number(mFrac[2]);
+                sig=Math.max(countSigFigs(mFrac[1]),countSigFigs(mFrac[2])); rest=mFrac[3];
+              }else{
+                var mNum=/^([+\-]?(?:\d+\.?\d*|\.\d+))([\s\S]*)$/.exec(s);
+                if(mNum){
+                  val=Number(mNum[1]);
+                  sig=countSigFigs(mNum[1]); rest=mNum[2];
+                }
+              }
+            }
+          }
+        }
+      }
+      if(isNaN(val)) return null;
+      // Restore superscript ²/³ inside unit tail if converted above cleanly
+      var uRaw=String(rest||"").trim().replace(/\/s2$/,"/s²").replace(/\/m3$/,"/m³").replace(/\/cm3$/,"/cm³").replace(/^m3$/,"m³");
+      var uInfo=normUnit(uRaw);
+      return {val:val,sig:sig,unit:uInfo.raw,uDef:uInfo.def,siVal:uInfo.def?(val*uInfo.def.k):val};
+    }
+    function grade(userStr,spec){
+      spec=spec||{};
+      var parsed=parse(userStr);
+      if(!parsed) return {ok:false,valOk:false,unitOk:false,sigOk:false,score:0,msg:"未能识别数值，请按如 4.0 m/s 或 1.5×10^-3 A 输入"};
+      var expU=normUnit(spec.unit||"");
+      var expSi=expU.def?(Number(spec.val)*expU.def.k):Number(spec.val);
+      var tol=Number(spec.tol)||0.02;
+      var unitOk=true, valOk=false, sigOk=true;
+      if(expU.raw){
+        if(!parsed.unit) unitOk=false;
+        else if(!parsed.uDef||!expU.def) unitOk=(parsed.unit.toLowerCase()===expU.raw.toLowerCase());
+        else unitOk=(parsed.uDef.dim===expU.def.dim);
+      }
+      var compareVal=(unitOk&&parsed.uDef&&expU.def)?parsed.siVal:parsed.val;
+      var targetVal=(unitOk&&expU.def)?expSi:Number(spec.val);
+      var denom=Math.max(1e-12,Math.abs(targetVal));
+      if(Math.abs(targetVal)<1e-12) valOk=Math.abs(compareVal)<=0.02;
+      else valOk=(Math.abs(compareVal-targetVal)/denom)<=tol;
+      if(spec.sigfig && valOk){
+        if(parsed.sig>0 && Math.abs(parsed.sig-Number(spec.sigfig))>0) sigOk=false;
+      }
+      var score=0, msg="";
+      if(!valOk){
+        score=0;
+        msg="❌ 数值偏差较大（参考约 "+spec.val+(spec.unit?" "+spec.unit:"")+"）";
+      }else if(!unitOk){
+        score=0.6;
+        msg=parsed.unit?("⚠️ 数值正确，但单位量纲有误（应为 "+spec.unit+"）"):("⚠️ 数值正确，但漏写单位（应带 "+spec.unit+"）");
+      }else if(!sigOk){
+        score=0.85;
+        msg="⚠️ 数值与单位均对，但有效数字位数欠规范（建议 "+spec.sigfig+" 位，当前为 "+parsed.sig+" 位）";
+      }else{
+        score=1.0;
+        msg="✅ 数值、单位（含换算）与有效数字全部准确！";
+      }
+      return {ok:(score>=0.99),valOk:valOk,unitOk:unitOk,sigOk:sigOk,score:score,msg:msg};
+    }
+    function getAutoAns(q){
+      if(!q) return null;
+      return (q.autoAns&&q.autoAns.length)?q.autoAns:(EXTRA_AUTO[q.id]||null);
+    }
+    function gradeAll(q,inputs){
+      var specs=getAutoAns(q); if(!specs||!specs.length) return null;
+      var items=[], sum=0;
+      for(var i=0;i<specs.length;i++){
+        var r=grade((inputs&&inputs[i])||"",specs[i]);
+        r.label=specs[i].label||("第"+(i+1)+"问");
+        items.push(r); sum+=r.score;
+      }
+      return {items:items,avgRate:Number((sum/specs.length).toFixed(2))};
+    }
+    return {parse:parse,countSigFigs:countSigFigs,grade:grade,gradeAll:gradeAll,getAutoAns:getAutoAns};
+  })();
+  global.PhysGrader=NumericGrader;
+
+  /* ==================== O. 看图识模型（3 秒限时）(ModelFlashLab) ==================== */
+  const ModelFlashLab=(function(){
+    var MODELS=[
+      {k:"block_belt",t:"板块 / 传送带 / 连接体",tip:"破题口：共速判定+静滑突变+相对位移算热",eq:"f = μN，Q = f·Δx，牛顿第二定律分段"},
+      {k:"proj_circ",t:"平抛与竖直圆周临界",tip:"破题口：正交分运动+最高点临界（绳√gR vs 杆0）",eq:"x=v₀t, y=½gt², mg±N=mv²/R"},
+      {k:"equil",t:"共点力平衡与动态三角形",tip:"破题口：三力构建封闭矢量三角形+整体隔离",eq:"ΣFx=0, ΣFy=0, 正弦定理/相似三角形"},
+      {k:"astro",t:"天体环绕与变轨双星",tip:"破题口：万有引力供向心+高轨低速长周期",eq:"GMm/r² = mv²/r = mω²r"},
+      {k:"circuit_dyn",t:"闭合电路动态与等效",tip:"破题口：串反并同+先定支路再算路端+功率极值",eq:"U=E-Ir, P出=I²R（R=r最大）"},
+      {k:"elec_exp",t:"电学实验电路与量程",tip:"破题口：大内偏大小外偏小+零起必分压",eq:"R测=U/I，Rx ≷ √(R_A R_V)"},
+      {k:"bfield",t:"磁场偏转与有界圆形轨迹",tip:"破题口：找圆心+画弦垂+圆心角等于速度偏转角",eq:"R=mv/(qB), t=(θ/2π)T"},
+      {k:"em_induct",t:"电磁感应导轨切割",tip:"破题口：E=BLv→I→F安→动力学收尾平衡态",eq:"q=ΔΦ/R总, W外=ΔEk+Q热"},
+      {k:"ac_trans",t:"交变电流与理想变压器",tip:"破题口：等效电阻法反推原线圈+输电线损I²R",eq:"U₁/U₂=n₁/n₂, ΔP=I²R线"},
+      {k:"opt_wave_gas",t:"光学折射 / 机械波 / 气缸",tip:"破题口：全反射临界C+水银柱受力平衡+理想气态方程",eq:"sinC=1/n, pV/T=C, v=λf"}
+    ];
+    var POOL=[
+      {qid:"S004",m:"block_belt"},{qid:"R122",m:"block_belt"},{qid:"R129",m:"block_belt"},{qid:"S015",m:"block_belt"},
+      {qid:"S002",m:"proj_circ"},{qid:"S017",m:"proj_circ"},{qid:"S018",m:"proj_circ"},{qid:"R120",m:"proj_circ"},{qid:"R006",m:"proj_circ"},{qid:"R135",m:"proj_circ"},
+      {qid:"R001",m:"equil"},{qid:"R132",m:"equil"},{qid:"R137",m:"equil"},{qid:"S016",m:"equil"},
+      {qid:"R113",m:"astro"},{qid:"S020",m:"astro"},
+      {qid:"S005",m:"circuit_dyn"},{qid:"S026",m:"circuit_dyn"},{qid:"R108",m:"circuit_dyn"},
+      {qid:"R141",m:"elec_exp"},{qid:"S027",m:"elec_exp"},{qid:"S042",m:"elec_exp"},{qid:"S043",m:"elec_exp"},
+      {qid:"R007",m:"bfield"},{qid:"R008",m:"bfield"},{qid:"R013",m:"bfield"},{qid:"S029",m:"bfield"},
+      {qid:"R136",m:"em_induct"},{qid:"R127",m:"em_induct"},{qid:"S030",m:"em_induct"},{qid:"S031",m:"em_induct"},{qid:"S045",m:"em_induct"},
+      {qid:"R015",m:"ac_trans"},{qid:"R110",m:"ac_trans"},{qid:"R121",m:"ac_trans"},{qid:"R124",m:"ac_trans"},{qid:"S006",m:"ac_trans"},
+      {qid:"R112",m:"opt_wave_gas"},{qid:"R139",m:"opt_wave_gas"},{qid:"R140",m:"opt_wave_gas"},{qid:"R126",m:"opt_wave_gas"},{qid:"S007",m:"opt_wave_gas"},{qid:"S008",m:"opt_wave_gas"}
+    ];
+    var idx=0, timed=true, leftMs=3000, startedAt=0, timerId=null, picked=null, opts=[], usedMs=0;
+    function stopTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } }
+    function buildRound(i){
+      stopTimer();
+      idx=((i%POOL.length)+POOL.length)%POOL.length;
+      picked=null; leftMs=3000; startedAt=Date.now(); usedMs=0;
+      var item=POOL[idx], list=[item.m];
+      var cands=MODELS.map(function(x){return x.k;}).filter(function(k){return k!==item.m;});
+      // deterministic rotation mix
+      for(var s=0;s<3&&cands.length;s++){
+        var p=(idx*3+s*5+7)%cands.length;
+        list.push(cands.splice(p,1)[0]);
+      }
+      // deterministic shuffle
+      for(var j=list.length-1;j>0;j--){
+        var k=(idx+j*3)%list.length;
+        var tmp=list[j]; list[j]=list[k]; list[k]=tmp;
+      }
+      opts=list;
+      if(timed && typeof document!=="undefined"){
+        timerId=setInterval(function(){
+          if(UI.tab!=="lab"||UI.lab.mode!=="modelflash"||picked){ stopTimer(); return; }
+          leftMs=Math.max(0,3000-(Date.now()-startedAt));
+          var bar=document.getElementById("mf-timer-bar");
+          var txt=document.getElementById("mf-timer-txt");
+          var fig=document.getElementById("mf-fig-box");
+          if(bar) bar.style.width=(leftMs/30)+"%";
+          if(txt) txt.textContent=(leftMs/1000).toFixed(1)+" 秒";
+          if(leftMs<=0){
+            stopTimer();
+            if(fig) fig.classList.add("mflash-blur");
+          }
+        },100);
+      }
+    }
+    function init(){ if(!opts.length) buildRound(0); }
+    function toggleTimed(){ timed=!timed; buildRound(idx); renderView("none",true); }
+    function next(){ buildRound(idx+1); renderView("none",true); }
+    function choose(k){
+      if(picked) return;
+      stopTimer();
+      picked=k;
+      usedMs=Math.max(100,Date.now()-startedAt);
+      var item=POOL[idx];
+      global.PhysStore.recordModelStat(item.m, k===item.m);
+      renderView("none",true);
+    }
+    function render(){
+      init();
+      var item=POOL[idx];
+      var q=E.getQuestion(item.qid)||D.questions[0];
+      var fig=(q&&q.fig&&R.safeImg(q.fig))?('<img src="'+R.safeImg(q.fig)+'" alt="模型原图">'):((q&&q.figSvg)?q.figSvg:'<div class="mini-note">（图示准备中）</div>');
+      var mObj=MODELS.find(function(x){return x.k===item.m;})||MODELS[0];
+      var stats=global.PhysStore.getModelStats();
+      var totOk=0, totAll=0;
+      Object.keys(stats).forEach(function(k){ totOk+=stats[k].ok||0; totAll+=stats[k].tot||0; });
+      var blurred=(timed&&!picked&&leftMs<=0);
+      return '<div class="card">'
+        +'<div class="card-title"><span>⚡ 3秒看图识物理模型</span><span class="tag pri">'+(idx+1)+'/'+POOL.length+' · 累计 '+totOk+'/'+totAll+'</span></div>'
+        +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
+        +'<span class="mini-note">只看配图瞬间判定解题母模型，练就考场条件反射</span>'
+        +'<button type="button" class="btn sm ghost" style="min-height:30px;padding:2px 8px" onclick="PhysLabs.mfToggleTimed()">'+(timed?"⏱ 3秒限时":"🧘 不限时")+'</button>'
+        +'</div>'
+        +(timed&&!picked?'<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><div class="bar-track" style="flex:1"><div class="bar-fill" id="mf-timer-bar" style="width:'+(leftMs/30)+'%"></div></div><span class="mono" id="mf-timer-txt" style="font-size:12px;font-weight:800">'+(leftMs/1000).toFixed(1)+' 秒</span></div>':"")
+        +'<div class="mflash-fig '+(blurred?"mflash-blur":"")+'" id="mf-fig-box">'+fig+(blurred?'<div class="mflash-cover">⏱ 3 秒已到，请直接凭记忆选择模型</div>':"")+'</div>'
+        +'<div style="display:flex;flex-direction:column;gap:7px;margin-top:8px">'
+        +opts.map(function(okKey){
+          var mo=MODELS.find(function(x){return x.k===okKey;})||MODELS[0];
+          var cls="opt-btn";
+          if(picked){ if(okKey===item.m) cls+=" ok"; else if(okKey===picked) cls+=" err"; }
+          return '<button type="button" class="'+cls+'" onclick="PhysLabs.mfPick(\''+okKey+'\')">'+esc(mo.t)+'</button>';
+        }).join("")
+        +'</div>'
+        +(picked?('<div class="reveal-panel '+(picked===item.m?"ok":"err")+'" style="margin-top:10px">'
+          +'<div style="font-weight:800;margin-bottom:4px">'+(picked===item.m?"✅ 识别正确":"❌ 识别偏差")+' · 用时 '+(usedMs/1000).toFixed(1)+' 秒 · 正解：'+esc(mObj.t)+'</div>'
+          +'<div class="mini-note" style="color:var(--fg)"><b>💡 破题思路：</b>'+esc(mObj.tip)+'</div>'
+          +'<div class="mini-note" style="color:var(--fg);margin-top:2px"><b>📐 核心公式：</b>'+esc(mObj.eq)+'</div>'
+          +'<div class="btn-row" style="margin-top:8px">'
+          +'<button type="button" class="btn sm" onclick="App.startSingle(\''+item.qid+'\')">✍️ 去练对应原题（'+esc(q.src||item.qid)+'）</button>'
+          +'<button type="button" class="btn sm primary" onclick="PhysLabs.mfNext()">下一张图 ›</button>'
+          +'</div></div>'):"")
+        +'</div>';
+    }
+    return {render:render,pick:choose,next:next,toggleTimed:toggleTimed,POOL:POOL,MODELS:MODELS};
+  })();
+
+  /* ==================== P. 情境题信息提取训练 (InfoExtractLab) ==================== */
+  const InfoExtractLab=(function(){
+    var CASES=[
+      {id:"ext_brake",title:"1. 汽车紧急刹车问题",tokens:[
+        {t:"一辆重型货车在平直公路上以 ",role:"noise"},{t:"20 m/s 的初速度",role:"given",tip:"已知初速度 v₀=20 m/s"},
+        {t:"匀速行驶，遇到前方障碍物后立即 ",role:"noise"},{t:"紧急刹车做匀减速运动",role:"hidden",tip:"隐含条件：刹车停下后不再倒退，必须先算停车时间"},
+        {t:"，刹车加速度大小为 ",role:"noise"},{t:"5 m/s²",role:"given",tip:"已知加速度 a=-5 m/s²"},
+        {t:"，求 ",role:"noise"},{t:"刹车后 6 秒内货车的位移大小",role:"target",tip:"所求量：6 s 内的真实位移（先判 t_停=4 s < 6 s）"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_circ",title:"2. 轻绳竖直圆周最高点",tokens:[
+        {t:"长为 L 的轻绳系着质量为 m 的小球",role:"given",tip:"已知轻绳长度 L 与小球质量 m"},{t:"在竖直面内绕 O 点转动，",role:"noise"},
+        {t:"当小球恰好能通过圆周最高点时",role:"hidden",tip:"核心隐含条件：轻绳张力 T=0，仅由重力提供向心力 mg=mv²/L"},
+        {t:"，不计空气阻力，求 ",role:"noise"},
+        {t:"小球经过最高点时的速率与最低点绳的张力",role:"target",tip:"所求量：v_顶=√(gL) 与 T_底=6mg"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_belt",title:"3. 传送带无初速轻放",tokens:[
+        {t:"水平传送带以 ",role:"noise"},{t:"v = 4 m/s 恒定运行",role:"given",tip:"已知传送带速率 4 m/s"},
+        {t:"，将质量 m 的煤块 ",role:"noise"},{t:"无初速度轻放在左端",role:"hidden",tip:"隐含条件：初始瞬间速度 v₀=0，滑动摩擦力向前做加速动力"},
+        {t:"，若传送带 ",role:"noise"},{t:"足够长",role:"hidden",tip:"隐含条件：煤块必定在离开前达到与传送带共速，之后静置无摩擦"},
+        {t:"，求 ",role:"noise"},{t:"煤块在传送带上留下的划痕长度",role:"target",tip:"所求量：相对位移 Δx=x_带-x_块"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_star",title:"4. 宇宙双星系统",tokens:[
+        {t:"宇宙中两颗恒星 A、B 质量分别为 ",role:"noise"},{t:"m₁ 和 m₂、间距 L",role:"given",tip:"已知质量与固定间距 L"},
+        {t:"，忽略其他天体作用，",role:"noise"},{t:"在彼此万有引力下组成稳定双星系统",role:"hidden",tip:"三大隐含：共轴同周期同角速度 ω；r₁+r₂=L；向心力等大 m₁ω²r₁=m₂ω²r₂"},
+        {t:"，求 ",role:"noise"},{t:"双星运转周期 T",role:"target",tip:"所求量：T=2π√(L³/(G(m₁+m₂)))"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_cap",title:"5. 平行板电容器油滴",tokens:[
+        {t:"一平行板电容器 ",role:"noise"},{t:"充电后断开直流电源",role:"hidden",tip:"核心隐含条件：极板带电量 Q 保持守恒，只改间距 d 时场强 E 不变"},
+        {t:"，板间有一 ",role:"noise"},{t:"带电油滴恰能静止悬浮",role:"hidden",tip:"受力隐含：重力与向上电场力平衡 qE=mg"},
+        {t:"，若仅 ",role:"noise"},{t:"将上极板向下微移使板距变为 d/2",role:"given",tip:"操作改变量：d 减半"},
+        {t:"，判断 ",role:"noise"},{t:"油滴如何运动及极板电压变化",role:"target",tip:"所求量：Q不变 E不变故油滴仍静止，C加倍 U减半"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_em",title:"6. 光滑导轨单杆收尾",tokens:[
+        {t:"间距为 L 的光滑金属导轨置于匀强磁场 B 中，左端接电阻 R，",role:"noise"},
+        {t:"导体棒受水平恒定外力 F 从静止拉动",role:"given",tip:"已知恒力 F、v₀=0"},
+        {t:"，经过足够长时间后 ",role:"noise"},{t:"导体棒达到最大稳定速度并匀速前进",role:"hidden",tip:"收尾临界隐含：加速度 a=0，外力等于安培力 F=B²L²vₘ/R"},
+        {t:"，求 ",role:"noise"},{t:"稳定时的最大速度 vₘ",role:"target",tip:"所求量：vₘ = FR/(B²L²)"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_bfield",title:"7. 粒子磁场相切边界",tokens:[
+        {t:"一带正电粒子（比荷 q/m）垂直边界射入宽为 ",role:"noise"},{t:"d、磁感应强度 B 的条形磁场",role:"given",tip:"已知宽度 d 与场强 B"},
+        {t:"，要求粒子 ",role:"noise"},{t:"恰好不从右侧边界射出",role:"hidden",tip:"几何临界隐含：圆轨迹与右边界相切，轨道半径 R = d"},
+        {t:"，求 ",role:"noise"},{t:"粒子入射的最大速度 vₘₐₓ",role:"target",tip:"所求量：vₘₐₓ = qBd/m"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_gas",title:"8. 导热气缸缓慢膨胀",tokens:[
+        {t:"一定质量理想气体封闭在 ",role:"noise"},{t:"导热性能良好、与外界温度 T 相同",role:"hidden",tip:"热学隐含：过程为等温过程，理想气体内能 ΔU=0"},
+        {t:"的气缸中，活塞 ",role:"noise"},{t:"缓慢移动至体积翻倍",role:"hidden",tip:"准静态隐含：任一瞬间活塞内外受力平衡（无冲击加减速）"},
+        {t:"，已知初始压强 ",role:"noise"},{t:"p₀ = 1.0×10⁵ Pa",role:"given",tip:"已知初态压强"},
+        {t:"，求 ",role:"noise"},{t:"末态气体压强 p₂",role:"target",tip:"所求量：p₂=0.5×10⁵ Pa"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_wave",title:"9. 机械波波形多解",tokens:[
+        {t:"一列简谐横波沿 x 轴正方向传播，已知 ",role:"noise"},{t:"波长 λ = 8 m",role:"given",tip:"已知波长 8 m"},
+        {t:"，在 Δt = 0.2 s 内波形向前移了一段距离，且 ",role:"noise"},{t:"已知 Δt < T（小于一个周期）",role:"hidden",tip:"去多解隐含：传播距离必然小于一个波长 λ，唯一解"},
+        {t:"，测得波峰首次移过 ",role:"noise"},{t:"2 m",role:"given",tip:"已知传播距离 2 m"},
+        {t:"，求 ",role:"noise"},{t:"该列波的波速 v",role:"target",tip:"所求量：v=2÷0.2=10 m/s"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_photo",title:"10. 光电效应遏止电压",tokens:[
+        {t:"已知金属钠的 ",role:"noise"},{t:"逸出功 W₀ = 2.29 eV",role:"given",tip:"已知逸出功"},
+        {t:"，用某单色紫外光照射光电管时，调节反向电压至 ",role:"noise"},{t:"电流表指针刚好指零（测得遏止电压 U_c）",role:"hidden",tip:"能量隐含：最大初动能光电子恰好在到达阳极时速度减为零，eU_c = E_km"},
+        {t:"，求 ",role:"noise"},{t:"照射光子的能量 hν",role:"target",tip:"所求量：hν = eU_c + W₀"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_plank",title:"11. 木板滑块临界不掉落",tokens:[
+        {t:"光滑水平面上静止放置一长为 L 的木板，质量 m 的滑块从左端滑上，",role:"noise"},
+        {t:"滑块恰好没有从木板右端滑下",role:"hidden",tip:"双临界隐含：滑块到达木板最右端瞬间两者速度恰相等且相对位移恰为 L"},
+        {t:"，",role:"noise"},{t:"已知初速度 v₀ 和质量比",role:"given",tip:"已知初速度与两物体质量比"},{t:"，求 ",role:"noise"},{t:"木板最小长度与摩擦生热 Q",role:"target",tip:"所求量：动量守恒求共速 + Q = ΔE_k"},{t:"。",role:"noise"}
+      ]},
+      {id:"ext_slope",title:"12. 光滑曲面与平抛衔接",tokens:[
+        {t:"质量 m 的滑块从 ",role:"noise"},{t:"光滑曲面顶端由静止滑下",role:"hidden",tip:"能量隐含：无摩擦阻力做功，滑到底端机械能严格守恒 mgh=½mv²"},
+        {t:"，离开水平末端后做平抛运动，末端离地 ",role:"noise"},{t:"高度 H = 0.8 m",role:"given",tip:"已知抛出高度 H"},
+        {t:"，求 ",role:"noise"},{t:"滑块落地时的水平射程",role:"target",tip:"所求量：x = v₀√(2H/g)"},{t:"。",role:"noise"}
+      ]}
+    ];
+    var cIdx=0, brush="hidden", marks={}, submitted=false;
+    function setCase(i){ cIdx=((i%CASES.length)+CASES.length)%CASES.length; marks={}; submitted=false; renderView("none",true); }
+    function setBrush(b){ brush=b; renderView("none",true); }
+    function toggleTok(ti){
+      if(submitted) return;
+      if(brush==="clear") delete marks[ti];
+      else marks[ti]=brush;
+      renderView("none",true);
+    }
+    function submit(){
+      submitted=true;
+      var c=CASES[cIdx], gold=0, hit=0, missed=[];
+      for(var i=0;i<c.tokens.length;i++){
+        var tk=c.tokens[i];
+        if(tk.role!=="noise"){
+          gold++;
+          if(marks[i]===tk.role) hit++;
+          else if(tk.role==="hidden") missed.push(tk);
+        }
+      }
+      var rate=gold?(hit/gold):1;
+      global.PhysStore.recordConcept(c.id, rate>=0.65);
+      renderView("none",true);
+    }
+    function render(){
+      var c=CASES[cIdx];
+      var diag="";
+      if(submitted){
+        var gold=0, hit=0, missed=[];
+        for(var i=0;i<c.tokens.length;i++){
+          var tk=c.tokens[i];
+          if(tk.role!=="noise"){
+            gold++;
+            if(marks[i]===tk.role) hit++;
+            else missed.push(tk);
+          }
+        }
+        diag='<div class="reveal-panel '+(hit===gold?"ok":"warn")+'" style="margin-top:8px">'
+          +'<div style="font-weight:800;margin-bottom:4px">🎯 提取召回率：'+hit+'/'+gold+'（'+Math.round(hit/Math.max(1,gold)*100)+'%）</div>'
+          +(missed.length?missed.map(function(m){return '<div class="mini-note" style="color:var(--fg);margin-top:3px">• <b>['+(m.role==="hidden"?"漏掉隐含条件":(m.role==="given"?"已知量":"所求量"))+']</b> 「'+esc(m.t)+'」→ '+esc(m.tip)+'</div>';}).join(""):'<div class="mini-note" style="color:var(--ok)">✅ 关键已知量、隐含条件与目标量全部精准锁定！</div>')
+          +'</div>';
+      }
+      return '<div class="card">'
+        +'<div class="card-title"><span>🔍 情境题信息提取训练</span><span class="tag pri">'+(cIdx+1)+'/'+CASES.length+'</span></div>'
+        +'<div class="seg v5-seg" style="margin-bottom:6px">'+CASES.slice(0,6).map(function(x,i){return '<button class="'+(i===cIdx?"on":"")+'" onclick="PhysLabs.extCase('+i+')">'+(i+1)+'</button>';}).join("")
+        +CASES.slice(6).map(function(x,i){var ri=i+6;return '<button class="'+(ri===cIdx?"on":"")+'" onclick="PhysLabs.extCase('+ri+')">'+(ri+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:750;font-size:13px;margin-bottom:4px">'+esc(c.title)+'</div>'
+        +'<div class="mini-note">先选画笔类型，再点击下方题干短语标注（橙色「隐含条件」最关键）：</div>'
+        +'<div class="dpad-bar">'
+        +'<button type="button" class="dpad-tool '+(brush==="given"?"on":"")+'" onclick="PhysLabs.extBrush(\'given\')">🟦 已知量</button>'
+        +'<button type="button" class="dpad-tool '+(brush==="hidden"?"on":"")+'" onclick="PhysLabs.extBrush(\'hidden\')">🟧 隐含条件</button>'
+        +'<button type="button" class="dpad-tool '+(brush==="target"?"on":"")+'" onclick="PhysLabs.extBrush(\'target\')">🟩 所求量</button>'
+        +'<button type="button" class="dpad-tool '+(brush==="clear"?"on":"")+'" onclick="PhysLabs.extBrush(\'clear\')">⬜ 擦除</button>'
+        +'</div>'
+        +'<div class="ext-passage">'
+        +c.tokens.map(function(tk,ti){
+          var cls="ext-tok";
+          if(submitted && tk.role!=="noise"){
+            cls+=" "+tk.role+(marks[ti]!==tk.role?" missed":"");
+          }else if(marks[ti]){
+            cls+=" "+marks[ti];
+          }
+          return '<span class="'+cls+'" onclick="PhysLabs.extTok('+ti+')">'+esc(tk.t)+'</span>';
+        }).join("")
+        +'</div>'
+        +'<div class="btn-row">'
+        +(!submitted?'<button type="button" class="btn primary" onclick="PhysLabs.extSubmit()">✅ 提交诊断</button>':'<button type="button" class="btn primary" onclick="PhysLabs.extCase('+(cIdx+1)+')">下一道情境题 ›</button>')
+        +'<button type="button" class="btn ghost" onclick="PhysLabs.extCase('+cIdx+')">重置标注</button>'
+        +'</div>'
+        +diag
+        +'</div>';
+    }
+    return {render:render,setCase:setCase,setBrush:setBrush,toggleTok:toggleTok,submit:submit,CASES:CASES};
+  })();
+
+  /* ==================== Q. 实验器材选择与量程匹配 (ApparatusLab) ==================== */
+  const ApparatusLab=(function(){
+    var SCENES=[
+      {id:"app_wire",title:"1. 测金属丝电阻率",desc:"电源 E=3.0 V（内阻约0.5 Ω），待测电阻丝 Rₓ≈5 Ω，要求电流从零调压多测几组数据。",
+       E:3.0, Rx:5.0, uMax:2.5, iMax:0.45,
+       ams:[{k:"A1",txt:"A1（0–0.6 A，内阻 0.2 Ω）",range:0.6,ra:0.2},{k:"A2",txt:"A2（0–3.0 A，内阻 0.05 Ω）",range:3.0,ra:0.05}],
+       vms:[{k:"V1",txt:"V1（0–3.0 V，内阻 3 kΩ）",range:3.0,rv:3000},{k:"V2",txt:"V2（0–15 V，内阻 15 kΩ）",range:15.0,rv:15000}],
+       rhs:[{k:"R1",txt:"R1（0–10 Ω，额定 2 A）",rmax:10},{k:"R2",txt:"R2（0–2000 Ω，额定 0.5 A）",rmax:2000}],
+       needDiv:true, wantExt:true, why:"Rₓ=5 Ω 远小于 √(0.2×3000)≈24.5 Ω 应外接；需从零调压应选分压式 + 小阻值滑变 R1。"},
+      {id:"app_bulb",title:"2. 描绘小灯泡伏安曲线",desc:"小灯泡标称「2.5 V  0.30 A」（R≈8.3 Ω），电源 E=3.0 V，需从 0–2.5 V 平滑测量。",
+       E:3.0, Rx:8.3, uMax:2.5, iMax:0.30,
+       ams:[{k:"A1",txt:"A1（0–0.6 A，内阻 0.5 Ω）",range:0.6,ra:0.5},{k:"A2",txt:"A2（0–3.0 A，内阻 0.1 Ω）",range:3.0,ra:0.1}],
+       vms:[{k:"V1",txt:"V1（0–3.0 V，内阻 3 kΩ）",range:3.0,rv:3000},{k:"V2",txt:"V2（0–15 V，内阻 15 kΩ）",range:15.0,rv:15000}],
+       rhs:[{k:"R1",txt:"R1（0–10 Ω，额定 1.5 A）",rmax:10},{k:"R2",txt:"R2（0–1000 Ω，额定 0.3 A）",rmax:1000}],
+       needDiv:true, wantExt:true, why:"小灯泡电阻仅几欧姆须外接；从零调压必须采用分压式配小阻值 R1，且 0.30 A/0.6 A=50% 偏角合格！"},
+      {id:"app_bigR",title:"3. 测未知大电阻 Rₓ",desc:"电源 E=12 V，待测电阻 Rₓ≈2.4 kΩ，估测最大电流约 5.0 mA（0.005 A）。",
+       E:12.0, Rx:2400, uMax:11.5, iMax:0.0048,
+       ams:[{k:"A1",txt:"A1（0–10 mA，内阻 20 Ω）",range:0.01,ra:20},{k:"A2",txt:"A2（0–0.6 A，内阻 0.5 Ω）",range:0.6,ra:0.5}],
+       vms:[{k:"V1",txt:"V1（0–3.0 V，内阻 3 kΩ）",range:3.0,rv:3000},{k:"V2",txt:"V2（0–15 V，内阻 15 kΩ）",range:15.0,rv:15000}],
+       rhs:[{k:"R1",txt:"R1（0–20 Ω，额定 1 A）",rmax:20},{k:"R2",txt:"R2（0–2000 Ω，额定 0.2 A）",rmax:2000}],
+       needDiv:true, wantExt:false, why:"大电阻 Rₓ=2400 Ω > √(20×15000)≈548 Ω 须用内接法；若选 20 Ω 限流完全调不动 2400 Ω，只能选分压 R1（或同量级大变阻器限流），电表选 10 mA + 15 V。"},
+      {id:"app_cell",title:"4. 测一节干电池 E 与 r",desc:"旧干电池 E≈1.5 V，内阻 r≈1.0 Ω，电流控制在 0.1–0.5 A，选用限流电路测 U–I。",
+       E:1.5, Rx:3.0, uMax:1.45, iMax:0.45,
+       ams:[{k:"A1",txt:"A1（0–0.6 A，内阻 0.2 Ω）",range:0.6,ra:0.2},{k:"A2",txt:"A2（0–3.0 A，内阻 0.05 Ω）",range:3.0,ra:0.05}],
+       vms:[{k:"V1",txt:"V1（0–3.0 V，内阻 3 kΩ）",range:3.0,rv:3000},{k:"V2",txt:"V2（0–15 V，内阻 15 kΩ）",range:15.0,rv:15000}],
+       rhs:[{k:"R1",txt:"R1（0–20 Ω，额定 1 A）",rmax:20},{k:"R2",txt:"R2（0–2000 Ω，额定 0.2 A）",rmax:2000}],
+       needDiv:false, wantExt:true, why:"干电池 E=1.5 V 需 0–3 V 电压表，最大电流约 0.45 A 用 0.6 A 电流表；限流配 0–20 Ω 小滑变调节灵敏，且外阻远小于 Rv 通常相对电源外接（R_V 分流较小，或明确电流表位置）。"},
+      {id:"app_half",title:"5. 测高内阻毫安表前级特性",desc:"待测元件电阻约 100 Ω，电源 E=6.0 V，电流约 50 mA，电压约 5.0 V。",
+       E:6.0, Rx:100, uMax:5.0, iMax:0.05,
+       ams:[{k:"A1",txt:"A1（0–100 mA，内阻 5 Ω）",range:0.1,ra:5},{k:"A2",txt:"A2（0–0.6 A，内阻 0.5 Ω）",range:0.6,ra:0.5}],
+       vms:[{k:"V1",txt:"V1（0–6.0 V，内阻 6 kΩ）",range:6.0,rv:6000},{k:"V2",txt:"V2（0–3.0 V，内阻 3 kΩ）",range:3.0,rv:3000}],
+       rhs:[{k:"R1",txt:"R1（0–100 Ω，额定 1 A）",rmax:100},{k:"R2",txt:"R2（0–5 Ω，额定 2 A）",rmax:5}],
+       needDiv:false, wantExt:true, why:"临界电阻 √(5×6000)≈173 Ω > 100 Ω 应外接；5 V 超 3 V 表量程会烧表，必须选 6.0 V；电流 50 mA 在 100 mA 达 50% 偏角。"},
+      {id:"app_volt",title:"6. 校准 0–3 V 电压表电路",desc:"对 3 V 满偏电压表逐格核对零点至 3.0 V 全刻度（R_V=3.0 kΩ），电源 E=4.5 V，监测总电流约 1.5 mA（标准对照表量程匹配）。",
+       E:4.5, Rx:3000, uMax:3.0, iMax:0.001,
+       ams:[{k:"A1",txt:"A1（0–2.0 mA，内阻 50 Ω）",range:0.002,ra:50},{k:"A2",txt:"A2（0–100 mA，内阻 5 Ω）",range:0.1,ra:5}],
+       vms:[{k:"V1",txt:"V1（0–3.0 V，内阻 3 kΩ）",range:3.0,rv:3000},{k:"V2",txt:"V2（0–15 V，内阻 15 kΩ）",range:15.0,rv:15000}],
+       rhs:[{k:"R1",txt:"R1（0–20 Ω，分压调节）",rmax:20},{k:"R2",txt:"R2（0–50 Ω，限流调节）",rmax:50}],
+       needDiv:true, wantExt:false, why:"校准电表必须零起至满偏故用分压电路（20 Ω 小滑变）；R_V=3000 Ω > √(50×3000)=387 Ω 须内接。"},
+      {id:"app_ntc",title:"7. 热敏电阻室温特性曲线",desc:"NTC 热敏电阻在低温端电阻 Rₓ≈120 Ω，需测 0–5.0 V 连续电压，最大电流约 42 mA。",
+       E:6.0, Rx:120, uMax:5.0, iMax:0.042,
+       ams:[{k:"A1",txt:"A1（0–50 mA，内阻 10 Ω）",range:0.05,ra:10},{k:"A2",txt:"A2（0–0.6 A，内阻 0.5 Ω）",range:0.6,ra:0.5}],
+       vms:[{k:"V1",txt:"V1（0–6.0 V，内阻 6 kΩ）",range:6.0,rv:6000},{k:"V2",txt:"V2（0–15 V，内阻 15 kΩ）",range:15.0,rv:15000}],
+       rhs:[{k:"R1",txt:"R1（0–20 Ω，额定 1.5 A）",rmax:20},{k:"R2",txt:"R2（0–5000 Ω，额定 0.1 A）",rmax:5000}],
+       needDiv:true, wantExt:true, why:"需从零连续调节必选分压式 + 小阻值 R1；Rₓ=120 Ω < √(10×6000)=245 Ω 应外接；50 mA 和 6 V 量程偏转都在 80% 以上。"},
+      {id:"app_mid",title:"8. 限流法测中等电阻 Rₓ",desc:"E=6.0 V，Rₓ≈40 Ω，只需在小范围微调，用限流电路保护并保证偏转率达 1/3 以上。",
+       E:6.0, Rx:40, uMax:5.0, iMax:0.125,
+       ams:[{k:"A1",txt:"A1（0–0.2 A，内阻 1 Ω）",range:0.2,ra:1},{k:"A2",txt:"A2（0–3.0 A，内阻 0.05 Ω）",range:3.0,ra:0.05}],
+       vms:[{k:"V1",txt:"V1（0–6.0 V，内阻 6 kΩ）",range:6.0,rv:6000},{k:"V2",txt:"V2（0–3.0 V，内阻 3 kΩ）",range:3.0,rv:3000}],
+       rhs:[{k:"R1",txt:"R1（0–50 Ω，额定 1 A）",rmax:50},{k:"R2",txt:"R2（0–2 Ω，额定 3 A）",rmax:2}],
+       needDiv:false, wantExt:true, why:"Rₓ=40 Ω < √(1×6000)≈77.5 Ω 应外接；限流电路中滑变总阻值应与 Rₓ 相当（选 50 Ω，2 Ω 几乎无法限流调节）；选 0.2 A 和 6.0 V 防过载且过半偏。"}
+    ];
+    var sIdx=0, sel={am:"A1",vm:"V1",rh:"R1",sup:"div",meas:"ext"}, checked=false;
+    function setScene(i){ sIdx=((i%SCENES.length)+SCENES.length)%SCENES.length; checked=false; renderView("none",true); }
+    function pickOpt(k,v){ sel[k]=v; checked=false; renderView("none",true); }
+    function evaluate(sc,pick){
+      var am=sc.ams.find(function(x){return x.k===pick.am;})||sc.ams[0];
+      var vm=sc.vms.find(function(x){return x.k===pick.vm;})||sc.vms[0];
+      var rh=sc.rhs.find(function(x){return x.k===pick.rh;})||sc.rhs[0];
+      var iFrac=sc.iMax/am.range, uFrac=sc.uMax/vm.range;
+      var safetyOk=(iFrac<=1.01 && uFrac<=1.01);
+      var accOk=(iFrac>=0.333 && iFrac<=1.01 && uFrac>=0.333 && uFrac<=1.01);
+      var supWant=sc.needDiv?"div":"lim";
+      var supOk=(pick.sup===supWant) && (sc.needDiv?(rh.rmax<=100):(rh.rmax>=sc.Rx*0.5));
+      var crit=Math.sqrt(am.ra*vm.rv);
+      var realWant=(sc.Rx<=crit)?"ext":"int";
+      var measOk=(pick.meas===realWant);
+      var allOk=(safetyOk&&accOk&&supOk&&measOk);
+      return {am:am,vm:vm,rh:rh,iFrac:iFrac,uFrac:uFrac,safetyOk:safetyOk,accOk:accOk,supOk:supOk,measOk:measOk,crit:crit,realWant:realWant,allOk:allOk};
+    }
+    function checkNow(){
+      checked=true;
+      var ev=evaluate(SCENES[sIdx],sel);
+      global.PhysStore.recordConcept(SCENES[sIdx].id,ev.allOk);
+      renderView("none",true);
+    }
+    function dialSvg(title,frac,ok){
+      var fShow=Math.max(0,Math.min(1.08,frac));
+      var angDeg=-65+fShow*130, rad=angDeg*Math.PI/180;
+      var cx=68, cy=66, x2=cx+42*Math.sin(rad), y2=cy-42*Math.cos(rad);
+      var clr=!ok?"#ef4444":(frac>=0.333?"#10b981":"#f59e0b");
+      return '<svg viewBox="0 0 136 82" style="width:100%;max-width:155px;background:var(--card);border:1px solid var(--border);border-radius:8px">'
+        +'<path d="M 22 48 A 50 50 0 0 1 114 48" fill="none" stroke="var(--border)" stroke-width="6"/>'
+        +'<path d="M 52 20 A 50 50 0 0 1 114 48" fill="none" stroke="rgba(16,185,129,.35)" stroke-width="6"/>'
+        +'<line x1="'+cx+'" y1="'+cy+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+clr+'" stroke-width="2.5" stroke-linecap="round"/>'
+        +'<circle cx="'+cx+'" cy="'+cy+'" r="3.5" fill="var(--fg)"/>'
+        +'<text x="68" y="77" text-anchor="middle" font-size="10" font-weight="700" fill="'+clr+'">'+title+' 偏转 '+Math.round(frac*100)+'%</text></svg>';
+    }
+    function render(){
+      var sc=SCENES[sIdx], ev=evaluate(sc,sel);
+      var diag="";
+      if(checked){
+        diag='<div class="reveal-panel '+(ev.allOk?"ok":"warn")+'" style="margin-top:9px">'
+          +'<div style="font-weight:800;margin-bottom:6px">'+(ev.allOk?"✅ 实验方案四维全过，安全且精准！":"⚠️ 实验方案存在扣分项，请按提示调整")+'</div>'
+          +'<div class="mini-note" style="color:var(--fg)">1. <b>安全校核：</b>'+(ev.safetyOk?"✅ 未超量程":"❌ 有烧表风险（偏转已超过 100%）")+'</div>'
+          +'<div class="mini-note" style="color:var(--fg)">2. <b>精度校核(≥1/3)：</b>'+(ev.accOk?"✅ 均落在 [33%,100%] 最佳读数区":"❌ 偏转过小(<33%)或超量程，读数相对误差大")+'</div>'
+          +'<div class="mini-note" style="color:var(--fg)">3. <b>供电与滑变：</b>'+(ev.supOk?"✅ 分压/限流与变阻器阻值匹配得当":"❌ 供电接法或滑变规格不当（"+(sc.needDiv?"零起应选分压+小阻滑变":"限流应配同量级滑变")+"）")+'</div>'
+          +'<div class="mini-note" style="color:var(--fg)">4. <b>内外接判定：</b>临界值 √(R_A·R_V)≈'+Math.round(ev.crit)+' Ω，Rₓ='+sc.Rx+' Ω → '+(ev.measOk?"✅ 选法正确":"❌ 应选"+(ev.realWant==="ext"?"外接法(测偏小)":"内接法(测偏大)"))+'</div>'
+          +'<div class="mini-note" style="margin-top:5px"><b>原理点评：</b>'+esc(sc.why)+'</div>'
+          +'</div>';
+      }
+      return '<div class="card">'
+        +'<div class="card-title"><span>🎛 电学实验器材选择与量程匹配</span><span class="tag pri">'+(sIdx+1)+'/'+SCENES.length+'</span></div>'
+        +'<div class="seg v5-seg" style="margin-bottom:6px">'+SCENES.map(function(x,i){return '<button class="'+(i===sIdx?"on":"")+'" onclick="PhysLabs.appScene('+i+')">'+(i+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:800;font-size:13.5px">'+esc(sc.title)+'</div>'
+        +'<div class="mini-note" style="margin:4px 0 8px;color:var(--fg)">'+esc(sc.desc)+'</div>'
+        +'<div class="exp-label">① 选电流表</div><div class="app-opt-grid">'+sc.ams.map(function(o){return '<button type="button" class="app-opt '+(sel.am===o.k?"on":"")+'" onclick="PhysLabs.appPick(\'am\',\''+o.k+'\')">'+esc(o.txt)+'</button>';}).join("")+'</div>'
+        +'<div class="exp-label">② 选电压表</div><div class="app-opt-grid">'+sc.vms.map(function(o){return '<button type="button" class="app-opt '+(sel.vm===o.k?"on":"")+'" onclick="PhysLabs.appPick(\'vm\',\''+o.k+'\')">'+esc(o.txt)+'</button>';}).join("")+'</div>'
+        +'<div class="exp-label">③ 选滑动变阻器</div><div class="app-opt-grid">'+sc.rhs.map(function(o){return '<button type="button" class="app-opt '+(sel.rh===o.k?"on":"")+'" onclick="PhysLabs.appPick(\'rh\',\''+o.k+'\')">'+esc(o.txt)+'</button>';}).join("")+'</div>'
+        +'<div class="exp-label">④ 供电接法 & 测量接法</div><div class="app-opt-grid">'
+        +'<button type="button" class="app-opt '+(sel.sup==="div"?"on":"")+'" onclick="PhysLabs.appPick(\'sup\',\'div\')">分压式（从零连续调）</button>'
+        +'<button type="button" class="app-opt '+(sel.sup==="lim"?"on":"")+'" onclick="PhysLabs.appPick(\'sup\',\'lim\')">限流式（节能省事）</button>'
+        +'<button type="button" class="app-opt '+(sel.meas==="ext"?"on":"")+'" onclick="PhysLabs.appPick(\'meas\',\'ext\')">电流表外接（测小电阻）</button>'
+        +'<button type="button" class="app-opt '+(sel.meas==="int"?"on":"")+'" onclick="PhysLabs.appPick(\'meas\',\'int\')">电流表内接（测大电阻）</button>'
+        +'</div>'
+        +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">'
+        +dialSvg("电流表",ev.iFrac,ev.iFrac<=1.01&&ev.iFrac>=0.333)
+        +dialSvg("电压表",ev.uFrac,ev.uFrac<=1.01&&ev.uFrac>=0.333)
+        +'</div>'
+        +'<button type="button" class="btn primary" style="width:100%" onclick="PhysLabs.appCheck()">⚖️ 检验实验方案（四维定量打分）</button>'
+        +diag
+        +'</div>';
+    }
+    return {render:render,setScene:setScene,pickOpt:pickOpt,checkNow:checkNow,evaluate:evaluate,SCENES:SCENES};
+  })();
+
+  /* ==================== R. 同模型真题演变时间轴 (TimelineLab) ==================== */
+  const TimelineLab=(function(){
+    var CHAINS=[
+      {id:"tl_dyn",title:"板块·斜坡·力学多过程",nodes:[
+        {yr:"2021·广东",qid:"R132",tag:"杠杆斜拉+摩擦平衡",note:"从传统斜面滑块升级到中国古代农具曲辕犁矢量受力拆解"},
+        {yr:"2022·广东",qid:"R104",tag:"套环滑杆+多阶段能量",note:"从日常开伞抽象出多物体碰撞耦合与摩擦生热"},
+        {yr:"2023·广东",qid:"R107",tag:"圆弧滑道+摩擦功率",note:"结合曲面支持力变力与滑动摩擦能量分配"},
+        {yr:"2025·广东",qid:"R129",tag:"开瓶器变阻力+功率",note:"首次将线性变化的静/滑拔出阻力和时间功率函数融合进生活实物"}
+      ]},
+      {id:"tl_em",title:"电磁感应导轨与能量",nodes:[
+        {yr:"2021·广东",qid:"R136",tag:"不等宽双导轨稳定态",note:"从单棒匀场切割转为前后双窄宽导轨分段稳定收尾"},
+        {yr:"2023·湖南",qid:"R127",tag:"双导轨下滑+反接极值",note:"结合倾斜导轨收尾速度、瞬间加速度突变与冲量求相对位移"},
+        {yr:"仿真演练",qid:"S045",tag:"经典单杆功率账本",note:"夯实 F外=F安 与总焦耳热 Q=I²Rt 全额守恒转化"},
+        {yr:"2025·名校",qid:"M0088",tag:"高阶切割功率计算",note:"强化电磁阻尼、电荷量与外力功率快速建模"}
+      ]},
+      {id:"tl_bf",title:"复合场与带电粒子轨迹",nodes:[
+        {yr:"2022·广东",qid:"R007",tag:"立体截面分区域磁场",note:"从二维平面正方形磁场拓展到三维立方体对角面交界运动"},
+        {yr:"2022·广东",qid:"R008",tag:"磁控管 E×B 正交偏转",note:"结合真空管实际工业器件考察摆线与轨迹包络边界"},
+        {yr:"2022·湖南",qid:"R108",tag:"多组平行板 E·B 串联",note:"由加速场进入分区域磁偏转并与定值电阻分压挂钩"},
+        {yr:"仿真演练",qid:"S029",tag:"圆周轨道偏转核心",note:"回顾 R=mv/(qB) 与偏转角核心几何关系"}
+      ]},
+      {id:"tl_ast",title:"天体物理与深空变轨",nodes:[
+        {yr:"2021·广东",qid:"R131",tag:"天和核心舱近地巡航",note:"围绕空间站轨道周期、向心加速度与失重状态定性定量辨析"},
+        {yr:"2022·广东",qid:"R002",tag:"祝融号火星越冬周期",note:"由开普勒第三定律计算行星公转与光照周期比例"},
+        {yr:"2022·湖南",qid:"R017",tag:"火星地球会合与偏转",note:"行星冲日会合周期与公转角度追及合成"},
+        {yr:"2024·广东",qid:"R113",tag:"深空背罩降落伞动力学",note:"把探测器星球表面气动减速与行星重力 g 估算结合"}
+      ]},
+      {id:"tl_mom",title:"动量碰撞与多体守恒",nodes:[
+        {yr:"2021·广东",qid:"R138",tag:"算盘算珠碰撞与阈值",note:"把动量定理、动能定理融进古算盘多珠相继阻尼模型"},
+        {yr:"2022·湖南",qid:"R014",tag:"查德威克轰击氢核发现",note:"用经典完全弹性碰撞公式精确反推未知中子质量"},
+        {yr:"2023·广东",qid:"R026",tag:"电动窗帘多滑块相继拉动",note:"串联挂钩依次启动瞬间动量损失与总冲量计算"},
+        {yr:"2024·广东",qid:"R114",tag:"光滑双斜坡滑块碰撞",note:"结合弹性/非弹性碰撞后反冲上升高度比例比较"}
+      ]},
+      {id:"tl_gas",title:"热学气体实验与气缸",nodes:[
+        {yr:"2021·广东",qid:"R139",tag:"注射器注气抽液定量",note:"气体总物质的量叠加的变质量（克拉珀龙/分压拼接）玻意耳模型"},
+        {yr:"2022·广东",qid:"R105",tag:"玻璃瓶测水深",note:"通过水深压强 P=P₀+ρgh 耦合气体等温体积压缩"},
+        {yr:"2022·广东",qid:"R142",tag:"空调热力学第二定律",note:"微观耗能做功使热量逆向传出的制冷循环判别"},
+        {yr:"2023·湖南",qid:"R126",tag:"刹车助力双气室逐次抽气",note:"升级至多气室多次等温连通增量递推模型"}
+      ]},
+      {id:"tl_exp",title:"电学实验与表头测量",nodes:[
+        {yr:"2022·全国甲",qid:"R141",tag:"非理想微安表内阻测定",note:"双路替代/等效并联法测量表头内阻精确读数"},
+        {yr:"2022·广东",qid:"R101",tag:"弹性导电绳电阻率探究",note:"突破刚性金属丝，测随拉伸长度动态变化的导电橡皮绳"},
+        {yr:"仿真演练",qid:"S042",tag:"U-I 图求电池 E 与 r",note:"强化伏安法纵截距与斜率系统误差方向判别"},
+        {yr:"仿真演练",qid:"S043",tag:"测金属丝电阻率通法",note:"串联螺旋测微器、外接法与 πd²/4 公式规范计算"}
+      ]},
+      {id:"tl_opt",title:"光学全反射与波动干涉",nodes:[
+        {yr:"2021·广东",qid:"R140",tag:"光学传感器边界临界触发",note:"由三棱镜与圆柱介质全反射转向工业光控触发角度推导"},
+        {yr:"2023·广东",qid:"R109",tag:"防窥屏视角几何限制",note:"折射定律结合多层微百叶屏障立体光路边界"},
+        {yr:"2023·广东",qid:"R023",tag:"声波探测与回波周期",note:"回波传播时延结合多普勒频率测量"},
+        {yr:"2024·广东",qid:"R112",tag:"双色单色光同界面折射",note:"聚焦红绿光折射率差异、光速差异与全反射先后顺序"}
+      ]}
+    ];
+    var cIdx=0;
+    function setChain(i){ cIdx=((i%CHAINS.length)+CHAINS.length)%CHAINS.length; renderView("none",true); }
+    function render(){
+      var ch=CHAINS[cIdx];
+      return '<div class="card">'
+        +'<div class="card-title"><span>🗓 同模型高考真题演变时间轴</span><span class="tag pri">'+(cIdx+1)+'/'+CHAINS.length+'</span></div>'
+        +'<div class="mini-note">纵览 2021–2025 真题在同一物理模型下的设问升级与情境迁移轨迹</div>'
+        +'<div class="seg v5-seg" style="margin:7px 0">'+CHAINS.map(function(x,i){return '<button class="'+(i===cIdx?"on":"")+'" onclick="PhysLabs.tlChain('+i+')">'+esc(x.title)+'</button>';}).join("")+'</div>'
+        +'<div class="tl-wrap">'
+        +ch.nodes.map(function(nd){
+          var q=E.getQuestion(nd.qid);
+          var stemPreview=q?(esc(R.stripTex(q.stem).slice(0,42))+"…"):"（对应真题已入库）";
+          return '<div class="tl-node">'
+            +'<div style="margin-bottom:4px"><span class="tl-yr">'+esc(nd.yr)+'</span><span class="tag ok">'+esc(nd.tag)+'</span></div>'
+            +'<div style="font-size:12.5px;font-weight:700;line-height:1.5;color:var(--fg)">🔥 演变点：'+esc(nd.note)+'</div>'
+            +'<div class="mini-note" style="margin-top:4px">'+stemPreview+'</div>'
+            +(q?'<button type="button" class="btn sm" style="margin-top:6px" onclick="App.startSingle(\''+q.id+'\')">✍️ 去练这道题（'+esc(q.id)+'）</button>':"")
+            +'</div>';
+        }).join("")
+        +'</div>'
+        +'</div>';
+    }
+    return {render:render,setChain:setChain,CHAINS:CHAINS};
+  })();
+@@@ END
+
+@@@ RULE v44-expose-physlabs
+@@@ FROM
+    fsScene:FormulaSandboxLab.setScene, fsParam:FormulaSandboxLab.setParam, renderSandbox:FormulaSandboxLab.render
+  };
+@@@ TO
+    fsScene:FormulaSandboxLab.setScene, fsParam:FormulaSandboxLab.setParam, renderSandbox:FormulaSandboxLab.render,
+    mountDiagramPad:DiagramPad.mount, dpTool:DiagramPad.setTool, dpClr:DiagramPad.setColor, dpUndo:DiagramPad.undo, dpClear:DiagramPad.clear, dpBar:DiagramPad.renderBar,
+    mfPick:ModelFlashLab.pick, mfNext:ModelFlashLab.next, mfToggleTimed:ModelFlashLab.toggleTimed, renderModelFlash:ModelFlashLab.render,
+    extCase:InfoExtractLab.setCase, extBrush:InfoExtractLab.setBrush, extTok:InfoExtractLab.toggleTok, extSubmit:InfoExtractLab.submit, renderInfoExtract:InfoExtractLab.render,
+    appScene:ApparatusLab.setScene, appPick:ApparatusLab.pickOpt, appCheck:ApparatusLab.checkNow, renderApparatus:ApparatusLab.render,
+    tlChain:TimelineLab.setChain, renderTimeline:TimelineLab.render,
+    _models:{ModelFlashLab:ModelFlashLab,InfoExtractLab:InfoExtractLab,ApparatusLab:ApparatusLab,TimelineLab:TimelineLab}
+  };
+@@@ END
+
+@@@ RULE v44-renderview-mount-dpad
+@@@ FROM
+    try{ window.scrollTo(0,keepScroll?scrollY:0); }catch(_){}
+  }
+@@@ TO
+    try{ window.scrollTo(0,keepScroll?scrollY:0); }catch(_){}
+    try{ if(global.PhysLabs&&global.PhysLabs.mountDiagramPad) global.PhysLabs.mountDiagramPad(); }catch(_){}
+  }
+@@@ END
+
+@@@ RULE v44-topbar-titles
+@@@ FROM
+      if(UI.lab.mode==="sandbox") title="公式极限推演沙盘";
+    }
+@@@ TO
+      if(UI.lab.mode==="sandbox") title="公式极限推演沙盘";
+      if(UI.lab.mode==="modelflash") title="3秒看图识模型";
+      if(UI.lab.mode==="infoext") title="情境信息提取训练";
+      if(UI.lab.mode==="apparatus") title="实验器材与量程匹配";
+      if(UI.lab.mode==="timeline") title="同模型真题演变轴";
+    }
+@@@ END
+
+@@@ RULE v44-renderlab-dispatch
+@@@ FROM
+    if(UI.lab.mode==="sandbox") return PhysLabs.renderSandbox();
+    return renderLabHub();
+@@@ TO
+    if(UI.lab.mode==="sandbox") return PhysLabs.renderSandbox();
+    if(UI.lab.mode==="modelflash") return PhysLabs.renderModelFlash();
+    if(UI.lab.mode==="infoext") return PhysLabs.renderInfoExtract();
+    if(UI.lab.mode==="apparatus") return PhysLabs.renderApparatus();
+    if(UI.lab.mode==="timeline") return PhysLabs.renderTimeline();
+    return renderLabHub();
+@@@ END
+
+@@@ RULE v44-session-dpad-and-numgrader
+@@@ FROM
+        ${q.fig&&R.safeImg(q.fig)?`<div style="margin:10px 0;text-align:center"><img src="${R.safeImg(q.fig)}" alt="题目配图" style="max-width:100%;border-radius:10px;border:1px solid var(--border)"></div>`:""}
+        ${q.figSvg?`<div class="q-fig" style="margin:10px 0;text-align:center">${q.figSvg}</div>`:""}
+        <div class="btn-row" style="margin:-2px 0 10px">
+          ${window.PhysAnim&&window.PhysAnim.has(q.id)?`<button class="btn sm primary" onclick="App.openAnim('${q.id}')">🎬 动态演示（先预测再调参）</button>`:""}
+          ${(q.k||[]).some(k=>/^B1U3|^B1U4|^B2U2|^X2U1/.test(k))?`<button class="btn sm" onclick="App.openFbdForQ('${q.id}')">✏️ 受力画图练习</button>`:""}
+        </div>
+@@@ TO
+        ${(function(){
+          const hasImg=(q.fig&&R.safeImg(q.fig))||q.figSvg;
+          if(!hasImg) return "";
+          const dpOpen=!!(ss.dpadOpen&&ss.dpadOpen[q.id]);
+          const spList=S.getScratchpad(q.id);
+          const showCanvas=dpOpen||(ans.done&&spList.length>0);
+          const inner=(q.fig&&R.safeImg(q.fig))
+            ? `<img src="${R.safeImg(q.fig)}" alt="题目配图">`
+            : `<div class="q-fig" style="margin:0">${q.figSvg}</div>`;
+          return `<div class="dpad-wrap">
+            <div class="dpad-stage">${inner}${showCanvas?`<canvas class="dpad-canvas ${dpOpen?"":"readonly"}" data-qid="${esc(q.id)}"></canvas>`:""}</div>
+            ${dpOpen&&global.PhysLabs&&global.PhysLabs.dpBar?global.PhysLabs.dpBar(q.id):""}
+          </div>`;
+        })()}
+        <div class="btn-row" style="margin:-2px 0 10px">
+          ${((q.fig&&R.safeImg(q.fig))||q.figSvg)?`<button type="button" class="btn sm ${(ss.dpadOpen&&ss.dpadOpen[q.id])?"primary":""}" onclick="App.toggleDiagramPad('${q.id}')">${(ss.dpadOpen&&ss.dpadOpen[q.id])?"收起图上草稿":(S.getScratchpad(q.id).length?("✏️ 图上草稿 ("+S.getScratchpad(q.id).length+"笔)"):"✏️ 在图上画草稿")}</button>`:""}
+          ${window.PhysAnim&&window.PhysAnim.has(q.id)?`<button class="btn sm primary" onclick="App.openAnim('${q.id}')">🎬 动态演示（先预测再调参）</button>`:""}
+          ${(q.k||[]).some(k=>/^B1U3|^B1U4|^B2U2|^X2U1/.test(k))?`<button class="btn sm" onclick="App.openFbdForQ('${q.id}')">✏️ 受力画图练习</button>`:""}
+        </div>
+@@@ END
+
+@@@ RULE v44-session-numgrader-box
+@@@ FROM
+        <details class="paper-fallback" ${hasTyped?"open":""}>
+@@@ TO
+        ${(function(){
+          const specs=global.PhysGrader?global.PhysGrader.getAutoAns(q):null;
+          if(!specs||!specs.length||examMode) return "";
+          const vals=ans.numVals||[];
+          const res=ans.numGrade||null;
+          return `<div class="numg-box">
+            <div class="numg-hd"><span>🔢 核对最终数值 / 单位 / 有效数字</span><button type="button" class="btn sm primary" style="min-height:28px;padding:2px 9px" onclick="App.gradeNumeric('${q.id}')">⚡ 核对结果</button></div>
+            ${specs.map((sp,si)=>`<div class="numg-row"><label>${esc(sp.label)}</label><input type="text" placeholder="${sp.unit?("输入数值+单位（如 "+esc(sp.unit)+"）"):"输入数值（无单位）"}" value="${esc(vals[si]||"")}" oninput="App.setNumVal('${q.id}',${si},this.value)"></div>`).join("")}
+            ${res?`<div class="numg-res">${res.items.map(it=>`<div><b>${esc(it.label)}：</b>${esc(it.msg)}</div>`).join("")}<div style="margin-top:5px"><button type="button" class="btn sm ok" style="min-height:28px" onclick="App.setEssayRate(${res.avgRate})">按本次核对写入得分率（${Math.round(res.avgRate*100)}%）</button></div></div>`:""}
+          </div>`;
+        })()}
+        <details class="paper-fallback" ${hasTyped?"open":""}>
+@@@ END
+
+@@@ RULE v44-app-methods
+@@@ FROM
+    openFormulaSandbox(){ App.navPush(); UI.tab="lab"; UI.lab.mode="sandbox"; renderView("push-in"); },
+@@@ TO
+    openFormulaSandbox(){ App.navPush(); UI.tab="lab"; UI.lab.mode="sandbox"; renderView("push-in"); },
+    openModelFlashLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="modelflash"; renderView("push-in"); },
+    openInfoExtractLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="infoext"; renderView("push-in"); },
+    openApparatusLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="apparatus"; renderView("push-in"); },
+    openTimelineLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="timeline"; renderView("push-in"); },
+    toggleDiagramPad(qid){
+      const ss=UI.session; if(!ss) return;
+      ss.dpadOpen=ss.dpadOpen||{};
+      ss.dpadOpen[qid]=!ss.dpadOpen[qid];
+      renderView("none",true);
+    },
+    setNumVal(qid,idx,val){
+      const ss=UI.session; if(!ss) return;
+      const cur=Object.assign({},ss.answers[qid]||{});
+      const arr=Array.isArray(cur.numVals)?cur.numVals.slice():[];
+      arr[idx]=String(val||"").slice(0,80);
+      cur.numVals=arr;
+      ss.answers[qid]=cur;
+    },
+    gradeNumeric(qid){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx]; if(!q||q.id!==qid) return;
+      const cur=Object.assign({},ss.answers[qid]||{});
+      const res=global.PhysGrader?global.PhysGrader.gradeAll(q,cur.numVals||[]):null;
+      if(!res) return;
+      cur.numGrade=res; cur.revealed=true;
+      ss.answers[qid]=cur;
+      persistSessionDraft();
+      renderView("none",true);
+      toast("核对完成：综合得分 "+Math.round(res.avgRate*100)+"%");
+    },
+@@@ END
+
+@@@ RULE v44-labhub-cards
+@@@ FROM
+        <div class="row" onclick="App.openFormulaSandbox()" style="cursor:pointer"><div class="row-main"><div class="row-title">⚗️ 极限退化与公式推演沙盘</div><div class="row-sub">拖动质量/电阻/高度比，让趋近零的分式项淡化消失直达结论</div></div><span class="chev">›</span></div>
+      </div>`;
+@@@ TO
+        <div class="row" onclick="App.openFormulaSandbox()" style="cursor:pointer"><div class="row-main"><div class="row-title">⚗️ 极限退化与公式推演沙盘</div><div class="row-sub">拖动质量/电阻/高度比，让趋近零的分式项淡化消失直达结论</div></div><span class="chev">›</span></div>
+      </div>
+      <div class="card" style="border-color:var(--primary)">
+        <div class="card-title"><span>🚀 高考提分专项训练营</span><span class="tag pri">v5.0 新增</span></div>
+        <div class="row" onclick="App.openModelFlashLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">⚡ 3 秒看图识模型</div><div class="row-sub">真题与仿真原图限时快闪，训练考场一秒定位物理母模型</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openInfoExtractLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🔍 情境题信息提取训练</div><div class="row-sub">在题干上点选已知量、隐含条件与所求量，精准治疗漏条件丢分</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openApparatusLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🎛 电学实验器材选择与量程匹配</div><div class="row-sub">8 大高频电学实验四维定量校验：安全量程 / 1/3偏角 / 分压限流 / 内外接</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openTimelineLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🗓 同模型真题演变时间轴</div><div class="row-sub">2021–2025 高考真题与名校模拟题同模型设问升级全景对照</div></div><span class="chev">›</span></div>
+      </div>`;
+@@@ END
+
+@@@ RULE v44-practice-quick-btns
+@@@ FROM
+          <button class="btn" onclick="App.startRealExam()">🏅 真题专练</button>
+@@@ TO
+          <button class="btn" onclick="App.startRealExam()">🏅 真题专练</button>
+          <button class="btn" onclick="App.openModelFlashLab()">⚡ 3秒识模型</button>
+          <button class="btn" onclick="App.openTimelineLab()">🗓 真题演变轴</button>
+@@@ END
+
+@@@ RULE v44-kp-lab-links
+@@@ FROM
+          ${/^B3U2/.test(k.id)?`<button class="btn" onclick="App.openCircuitLab()">🔌 电学接线</button><button class="btn" onclick="App.openEqCircuitLab()">🔀 等效电路</button>`:""}
+@@@ TO
+          ${/^B3U2/.test(k.id)?`<button class="btn" onclick="App.openCircuitLab()">🔌 电学接线</button><button class="btn" onclick="App.openEqCircuitLab()">🔀 等效电路</button><button class="btn" onclick="App.openApparatusLab()">🎛 器材量程</button>`:""}
+@@@ END

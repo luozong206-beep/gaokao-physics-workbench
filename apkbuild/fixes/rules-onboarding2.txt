@@ -1,0 +1,229 @@
+@@@ RULE 引擎新增考点覆盖式诊断组卷
+@@@ FROM
+  function buildMockPaper(n){
+@@@ TO
+  // 诊断组卷：按各册题量配额分配，优先选择能覆盖新考点的题，尽量一次测到更多知识点
+  function buildDiagnostic(total){
+    const want=Math.max(10,Math.min(60,total||30));
+    const pool=D.questions.filter(q=>!q.needsFig);
+    const bookOf={};
+    pool.forEach(q=>{ const k=kpMap.get((q.k||[])[0]); bookOf[q.id]=k?k.bookId:""; });
+    const groups={};
+    pool.forEach(q=>{ const b=bookOf[q.id]||""; (groups[b]||(groups[b]=[])).push(q); });
+    const quota={}; let sum=0;
+    D.books.forEach(b=>{ const n=(groups[b.id]||[]).length; quota[b.id]=n?Math.max(3,Math.round(n/pool.length*want)):0; sum+=quota[b.id]; });
+    let guard=0;
+    while(sum>want&&guard++<60){
+      const b=D.books.slice().sort((x,y)=>(quota[y.id]||0)-(quota[x.id]||0))[0];
+      if(!b||quota[b.id]<=3) break; quota[b.id]--; sum--;
+    }
+    while(sum<want&&guard++<120){
+      const b=D.books.slice().sort((x,y)=>(groups[y.id]||[]).length-(groups[x.id]||[]).length)[0];
+      if(!b) break; quota[b.id]=(quota[b.id]||0)+1; sum++;
+    }
+    const seen={}, picked=[];
+    D.books.forEach(b=>{
+      const list=(groups[b.id]||[]).slice().sort(()=>Math.random()-.5);
+      const n=quota[b.id]||0; let added=0;
+      // 先挑能补新考点的，再补足数量
+      for(const q of list){
+        if(added>=n) break;
+        const ks=(q.k||[]);
+        if(ks.length&&ks.every(x=>seen[x])&&added<n-1) continue;
+        picked.push(q); ks.forEach(x=>seen[x]=1); added++;
+      }
+      for(const q of list){
+        if(added>=n) break;
+        if(picked.indexOf(q)>=0) continue;
+        picked.push(q); added++;
+      }
+    });
+    if(picked.length<want){
+      const rest=pool.slice().sort(()=>Math.random()-.5);
+      for(const q of rest){ if(picked.length>=want) break; if(picked.indexOf(q)>=0) continue; picked.push(q); }
+    }
+    const ids=picked.slice(0,want).map(q=>q.id);
+    return buildQueue(ids).slice(0,want);
+  }
+  function buildMockPaper(n){
+@@@ END
+
+@@@ RULE 导出诊断组卷
+@@@ FROM
+    filterQuestions,buildQueue,buildMockPaper,getStudyStats,similarQuestions,
+@@@ TO
+    filterQuestions,buildQueue,buildMockPaper,buildDiagnostic,getStudyStats,similarQuestions,
+@@@ END
+
+@@@ RULE 诊断改为 30 题覆盖式
+@@@ FROM
+    startDiagnostic(){ const per=Math.max(2,Math.ceil(15/D.books.length)); const ids=[];
+      for(const b of D.books){ const pool=E.filterQuestions({bookId:b.id}); for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)),t=pool[i];pool[i]=pool[j];pool[j]=t; } ids.push(...pool.slice(0,per).map(q=>q.id)); }
+      const qs=E.buildQueue(ids.slice(0,15));
+      startSession(qs,"基础检测 · 定位起点");
+      if(UI.session) UI.session.kind="diagnostic"; },
+    startOnboarding(){
+      S.setSetting("onboarded",true);
+      UI.sheet=null; renderSheet();
+      App.startDiagnostic();
+    },
+@@@ TO
+    startDiagnostic(n){
+      const want=Math.max(10,Math.min(60,Number(n)||30));
+      const qs=E.buildDiagnostic(want);
+      startSession(qs,"基础检测 · 覆盖六册");
+      if(UI.session) UI.session.kind="diagnostic";
+    },
+    startOnboarding(n){
+      S.setSetting("onboarded",true);
+      UI.sheet=null; renderSheet();
+      App.startDiagnostic(n||30);
+    },
+@@@ END
+
+@@@ RULE 诊断统计辅助
+@@@ FROM
+  function planDate(offset){
+@@@ TO
+  // 按考点汇总诊断正确率，供结果页与计划生成使用
+  function diagStats(rec){
+    const map={};
+    ((rec&&rec.details)||[]).forEach(d=>{
+      const q=E.getQuestion(d.id); if(!q) return;
+      (q.k||[]).forEach(k=>{ const o=map[k]||(map[k]={n:0,ok:0}); o.n++; if(d.correct) o.ok++; });
+    });
+    const list=Object.keys(map).map(k=>{
+      const o=map[k];
+      return {k:k,t:(E.getKp(k)||{}).t||k,n:o.n,ok:o.ok,acc:Math.round(o.ok/o.n*100)};
+    });
+    list.sort(function(a,b){ return a.acc-b.acc||b.n-a.n; });
+    return list;
+  }
+  function planDate(offset){
+@@@ END
+
+@@@ RULE 本地计划按诊断正确率排序
+@@@ FROM
+  function buildPlanLocal(rec){
+    const rpt=E.computeMastery();
+    const weak=(rec&&rec.weak&&rec.weak.length)?rec.weak.slice(0,3):rpt.gapList.slice(0,3).map(g=>g.id);
+@@@ TO
+  function buildPlanLocal(rec){
+    const rpt=E.computeMastery();
+    const dst=diagStats(rec);
+    const weak=(dst.length?dst.slice(0,3).map(x=>x.k):(rec&&rec.weak&&rec.weak.length?rec.weak.slice(0,3):rpt.gapList.slice(0,3).map(g=>g.id)));
+@@@ END
+
+@@@ RULE AI 计划使用考点正确率
+@@@ FROM
+    const rpt=E.computeMastery();
+    const weak=(rec&&rec.weak&&rec.weak.length?rec.weak:rpt.gapList.slice(0,5).map(g=>g.id))
+      .map(id=>(E.getKp(id)||{}).t||id).filter(Boolean).join("、")||"暂无";
+    const prompt="学生刚完成 15 道基础检测，答对 "+((rec&&rec.correct)||0)+"/"+((rec&&rec.graded)||15)+"，薄弱考点："+weak+
+      "。请据此排 7 天复习计划，每天 1 个任务，题量 10-20 道，类型只能是 kp(考点专项)、review(错题复习)、mock(整卷模拟)、free(混合练习)。"+
+@@@ TO
+    const dst=diagStats(rec);
+    const table=dst.slice(0,20).map(x=>x.t+" "+x.ok+"/"+x.n).join("、")||"暂无";
+    const totalQ=(rec&&(rec.graded||rec.total))||30;
+    const prompt="学生刚完成 "+totalQ+" 道基础检测，答对 "+((rec&&rec.correct)||0)+" 题。各考点正确数/总数："+table+
+      "。请把正确率低、覆盖题量大的考点排在前面，按由弱到强的顺序排 7 天复习计划，每天 1 个任务，题量 10-20 道，类型只能是 kp(考点专项)、review(错题复习)、mock(整卷模拟)、free(混合练习)。"+
+@@@ END
+
+
+
+@@@ RULE 欢迎页说明 30 题
+@@@ FROM
+        <p>先用 15 道题做一次<b>基础检测</b>，大概 10 分钟。</p>
+@@@ TO
+        <p>先用 <b>30 道题</b>做一次基础检测，覆盖六册、约 25 分钟；想快一点也可以选 15 题速测。</p>
+@@@ END
+
+@@@ RULE 欢迎页提供标准与快速两档
+@@@ FROM
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn primary" style="flex:1" onclick="App.startOnboarding()">开始基础检测</button>
+        <button class="btn ghost" onclick="App.skipOnboarding()">以后再说</button>
+      </div>`;
+@@@ TO
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn primary" style="flex:1" onclick="App.startOnboarding(30)">标准检测（30 题）</button>
+        <button class="btn" onclick="App.startOnboarding(15)">快速检测（15 题）</button>
+      </div>
+      <button class="btn ghost" style="width:100%;margin-top:8px" onclick="App.skipOnboarding()">以后再说</button>`;
+@@@ END
+
+@@@ RULE 首页入口说明 30 题
+@@@ FROM
+        <div style="font-size:13px;line-height:1.7">15 道题覆盖六册，用来定位你的起点；做完会根据结果生成一份可修改的 7 天复习计划。</div>
+        <div class="btn-row" style="margin-top:9px"><button class="btn primary" onclick="App.startOnboarding()">开始检测</button><button class="btn ghost" onclick="App.skipOnboarding()">先随便看看</button></div>
+@@@ TO
+        <div style="font-size:13px;line-height:1.7">30 道题覆盖六册与主要考点（约 25 分钟），用来定位你的起点；做完会按考点正确率生成可修改的 7 天复习计划。</div>
+        <div class="btn-row" style="margin-top:9px"><button class="btn primary" onclick="App.startOnboarding(30)">标准检测 30 题</button><button class="btn" onclick="App.startOnboarding(15)">快速 15 题</button></div>
+@@@ END
+
+@@@ RULE 计划页可重新检测
+@@@ FROM
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn" onclick="App.planAdd()">＋ 添加一天</button>
+            <button class="btn ghost" onclick="App.regenPlan()">重新生成</button>
+          </div>`;
+@@@ TO
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn" onclick="App.planAdd()">＋ 添加一天</button>
+            <button class="btn ghost" onclick="App.regenPlan()">重新生成</button>
+          </div>
+          <button class="btn ghost" style="width:100%;margin-top:8px" onclick="App.closeSheet();App.startDiagnostic(30)">重新做基础检测（30 题）</button>`;
+@@@ END
+
+@@@ RULE 计划编辑改为输入即存（防关闭丢失）
+@@@ FROM
+    planEdit(id,field,value){
+@@@ TO
+    planEditSoon(id,field,value){
+      const key=id+"_"+field;
+      App.__pe=App.__pe||{};
+      if(App.__pe[key]) clearTimeout(App.__pe[key]);
+      App.__pe[key]=setTimeout(function(){ try{ App.planEdit(id,field,value); }catch(e){} },350);
+    },
+    planEdit(id,field,value){
+@@@ END
+
+@@@ RULE 标题输入即时保存
+@@@ FROM
+onchange="App.planEdit('${d.id}','title',this.value)"
+@@@ TO
+oninput="App.planEditSoon('${d.id}','title',this.value)"
+@@@ END
+
+@@@ RULE 说明输入即时保存
+@@@ FROM
+onchange="App.planEdit('${d.id}','note',this.value)"
+@@@ TO
+oninput="App.planEditSoon('${d.id}','note',this.value)"
+@@@ END
+
+@@@ RULE 诊断结果页展示考点覆盖与百分比
+@@@ FROM
+      const rec=sh.rec||{};
+      const weak=(rec.weak||[]).slice(0,5).map(id=>esc((E.getKp(id)||{}).t||id));
+      title="🩺 基础检测完成";
+      body=`<div class="card" style="text-align:center;border-color:var(--primary)">
+          <div class="result-score" style="color:${(rec.score||0)>=60?"var(--ok)":"var(--err)"}">${rec.score||0}<span style="font-size:15px;color:var(--muted)"> 分</span></div>
+          <div class="mini-note">答对 ${rec.correct||0} / ${rec.graded||rec.total||0} 题 · 用时 ${Math.max(1,Math.round((rec.seconds||0)/60))} 分钟</div>
+        </div>
+        ${weak.length?`<div class="card"><div class="card-title"><span>🎯 检测暴露的薄弱点</span></div><div style="font-size:13px;line-height:1.8">${weak.join("、")}</div>
+          <div class="mini-note">计划会优先安排这些考点。</div></div>`:`<div class="card"><div class="mini-note">这次检测没有明显薄弱点，计划会以混合练习和整卷模拟为主。</div></div>`}
+@@@ TO
+      const rec=sh.rec||{};
+      const stats=diagStats(rec);
+      const covered=stats.length;
+      const weak=stats.filter(x=>x.acc<60).slice(0,6);
+      title="🩺 基础检测完成";
+      body=`<div class="card" style="text-align:center;border-color:var(--primary)">
+          <div class="result-score" style="color:${(rec.score||0)>=60?"var(--ok)":"var(--err)"}">${rec.score||0}<span style="font-size:15px;color:var(--muted)">%</span></div>
+          <div class="mini-note">答对 ${rec.correct||0} / ${rec.graded||rec.total||0} 题 · 覆盖 ${covered} 个考点 · 用时 ${Math.max(1,Math.round((rec.seconds||0)/60))} 分钟</div>
+        </div>
+        ${weak.length?`<div class="card"><div class="card-title"><span>🎯 薄弱考点（正确率 &lt; 60%）</span><span class="tag err">${weak.length} 个</span></div>
+          ${weak.map(x=>`<div class="kv"><span class="k">${esc(x.t)}</span><span class="v mono">${x.ok}/${x.n}</span></div>`).join("")}
+          <div class="mini-note">计划会优先安排这些考点。</div></div>`:`<div class="card"><div class="card-title"><span>🎯 检测覆盖</span><span class="tag">${covered} 个考点</span></div><div class="mini-note">这次检测没有明显薄弱点，计划会以混合练习和整卷模拟为主。</div></div>`}
+@@@ END

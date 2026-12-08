@@ -1,0 +1,86 @@
+@@@ RULE 原生自动备份封装
+@@@ FROM
+  function nativeSaveFile(name,content){
+@@@ TO
+  function nativeAutoBackup(name,content){
+    return new Promise((resolve,reject)=>{
+      if(!global.PhysNative||!global.PhysNative.autoBackup){ reject(new Error("仅 APK 支持自动备份")); return; }
+      const id=++__fileSeq, key=String(id);
+      const timer=setTimeout(()=>{ if(__fileCb[key]){ delete __fileCb[key]; reject(new Error("自动备份超时")); } },20000);
+      __fileCb[key]=(ok,msg)=>{ clearTimeout(timer); ok?resolve(msg):reject(new Error(msg||"自动备份失败")); };
+      try{ global.PhysNative.autoBackup(name,content,key); }catch(e){ clearTimeout(timer); delete __fileCb[key]; reject(e); }
+    });
+  }
+  function nativeSaveFile(name,content){
+@@@ END
+
+@@@ RULE 自动备份状态与手动提醒合并
+@@@ FROM
+    const last=Number(st&&st.lastBackupAt)||0;
+    const days=last?Math.floor((Date.now()-last)/86400000):null;
+    const snooze=Number((S.getSettingsSync()||{}).backupSnoozeAt)||0;
+    const stale=n>=10&&(!last||days>=14)&&Date.now()>snooze;
+    return {n,last,days,stale};
+@@@ TO
+    const cfg=S.getSettingsSync()||{};
+    // 自动备份也算“备份过”，避免刚自动备份完还催用户手动备份
+    const last=Math.max(Number(st&&st.lastBackupAt)||0,Number(cfg.autoBackupAt)||0);
+    const days=last?Math.floor((Date.now()-last)/86400000):null;
+    const snooze=Number(cfg.backupSnoozeAt)||0;
+    const stale=n>=10&&(!last||days>=14)&&Date.now()>snooze;
+    return {n,last,days,stale,autoAt:Number(cfg.autoBackupAt)||0};
+@@@ END
+
+@@@ RULE 自动备份方法
+@@@ FROM
+    markBackup(){
+@@@ TO
+    async doAutoBackup(silent){
+      if(!(global.PhysNative&&global.PhysNative.autoBackup)){
+        if(!silent) toast("网页版无法自动备份，请用「导出备份」");
+        return "";
+      }
+      try{
+        const state=App.sanitizeForExport(false);
+        const data=JSON.stringify({v:2,app:"phys-workbench",kind:"auto",ts:Date.now(),state:state});
+        const d0=new Date();
+        const stamp=d0.getFullYear()+"-"+String(d0.getMonth()+1).padStart(2,"0")+"-"+String(d0.getDate()).padStart(2,"0");
+        const name="auto_"+stamp+".json";
+        const path=await nativeAutoBackup(name,data);
+        await S.setSetting("autoBackupAt",Date.now());
+        if(!silent){ toast("自动备份完成："+(path||name)); renderView("none"); }
+        return path;
+      }catch(e){
+        if(!silent) toast("自动备份失败："+e.message);
+        return "";
+      }
+    },
+    async autoBackupTick(){
+      const s=S.getStateSync?S.getStateSync():null; if(!s) return;
+      const cfg=S.getSettingsSync()||{};
+      const n=(s.attempts||[]).length+Object.keys(s.reviews||{}).length;
+      if(n<5) return;                                   // 数据太少不值得占空间
+      if(Date.now()-(Number(cfg.autoBackupAt)||0)<7*86400000) return;
+      if(!(global.PhysNative&&global.PhysNative.autoBackup)) return;
+      await App.doAutoBackup(true);
+    },
+    markBackup(){
+@@@ END
+
+@@@ RULE 启动时自动备份
+@@@ FROM
+    try{ App.syncReminder(); }catch(_){}
+@@@ TO
+    try{ App.syncReminder(); }catch(_){}
+    // 首屏先渲染，自动备份延后 1.5 秒再做，避免原生写文件拖慢启动
+    setTimeout(function(){ try{ App.autoBackupTick(); }catch(_){} },1500);
+@@@ END
+
+@@@ RULE 备份弹层展示自动备份状态
+@@@ FROM
+        <div class="kv"><span class="k">上次备份</span><span class="v">${esc(__last)}</span></div>
+@@@ TO
+        <div class="kv"><span class="k">上次备份</span><span class="v">${esc(__last)}</span></div>
+        <div class="kv"><span class="k">自动备份</span><span class="v">${__bs.autoAt?esc(new Date(__bs.autoAt).toLocaleDateString("zh-CN"))+"（每周一次，保留 4 份）":"未开启 / 仅 APK"}</span></div>
+        <button class="btn" style="width:100%;margin:8px 0 10px" onclick="App.doAutoBackup(false)">🛟 立即自动备份到文档目录</button>
+@@@ END

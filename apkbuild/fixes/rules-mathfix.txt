@@ -1,0 +1,36 @@
+@@@ RULE MF01-bare-subsup
+@@@ FROM
+  function renderMathText(s){
+    if(!s) return "";
+    const r=renderLatexInMd(String(s));
+    const extra=[];
+    const guarded=r.text.replace(/(\\[A-Za-z]+(?:_[A-Za-z0-9]+|\^\{[^{}]*\}|\{[^{}]*\})*(?:\s*[A-Za-z0-9^_{}\\+\-=×·/()]+\s*){0,4})/g,m=>{
+      if(!/\\[A-Za-z]+/.test(m)) return m;
+      const i=extra.push("<span class='latex-inline'>"+latexToHtml(m)+"</span>")-1;
+      return "\x01BX"+i+"\x02";
+    });
+    let html=esc(guarded).replace(/\n+/g,"<br>");
+    html=html.replace(/\x01BX(\d+)\x02/g,(_,i)=>extra[Number(i)]||"");
+    return r.restore(html);
+  }
+@@@ TO
+  function renderMathText(s){
+    if(!s) return "";
+    const r=renderLatexInMd(String(s));
+    const extra=[];
+    const put=m=>{ const i=extra.push("<span class='latex-inline'>"+latexToHtml(m)+"</span>")-1; return "\x01BX"+i+"\x02"; };
+    // ① 含反斜杠命令的裸 LaTeX（\frac、\sqrt、\Delta…）
+    let guarded=r.text.replace(/(\\[A-Za-z]+(?:_[A-Za-z0-9]+|\^\{[^{}]*\}|\{[^{}]*\})*(?:\s*[A-Za-z0-9^_{}\\+\-=×·/()]+\s*){0,4})/g,m=>{
+      if(!/\\[A-Za-z]+/.test(m)) return m;
+      return put(m);
+    });
+    // ② 只有上下标、没有命令的公式（v_{x}=v_{0}、a^{2}…），此前会原样显示源码
+    guarded=guarded.replace(/[A-Za-z0-9][A-Za-z0-9_{}^=+\-\\/()]{0,38}/g,m=>{
+      if(!/[_^]\{/.test(m)) return m;
+      return put(m);
+    });
+    let html=esc(guarded).replace(/\n+/g,"<br>");
+    html=html.replace(/\x01BX(\d+)\x02/g,(_,i)=>extra[Number(i)]||"");
+    return r.restore(html);
+  }
+@@@ END

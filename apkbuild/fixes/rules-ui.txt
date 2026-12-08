@@ -1,0 +1,706 @@
+@@@ RULE U01-UI-state-init
+@@@ FROM
+    lab:{mode:"list",expId:null,formulaCat:"全部",hbId:null},
+    prac:{filter:{type:"",diff:0,kpId:""},list:null},
+    session:null, sheet:null, toastTimer:null,
+@@@ TO
+    lab:{mode:"list",expId:null,formulaCat:"全部",expCat:"全部",hbId:null},
+    prac:{filter:{type:"",diff:0,kpId:""},list:null},
+    session:null, sheet:null, toastTimer:null, lastBackAt:0, aiBuf:"", aiHist:null,
+@@@ END
+@@@ RULE U02-CSP
+@@@ FROM
+<meta name="format-detection" content="telephone=no">
+<title>广东高考物理 · 智能复习工作台</title>
+@@@ TO
+<meta name="format-detection" content="telephone=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src *; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>广东高考物理 · 智能复习工作台</title>
+@@@ END
+@@@ RULE U03-streamAi-seed
+@@@ FROM
+  const streamAi=(msgs,done)=>global.PhysAI.stream(msgs,done);
+@@@ TO
+  const streamAi=(msgs,done,seed)=>global.PhysAI.stream(msgs,done,seed);
+@@@ END
+@@@ RULE U04-topbar-no-optional-chain
+@@@ FROM
+      if(UI.tb.mode==="book") title=E.getBook(UI.tb.bookId)?.short||"教材";
+      if(UI.tb.mode==="unit") title=E.kpMap.get(UI.tb.unitId)?.unitTitle||"章节";
+      if(UI.tb.mode==="kp") title=E.getKp(UI.tb.kpId)?.t||"知识点";
+@@@ TO
+      if(UI.tb.mode==="book") title=(E.getBook(UI.tb.bookId)||{}).short||"教材";
+      if(UI.tb.mode==="unit") title=(E.kpMap.get(UI.tb.unitId)||{}).unitTitle||"章节";
+      if(UI.tb.mode==="kp") title=(E.getKp(UI.tb.kpId)||{}).t||"知识点";
+@@@ END
+@@@ RULE U05-scrollTo-compat
+@@@ FROM
+    window.scrollTo({top:0,behavior:"auto"});
+@@@ TO
+    try{ window.scrollTo(0,0); }catch(_){}
+@@@ END
+@@@ RULE U06-book-pct-no-optional-chain
+@@@ FROM
+      const pct=kps.length?Math.round(kps.reduce((a,k)=>a+(rpt.kpStatus[k.id]?.pct||0),0)/kps.length):0;
+@@@ TO
+      const pct=kps.length?Math.round(kps.reduce((a,k)=>a+((rpt.kpStatus[k.id]||{}).pct||0),0)/kps.length):0;
+@@@ END
+@@@ RULE U07-kp-points-render-math
+@@@ FROM
+          <b style="color:var(--primary);flex-shrink:0">${i+1}</b><span>${esc(p)}</span></div>`).join("")}
+@@@ TO
+          <b style="color:var(--primary);flex-shrink:0">${i+1}</b><span>${rmt(p)}</span></div>`).join("")}
+@@@ END
+@@@ RULE U08-kp-example-striptex-and-type
+@@@ FROM
+        ${qs.slice(0,3).map(q=>`<div class="row" onclick="App.startSingle('${q.id}')" style="cursor:pointer"><div class="row-main"><div class="row-title">${esc(q.stem.slice(0,26))}…</div><div class="row-sub">${q.type==="multi"?"多选":"单选"} · 难度 ${"★".repeat(q.d)}</div></div><span class="chev">›</span></div>`).join("")}
+@@@ TO
+        ${qs.slice(0,3).map(q=>`<div class="row" onclick="App.startSingle('${q.id}')" style="cursor:pointer"><div class="row-main"><div class="row-title">${esc(R.stripTex(q.stem).slice(0,26))}…</div><div class="row-sub">${({single:"单选",multi:"多选",experiment:"实验",calculation:"计算"})[q.type]||"练习"} · 难度 ${"★".repeat(q.d)}</div></div><span class="chev">›</span></div>`).join("")}
+@@@ END
+@@@ RULE U09-exp-detail-math-and-compat
+@@@ FROM
+        <div class="mini-note">对应考点：${(e.k||[]).map(id=>esc(E.getKp(id)?.t||id)).join("、")}</div></div>
+@@@ TO
+        <div class="mini-note">对应考点：${(e.k||[]).map(id=>esc((E.getKp(id)||{}).t||id)).join("、")}</div></div>
+@@@ END
+@@@ RULE U10-exp-text-math
+@@@ FROM
+        <div class="exp-block"><div class="exp-label">实验目的</div><div class="exp-body">${esc(e.purpose)}</div></div>
+        <div class="exp-block"><div class="exp-label">实验原理</div><div class="exp-body">${esc(e.principle)}</div></div>
+        <div class="exp-block"><div class="exp-label">实验器材</div><div class="exp-body"><ul>${e.apparatus.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div></div>
+@@@ TO
+        <div class="exp-block"><div class="exp-label">实验目的</div><div class="exp-body">${rmt(e.purpose)}</div></div>
+        <div class="exp-block"><div class="exp-label">实验原理</div><div class="exp-body">${rmt(e.principle)}</div></div>
+        <div class="exp-block"><div class="exp-label">实验器材</div><div class="exp-body"><ul>${e.apparatus.map(a=>`<li>${rmt(a)}</li>`).join("")}</ul></div></div>
+@@@ END
+@@@ RULE U11-exp-list-math
+@@@ COUNT 2
+@@@ FROM
+${esc(x)}</li>`).join("")}</ul>
+@@@ TO
+${rmt(x)}</li>`).join("")}</ul>
+@@@ END
+@@@ RULE U11b-exp-steps-math
+@@@ FROM
+${esc(x)}</li>`).join("")}</ol>
+@@@ TO
+${rmt(x)}</li>`).join("")}</ol>
+@@@ END
+@@@ RULE U12-exp-notice-conclusion-math
+@@@ FROM
+        <div class="note-box">⚠️ 安全与注意：${esc(e.notice)}</div></div>
+      <div class="card" style="border-color:var(--ok);background:var(--ok-soft)"><div class="exp-block" style="margin:0">
+        <div class="exp-label" style="color:var(--ok)">实验结论</div><div class="exp-body">${esc(e.conclusion)}</div></div></div>`;
+@@@ TO
+        <div class="note-box">⚠️ 安全与注意：${rmt(e.notice)}</div></div>
+      <div class="card" style="border-color:var(--ok);background:var(--ok-soft)"><div class="exp-block" style="margin:0">
+        <div class="exp-label" style="color:var(--ok)">实验结论</div><div class="exp-body">${rmt(e.conclusion)}</div></div></div>`;
+@@@ END
+@@@ RULE U13-formula-mask-unify-a
+@@@ FROM
+        <button class="btn sm ${UI.hideFormula?"primary":""}" style="margin-top:8px" onclick="App.toggleFormulaMask()">${UI.hideFormula?"👁 显示答案":"🙈 遮住答案自测"}</button></div>
+@@@ TO
+        <button class="btn sm ${S.getSettingsSync().eqMask?"primary":""}" style="margin-top:8px" onclick="App.toggleFormulaMask()">${S.getSettingsSync().eqMask?"👁 显示答案":"🙈 遮住答案自测"}</button></div>
+@@@ END
+@@@ RULE U14-formula-mask-unify-b
+@@@ FROM
+        <div class="eq-render">${UI.hideFormula?"<span style='color:var(--muted);font-size:13px'>点击显示公式…</span>":R.renderEq(f.e)}</div>
+@@@ TO
+        <div class="eq-render">${S.getSettingsSync().eqMask?"<span style='color:var(--muted);font-size:13px'>点击显示公式…</span>":R.renderEq(f.e)}</div>
+@@@ END
+@@@ RULE U15-handbook-math
+@@@ FROM
+      ${hb.items.map((it,i)=>`<div class="card" style="padding:11px 13px"><div style="font-weight:700;font-size:13.5px">${i+1}. ${esc(it.q)}</div>
+        <div style="font-size:13px;color:var(--muted);margin-top:5px;line-height:1.65">${esc(it.a)}</div></div>`).join("")}`;
+@@@ TO
+      ${hb.items.map((it,i)=>`<div class="card" style="padding:11px 13px"><div style="font-weight:700;font-size:13.5px">${i+1}. ${rmt(it.q)}</div>
+        <div style="font-size:13px;color:var(--muted);margin-top:5px;line-height:1.65">${rmt(it.a)}</div></div>`).join("")}`;
+@@@ END
+@@@ RULE U16-practice-list-striptex
+@@@ FROM
+          <div class="row-main"><div class="row-title">${esc(q.stem.slice(0,30))}${q.stem.length>30?"…":""}</div>
+@@@ TO
+          <div class="row-main"><div class="row-title">${esc(R.stripTex(q.stem).slice(0,30))}${R.stripTex(q.stem).length>30?"…":""}</div>
+@@@ END
+@@@ RULE U17-photo-render-safe-id
+@@@ FROM
+            <button class="btn sm ghost" onclick="App.removePhoto('${p.id}')">删除</button>
+@@@ TO
+            <button class="btn sm ghost" onclick="App.removePhoto('${esc(p.id)}')">删除</button>
+@@@ END
+@@@ RULE U18-photo-render-safe-img
+@@@ FROM
+          <img src="${p.img}" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block" alt="错题照片">
+@@@ TO
+          ${R.safeImg(p.img)?`<img src="${R.safeImg(p.img)}" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block" alt="错题照片">`:`<div class="center-empty" style="padding:16px;background:var(--card-alt);border-radius:10px">照片原图未包含在备份中<br><span style="font-size:12px">可重新拍照录入</span></div>`}
+@@@ END
+@@@ RULE U19-photo-organize-safe-id
+@@@ FROM
+          ${p.ai?`<div class="reveal-panel" style="margin-top:10px">
+@@@ TO
+          ${p.ai&&p.ai.summary?`<div class="reveal-panel" style="margin-top:10px">
+@@@ END
+@@@ RULE U20-photo-organize-button-id
+@@@ FROM
+`:`<button class="btn sm primary" style="width:100%;margin-top:9px" onclick="App.organizePhoto('${p.id}')">🤖 AI 整理并规划</button>`}
+@@@ TO
+`:`<button class="btn sm primary" style="width:100%;margin-top:9px" onclick="App.organizePhoto('${esc(p.id)}')">🤖 AI 整理并规划</button>`}
+@@@ END
+@@@ RULE U21-mistakes-dead-code-and-striptex
+@@@ FROM
+    const mis=E.getMistakeSummary();
+    const s=S.getState?.()||{};
+    const all=mis.all;
+@@@ TO
+    const mis=E.getMistakeSummary();
+    const all=mis.all;
+@@@ END
+@@@ RULE U22-mistakes-list-striptex
+@@@ FROM
+            <div class="row-title">${esc(q.stem.slice(0,28))}…</div><div class="row-sub">错因：${esc(m.cause||"未标注")} · ${m.dueAt<=Date.now()?"已到期复习":"下次 "+new Date(m.dueAt).toLocaleDateString("zh-CN")}</div></div><span class="chev">›</span></div>`;
+@@@ TO
+            <div class="row-title">${esc(R.stripTex(q.stem).slice(0,28))}…</div><div class="row-sub">错因：${esc(m.cause||"未标注")} · ${m.dueAt<=Date.now()?"已到期复习":"下次 "+new Date(m.dueAt).toLocaleDateString("zh-CN")}</div></div><span class="chev">›</span></div>`;
+@@@ END
+@@@ RULE U23-renderSession-rebuild
+@@@ FROM
+  function renderSession(){
+    const ss=UI.session, q=ss.qs[ss.idx];
+    if(!q) return `<div class="card">题目加载失败</div>`;
+    const ans=ss.answers[q.id]||{};
+    const total=ss.qs.length, pct=Math.round((ss.idx)/total*100);
+    const isMulti=q.type==="multi";
+    const isEssay=q.type==="experiment"||q.type==="calculation";
+    const letterHtml=(q.opts||[]).map((o,i)=>{
+      const L="ABCD"[i];
+      const sel=(isMulti?(ans.picked||[]).includes(L):ans.picked===L);
+      let cls=sel?"sel":"";
+      if(ans.done){
+        const correct=(q.ans||"").includes(L);
+        if(correct) cls="correct"; else if(sel) cls="wrong";
+      }
+      return `<div class="opt-item ${cls}" onclick="App.pick('${L}')"><span class="letter">${L}</span><span>${esc(o)}</span></div>`;
+    }).join("");
+    let reveal="";
+    if(isEssay){
+      reveal=`<div class="reveal-panel" style="background:var(--card-alt)">
+        <div style="font-weight:750;margin-bottom:6px">📖 参考答案与解析</div>
+        <div style="line-height:1.75">${rmt(q.exp)}</div>
+        <div class="mini-note" style="margin-top:8px">对照评分：自评得分率</div>
+        <div class="cause-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip ${ans.rate===r?"on":""}" onclick="App.setEssayRate(${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+      </div>`;
+    }
+    if(ans.done && !isEssay){
+
+      const ok=ans.correct;
+      reveal=`<div class="reveal-panel ${ok?"ok":"err"}">
+        <div style="font-weight:750;margin-bottom:5px">${ok?"✅ 回答正确":"❌ 回答错误"} · 正确答案：<b>${esc(q.ans)}</b></div>
+        <div style="line-height:1.7">${rmt(q.exp)}</div>
+        ${ok?"":`<div style="margin-top:9px;font-size:12.5px;color:var(--muted)">选择错因（用于错题分析与复习调度）：</div>
+          <div class="cause-chips">${D.causes.map(c=>`<span class="cause-chip ${ans.cause===c?"on":""}" onclick="App.setCause('${esc(c)}')">${esc(c)}</span>`).join("")}</div>`}
+      </div>`;
+    }
+    return `<div class="card" style="padding:11px 13px">
+        <div class="q-head"><span>${esc(ss.title)}</span><span class="mono">${ss.idx+1} / ${total}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div class="card">
+        <div class="q-head"><span class="tag pri">${isMulti?"多选题":"单选题"}</span><span>难度 ${"★".repeat(q.d)} · ${esc(q.src)}</span></div>
+        <div class="q-stem">${rmt(q.stem)}</div>
+        ${letterHtml}
+        <div class="reveal-panel" style="background:var(--card-alt);border-style:dashed;color:var(--muted);font-size:12.5px">
+          关联考点：${(q.k||[]).map(id=>esc(E.getKp(id)?.t||id)).join("、")} · ${isMulti?"可多选，选完点提交":"单选直接判定"}
+        </div>
+        ${reveal}
+        ${isEssay?`<div style="margin-top:10px"><button class="btn sm" style="width:100%" onclick="App.openAiExplain('${q.id}')">🤖 让 AI 按高考标准批改并讲解</button></div>`:ans.done?`<div style="margin-top:10px"><button class="btn sm" style="width:100%" onclick="App.openAiExplain('${q.id}')">🤖 让 AI 深度讲解这道题</button></div>`:""}
+      </div>
+      <div class="btn-row" style="margin-bottom:12px">
+        <button class="btn" onclick="App.prevQ()" ${ss.idx===0?"disabled":""}>‹ 上一题</button>
+        ${isEssay?`<button class="btn primary" onclick="App.showEssayAnswer()">查看参考答案</button>`:!ans.done?`<button class="btn primary" onclick="App.submitAnswer()">提交答案</button>`:`<button class="btn ok" onclick="App.nextQ()">${ss.idx===total-1?"完成练习":"下一题 ›"}</button>`}
+        <button class="btn ghost" onclick="App.exitSession()">退出</button>
+      </div>`;
+  }
+@@@ TO
+  function renderSession(){
+    const ss=UI.session, q=ss.qs[ss.idx];
+    if(!q) return `<div class="card">题目加载失败</div>`;
+    const ans=ss.answers[q.id]||{};
+    const total=ss.qs.length, pct=Math.round((ss.idx)/total*100);
+    const isMulti=q.type==="multi";
+    const isEssay=q.type==="experiment"||q.type==="calculation";
+    const LETTERS="ABCDEFG";
+    const typeName=({single:"单选题",multi:"多选题",experiment:"实验题",calculation:"计算题"})[q.type]||"练习题";
+    const letterHtml=(q.opts||[]).map((o,i)=>{
+      const L=LETTERS[i]||String(i+1);       // 支持 5 选项（R019 答案含 E），不再出现 undefined
+      const sel=(isMulti?(ans.picked||[]).includes(L):ans.picked===L);
+      let cls=sel?"sel":"";
+      if(ans.done&&!isEssay){
+        const correct=(q.ans||"").includes(L);
+        if(correct) cls="correct"; else if(sel) cls="wrong";
+      }
+      return `<div class="opt-item ${cls}" onclick="App.pick('${L}')"><span class="letter">${L}</span><span>${rmt(o)}</span></div>`;
+    }).join("");
+    let reveal="";
+    if(isEssay){
+      // 参考答案只在学生提交作答之后出现，避免一进题就泄题
+      if(ans.revealed){
+        reveal=`<div class="reveal-panel" style="background:var(--card-alt)">
+          <div style="font-weight:750;margin-bottom:6px">📖 参考答案与评分要点</div>
+          <div style="line-height:1.75">${rmt(q.exp)}</div>
+          <div class="mini-note" style="margin-top:8px">对照评分标准自评得分率（写入掌握度与复习调度）：</div>
+          <div class="cause-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip ${ans.rate===r?"on":""}" onclick="App.setEssayRate(${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+        </div>`;
+      }
+    }else if(ans.done){
+      const ok=ans.correct;
+      reveal=`<div class="reveal-panel ${ok?"ok":"err"}">
+        <div style="font-weight:750;margin-bottom:5px">${ok?"✅ 回答正确":"❌ 回答错误"} · 正确答案：<b>${esc(q.ans)}</b></div>
+        <div style="line-height:1.7">${rmt(q.exp)}</div>
+        ${ok?"":`<div style="margin-top:9px;font-size:12.5px;color:var(--muted)">选择错因（用于错题分析与复习调度）：</div>
+          <div class="cause-chips">${D.causes.map(c=>`<span class="cause-chip ${ans.cause===c?"on":""}" onclick="App.setCause('${esc(c)}')">${esc(c)}</span>`).join("")}</div>`}
+      </div>`;
+    }
+    const essayBox=isEssay?`<div style="margin-top:10px">
+        <div class="exp-label" style="margin-bottom:5px">✍️ 我的解答（先独立完成，再对照答案）</div>
+        <textarea id="essay-answer" rows="4" placeholder="写出解题过程、公式与结果；可留空直接查看参考答案" oninput="App.setEssayAnswer(this.value)">${esc(ans.myAnswer||"")}</textarea>
+      </div>`:"";
+    const nav=isEssay
+      ? `${!ans.revealed?`<button class="btn primary" onclick="App.submitEssay()">提交解答并查看参考答案</button>`:""}${ans.done?`<button class="btn ok" onclick="App.nextQ()">${ss.idx===total-1?"完成练习":"下一题 ›"}</button>`:""}`
+      : (!ans.done?`<button class="btn primary" onclick="App.submitAnswer()">提交答案</button>`:`<button class="btn ok" onclick="App.nextQ()">${ss.idx===total-1?"完成练习":"下一题 ›"}</button>`);
+    const aiBtn=isEssay
+      ? (ans.revealed?`<div style="margin-top:10px"><button class="btn sm" style="width:100%" onclick="App.openAiExplain('${q.id}')">🤖 让 AI 按高考标准批改并讲解</button></div>`:"")
+      : (ans.done?`<div style="margin-top:10px"><button class="btn sm" style="width:100%" onclick="App.openAiExplain('${q.id}')">🤖 让 AI 深度讲解这道题</button></div>`:"");
+    return `<div class="card" style="padding:11px 13px">
+        <div class="q-head"><span>${esc(ss.title)}</span><span class="mono">${ss.idx+1} / ${total}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div class="card">
+        <div class="q-head"><span class="tag pri">${typeName}</span><span>难度 ${"★".repeat(q.d)} · ${esc(q.src)}</span></div>
+        <div class="q-stem">${rmt(q.stem)}</div>
+        ${letterHtml}
+        ${essayBox}
+        <div class="reveal-panel" style="background:var(--card-alt);border-style:dashed;color:var(--muted);font-size:12.5px">
+          关联考点：${(q.k||[]).map(id=>esc((E.getKp(id)||{}).t||id)).join("、")} · ${isMulti?"可多选，选完点提交":isEssay?"主观题：独立作答后对照评分":"单选直接判定"}
+        </div>
+        ${reveal}
+        ${aiBtn}
+      </div>
+      <div class="btn-row" style="margin-bottom:12px">
+        <button class="btn" onclick="App.prevQ()" ${ss.idx===0?"disabled":""}>‹ 上一题</button>
+        ${nav}
+        <button class="btn ghost" onclick="App.exitSession()">退出</button>
+      </div>`;
+  }
+@@@ END
+@@@ RULE U24-finishSession-guard
+@@@ FROM
+  function finishSession(){
+    const ss=UI.session; if(!ss) return;
+    let correctN=0;
+    for(const q of ss.qs){ const a=ss.answers[q.id]; if(a&&a.correct) correctN++; }
+    const total=ss.qs.length, score=Math.round(correctN/total*100);
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,correct:correctN,score};
+    sessionStorage.setItem("phys_last_result",JSON.stringify(rec));
+    toast(`练习完成：答对 ${correctN}/${total}（${score}分）`,3200);
+    UI.session=null; UI.tab="me"; renderView("view-fade");
+  }
+@@@ TO
+  function finishSession(){
+    const ss=UI.session; if(!ss) return;
+    let correctN=0;
+    for(const q of ss.qs){ const a=ss.answers[q.id]; if(a&&a.correct) correctN++; }
+    const total=ss.qs.length, score=total?Math.round(correctN/total*100):0;
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,correct:correctN,score};
+    try{ sessionStorage.setItem("phys_last_result",JSON.stringify(rec)); }catch(_){}
+    toast(`练习完成：答对 ${correctN}/${total}（${score}分）`,3200);
+    UI.session=null; UI.tab="me"; renderView("view-fade");
+  }
+@@@ END
+@@@ RULE U25-renderMe-sessionStorage-guard
+@@@ FROM
+    const last=JSON.parse(sessionStorage.getItem("phys_last_result")||"null");
+@@@ TO
+    let last=null; try{ last=JSON.parse(sessionStorage.getItem("phys_last_result")||"null"); }catch(_){ last=null; }
+    if(!last||typeof last!=="object") last=null;
+@@@ END
+@@@ RULE U26-renderMe-backup-copy
+@@@ FROM
+        <div class="mini-note">备份包含做题记录、错题与进度。拍照错题图片较大，不纳入 JSON 备份，请单独保存原图。API Key 不会写入备份。</div>
+@@@ TO
+        <div class="mini-note">备份包含做题记录、错题与进度；拍照错题保留文字与 AI 整理结果，但不含照片原图（体积较大）。API Key 不会写入备份。</div>
+@@@ END
+@@@ RULE U27-sheet-aiBuf-escape
+@@@ COUNT -1
+@@@ FROM
+${UI.aiBuf||""}<span class="ai-dots"><i></i><i></i><i></i></span>
+@@@ TO
+${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span>
+@@@ END
+@@@ RULE U28-sheet-kp-points-math
+@@@ FROM
+        ${k.p.map((p,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px"><b style="color:var(--primary)">${i+1}.</b> ${esc(p)}</div>`).join("")}
+@@@ TO
+        ${k.p.map((p,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px"><b style="color:var(--primary)">${i+1}.</b> ${rmt(p)}</div>`).join("")}
+@@@ END
+@@@ RULE U29-sheet-deepreview-striptex
+@@@ FROM
+        ${related.map(q=>`<div class="card card-interactive cv-card" style="padding:10px;margin:6px 0" onclick="App.closeSheet();App.startSingle('${q.id}')"><div style="font-size:13px">${esc(q.stem.slice(0,60))}${q.stem.length>60?"…":""}</div><div class="mini-note">${esc(q.src)} · ${"★".repeat(q.d)}</div></div>`).join("")||`<div class="mini-note">题库中暂无该考点题目</div>`}
+@@@ TO
+        ${related.map(q=>`<div class="card card-interactive cv-card" style="padding:10px;margin:6px 0" onclick="App.closeSheet();App.startSingle('${q.id}')"><div style="font-size:13px">${esc(R.stripTex(q.stem).slice(0,60))}${R.stripTex(q.stem).length>60?"…":""}</div><div class="mini-note">${esc(q.src)} · ${"★".repeat(q.d)}</div></div>`).join("")||`<div class="mini-note">题库中暂无该考点题目</div>`}
+@@@ END
+@@@ RULE U30-photoadd-no-forced-capture
+@@@ FROM
+        <input type="file" id="photo-file" accept="image/*" capture="environment" onchange="App.previewPhoto(event)" style="margin-bottom:10px">
+@@@ TO
+        <input type="file" id="photo-file" accept="image/*" onchange="App.previewPhoto(event)" style="margin-bottom:10px">
+@@@ END
+@@@ RULE U31-photoorganize-safe-img
+@@@ FROM
+        <img src="${p?p.img:""}" style="width:100%;border-radius:10px;margin:8px 0;max-height:220px;object-fit:contain">
+@@@ TO
+        ${p&&R.safeImg(p.img)?`<img src="${R.safeImg(p.img)}" style="width:100%;border-radius:10px;margin:8px 0;max-height:220px;object-fit:contain">`:""}
+@@@ END
+@@@ RULE U32-aiconfig-key-input
+@@@ FROM
+        <div style="margin:8px 0"><b>API Key</b><input type="text" id="ai-key" placeholder="sk-..." value="${st.aiKey?"••••••••"+st.aiKey.slice(-4):""}"></div>
+        <div class="mini-note" style="margin:6px 0">留空且已配置时表示保持原密钥不变。</div>
+@@@ TO
+        <div style="margin:8px 0"><b>API Key</b><input type="password" id="ai-key" autocomplete="off" placeholder="${st.aiKey?"已配置，留空保持不变":"sk-..."}" value=""></div>
+        <div class="mini-note" style="margin:6px 0">密钥不会回显；留空表示保持当前密钥不变。</div>
+@@@ END
+@@@ RULE U33-sheet-backup-copy
+@@@ FROM
+        <div class="mini-note">备份不含任何隐私信息或密钥。</div></div>`;
+@@@ TO
+        <div class="mini-note">备份不含照片原图与 API Key；学习记录仅保存在你自己的文件中。</div></div>`;
+@@@ END
+@@@ RULE U34-onBack-rebuild
+@@@ FROM
+    onBack(){
+      global.__backHandled=true;
+      if(UI.sheet){ UI.sheet=null; renderSheet(); return 'handled'; }
+      if(UI.session){ UI.session=null; renderView('pop-back'); return 'handled'; }
+      if(UI.tab==='textbook'&&UI.tb.mode!=='shelf'){ UI.tb.mode='shelf'; renderView('pop-back'); return 'handled'; }
+      if(UI.tab==='lab'&&UI.lab.mode!=='list'){ UI.lab.mode='list'; renderView('pop-back'); return 'handled'; }
+      if(UI.tab!=='home'){ UI.tab='home'; renderView('view-fade'); return 'handled'; }
+      // 首页：主动通知原生退出（浏览器环境则提示）
+      if(global.PhysNative&&global.PhysNative.exitApp){ global.PhysNative.exitApp(); return 'exit'; }
+      toast("再按一次返回键退出");
+      return 'exit';
+    },
+@@@ TO
+    onBack(){
+      // 每次进入都先复位，避免旧版「标志永远为 true 导致再也退不出」的问题
+      global.__backHandled=false;
+      const done=v=>{ global.__backHandled=true; return v; };
+      if(UI.sheet){ App.closeSheet(); return done('handled'); }
+      if(UI.session){ if(confirm("退出当前练习？进度将不保存。")){ UI.session=null; renderView('pop-back'); } return done('handled'); }
+      if(UI.tab==='textbook'&&UI.tb.mode!=='shelf'){ UI.tb.mode='shelf'; renderView('pop-back'); return done('handled'); }
+      if(UI.tab==='lab'&&UI.lab.mode!=='list'){ UI.lab.mode='list'; renderView('pop-back'); return done('handled'); }
+      if(UI.tab!=='home'){ UI.tab='home'; renderView('view-fade'); return done('handled'); }
+      // 首页：2 秒内连按两次才真正退出（由原生层读取返回值执行 finish）
+      const now=Date.now();
+      if(now-(UI.lastBackAt||0)<2000) return done('exit');
+      UI.lastBackAt=now; toast("再按一次返回键退出"); return done('handled');
+    },
+@@@ END
+@@@ RULE U35-switchTab-close-sheet
+@@@ FROM
+    switchTab(tab){
+      if(UI.session){ if(!confirm("退出当前练习？进度将不保存。")) return; UI.session=null; }
+      UI.tab=tab;
+@@@ TO
+    switchTab(tab){
+      if(UI.session){ if(!confirm("退出当前练习？进度将不保存。")) return; UI.session=null; }
+      if(UI.sheet) App.closeSheet();
+      UI.tab=tab;
+@@@ END
+@@@ RULE U36-toggleFormulaMask-persist
+@@@ FROM
+    toggleFormulaMask(){ UI.hideFormula=!UI.hideFormula; renderView("none"); },
+@@@ TO
+    toggleFormulaMask(){ S.setSetting("eqMask",!S.getSettingsSync().eqMask).then(()=>renderView("none")); },
+@@@ END
+@@@ RULE U37-closeSheet-cancel-ai
+@@@ FROM
+    closeSheet(){ UI.sheet=null; renderSheet(); },
+@@@ TO
+    closeSheet(){ UI.sheet=null; if(global.PhysAI&&global.PhysAI.cancel) global.PhysAI.cancel(); renderSheet(); },
+@@@ END
+@@@ RULE U38-previewPhoto-safe-img
+@@@ FROM
+        if(slot) slot.innerHTML=`<img src="${d}" style="width:100%;border-radius:10px;border:1px solid var(--border)">`;
+@@@ TO
+        if(slot) slot.innerHTML=R.safeImg(d)?`<img src="${R.safeImg(d)}" style="width:100%;border-radius:10px;border:1px solid var(--border)">`:"";
+@@@ END
+@@@ RULE U39-savePhoto-tier-notice
+@@@ FROM
+      S.addPhotoMistakeFromData(UI.photoData,t).then(()=>{
+        toast("错题已保存到本机"); UI.sheet=null; UI.tab="mistakes"; renderView("view-fade");
+      }).catch(err=>toast(err.message));
+@@@ TO
+      S.addPhotoMistakeFromData(UI.photoData,t).then(()=>{
+        toast(S.tier&&S.tier()==="mem"?"⚠️ 本机存储不可用，仅暂存内存，重启会丢失":"错题已保存到本机");
+        App.closeSheet(); UI.tab="mistakes"; renderView("view-fade");
+      }).catch(err=>toast(err.message));
+@@@ END
+@@@ RULE U40-saveAiConfig-key-and-notice
+@@@ FROM
+      const keyRaw=g("ai-key"); const key=keyRaw.indexOf("••••")===0?st.aiKey:keyRaw;
+      S.setSetting("aiUrl",url); S.setSetting("aiModel",model); S.setSetting("aiKey",key);
+      toast("AI 配置已保存到本机");
+@@@ TO
+      const keyRaw=g("ai-key"); const key=keyRaw?keyRaw:st.aiKey;   // 留空保持原值，不再用掩码哨兵误判
+      S.setSetting("aiUrl",url); S.setSetting("aiModel",model); S.setSetting("aiKey",key);
+      toast(S.tier&&S.tier()==="mem"?"⚠️ 仅暂存内存，重启会丢失":"AI 配置已保存到本机");
+@@@ END
+@@@ RULE U41-followup-seed
+@@@ FROM
+      if(!UI.aiHist) UI.aiHist=[];
+      UI.aiHist.push({role:"user",content:v2});
+      streamAi(UI.aiHist);
+@@@ TO
+      if(!UI.aiHist) UI.aiHist=[];
+      UI.aiHist.push({role:"user",content:v2});
+      streamAi(UI.aiHist,null,UI.aiBuf);
+@@@ END
+@@@ RULE U42-aiFollowup-seed
+@@@ FROM
+      const el=document.getElementById("ai-follow"); const v=(el&&el.value||"").trim(); if(!v) return;
+      if(el) el.value="";
+      UI.aiHist.push({role:"user",content:v});
+      UI.aiBuf+="\n\n---\n**🙋 追问：**"+v+"\n\n";
+      const out=document.getElementById("ai-out"); if(out) out.innerHTML=renderMd(UI.aiBuf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+      streamAi(UI.aiHist);
+@@@ TO
+      const el=document.getElementById("ai-follow"); const v=(el&&el.value||"").trim(); if(!v) return;
+      if(el) el.value="";
+      if(!UI.aiHist) UI.aiHist=[];
+      UI.aiHist.push({role:"user",content:v});
+      UI.aiBuf+="\n\n---\n**🙋 追问：**"+v+"\n\n";
+      const out=document.getElementById("ai-out"); if(out) out.innerHTML=renderMd(UI.aiBuf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+      streamAi(UI.aiHist,null,UI.aiBuf);
+@@@ END
+@@@ RULE U43-openAiExplain-essay-aware
+@@@ FROM
+    openAiExplain(qid){
+      if(!App.aiReady()) return;
+      const q=E.getQuestion(qid); if(!q) return;
+      UI.aiQid=qid; UI.aiBuf="";
+      UI.sheet={type:"aiexplain"}; renderSheet();
+      const msgs=[{role:"system",content:"你是一位资深高中物理教研员。用中文讲解题目：先给解题思路与用到规律，再逐步推导，最后点出易错点与同类题方法。语言精炼、条理清晰，用 Markdown 小标题与列表。"},
+        {role:"user",content:"题目："+q.stem+"\n选项："+(q.opts||[]).map((o,i)=>"ABCD"[i]+". "+o).join("\n")+"\n正确答案："+q.ans+"\n参考解析："+q.exp+"\n考点："+(q.k||[]).map(id=>E.getKp(id)?.t||id).join("、")}];
+      UI.aiHist=msgs;
+      streamAi(msgs);
+    },
+@@@ TO
+    openAiExplain(qid){
+      if(!App.aiReady()) return;
+      const q=E.getQuestion(qid); if(!q) return;
+      const isEssay=q.type==="experiment"||q.type==="calculation";
+      const ss=UI.session; const my=(ss&&ss.answers[qid]&&ss.answers[qid].myAnswer)||"";
+      UI.aiQid=qid; UI.aiBuf="";
+      UI.sheet={type:"aiexplain"}; renderSheet();
+      const LETTERS="ABCDEFG";
+      const opts=(q.opts||[]).map((o,i)=>(LETTERS[i]||String(i+1))+". "+o).join("\n");
+      const kps=(q.k||[]).map(id=>(E.getKp(id)||{}).t||id).join("、");
+      let msgs;
+      if(isEssay){
+        // 主观题：把学生自己的解答交给 AI 按高考评分标准批改，而不是只讲一遍标准答案
+        msgs=[{role:"system",content:"你是高考物理阅卷组长。请严格按高考评分标准批改学生的主观题作答：逐条列出得分点与失分点，给出应得分数与满分，再给出规范解答与同类题通用方法。用中文 Markdown，先结论后理由。"},
+          {role:"user",content:"题目："+q.stem+"\n参考答案与评分要点："+q.exp+"\n\n【学生作答】\n"+(my||"（学生未提交书面解答，请改为讲解规范解法与得分点）")+"\n\n考点："+kps+"\n请批改并讲解。"}];
+      }else{
+        msgs=[{role:"system",content:"你是一位资深高中物理教研员。用中文讲解题目：先给解题思路与用到规律，再逐步推导，最后点出易错点与同类题方法。语言精炼、条理清晰，用 Markdown 小标题与列表。"},
+          {role:"user",content:"题目："+q.stem+"\n选项："+opts+"\n正确答案："+q.ans+"\n参考解析："+q.exp+"\n考点："+kps}];
+      }
+      UI.aiHist=msgs;
+      streamAi(msgs);
+    },
+@@@ END
+@@@ RULE U44-startSession-entries-guard
+@@@ FROM
+    startFiltered(){ const qs=E.filterQuestions(UI.prac.filter).slice(0,15); startSession(E.buildQueue(qs.map(q=>q.id)),"筛选练习"); },
+    startDiagnostic(){ startSession(E.buildQueue(D.questions.slice(0,20).map(q=>q.id)),"全科摸底诊断"); },
+    startGap(){ const rpt=E.computeMastery(); const ids=rpt.gapList.slice(0,12).flatMap(g=>E.filterQuestions({kpId:g.id}).map(q=>q.id));
+      startSession(E.buildQueue([...new Set(ids)]),"漏洞优先特训"); },
+    startKpPractice(id){ const ids=E.filterQuestions({kpId:id}).map(q=>q.id); startSession(E.buildQueue(ids),E.getKp(id)?.t||"考点练习"); },
+    startUnitPractice(id){ const ids=E.filterQuestions({unitId:id}).map(q=>q.id); startSession(E.buildQueue(ids),"章节综合练习"); },
+    startDue(){ const mis=E.getMistakeSummary(); const ids=mis.due.map(m=>m.qid); startSession(E.buildQueue(ids),"到期错题复习"); },
+    startMistakesAll(){ const mis=E.getMistakeSummary(); startSession(E.buildQueue(mis.all.map(m=>m.qid)),"全部错题复习"); },
+    startMock(){ startSession(E.buildMockPaper(10),"模拟卷 · 10 题"); },
+    startSingle(id){ startSession([E.getQuestion(id)],"单题精练"); },
+@@@ TO
+    startFiltered(){ const qs=E.filterQuestions(UI.prac.filter).slice(0,15); if(!qs.length){ toast("没有符合筛选条件的题目，请放宽条件"); return; } startSession(E.buildQueue(qs.map(q=>q.id)),"筛选练习"); },
+    // 全科诊断：按册均衡抽题，避免只考到前 20 题（旧实现全是第一册开头）
+    startDiagnostic(){ const per=Math.max(2,Math.ceil(20/D.books.length)); const ids=[];
+      for(const b of D.books){ const pool=E.filterQuestions({bookId:b.id}); for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)),t=pool[i];pool[i]=pool[j];pool[j]=t; } ids.push(...pool.slice(0,per).map(q=>q.id)); }
+      startSession(E.buildQueue(ids.slice(0,20)),"全科摸底诊断"); },
+    startGap(){ const rpt=E.computeMastery(); const ids=[];
+      rpt.gapList.slice(0,12).forEach(g=>E.filterQuestions({kpId:g.id}).forEach(q=>ids.push(q.id)));
+      if(!ids.length){ toast("暂无漏洞记录，先做【全科摸底诊断】"); return; }
+      startSession(E.buildQueue(Array.from(new Set(ids))),"漏洞优先特训"); },
+    startKpPractice(id){ const ids=E.filterQuestions({kpId:id}).map(q=>q.id); if(!ids.length){ toast("该考点暂无题目，可先看要点或问 AI 老师"); return; } startSession(E.buildQueue(ids),(E.getKp(id)||{}).t||"考点练习"); },
+    startUnitPractice(id){ const ids=E.filterQuestions({unitId:id}).map(q=>q.id); if(!ids.length){ toast("本章暂无题目"); return; } startSession(E.buildQueue(ids),"章节综合练习"); },
+    startDue(){ const mis=E.getMistakeSummary(); if(!mis.due.length){ toast("当前没有到期错题"); return; } startSession(E.buildQueue(mis.due.map(m=>m.qid)),"到期错题复习"); },
+    startMistakesAll(){ const mis=E.getMistakeSummary(); if(!mis.all.length){ toast("错题本还是空的"); return; } startSession(E.buildQueue(mis.all.map(m=>m.qid)),"全部错题复习"); },
+    startMock(){ startSession(E.buildMockPaper(10),"模拟卷 · 10 题"); },
+    startSingle(id){ const q=E.getQuestion(id); if(!q){ toast("题目不存在"); return; } startSession([q],"单题精练"); },
+@@@ END
+@@@ RULE U45-essay-handlers
+@@@ FROM
+    showEssayAnswer(){
+      const ss=UI.session; if(!ss)return; const q=ss.qs[ss.idx];
+      ss.answers[q.id]={...(ss.answers[q.id]||{}),shown:true};
+      renderView("none");
+    },
+    setEssayRate(r){
+      const ss=UI.session; if(!ss)return; const q=ss.qs[ss.idx];
+      const a={...(ss.answers[q.id]||{}),rate:r,done:true,correct:r>=0.85};
+      ss.answers[q.id]=a;
+      S.recordAttempt(q,a,r>=0.85,r>=0.85?"":"表述不规范");
+      E.scheduleReview(q.id,"0",r>=0.85,"");
+      renderView("none"); toast("已记录自评："+Math.round(r*100)+"%");
+    },
+@@@ TO
+    showEssayAnswer(){ App.submitEssay(); },   // 兼容旧入口
+    setEssayAnswer(v){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx];
+      ss.answers[q.id]=Object.assign({},ss.answers[q.id],{myAnswer:String(v||"").slice(0,4000)});
+    },
+    submitEssay(){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx], ta=document.getElementById("essay-answer");
+      const my=(ta&&ta.value)?ta.value.slice(0,4000):((ss.answers[q.id]||{}).myAnswer||"");
+      ss.answers[q.id]=Object.assign({},ss.answers[q.id],{myAnswer:my,revealed:true});
+      renderView("none");
+    },
+    setEssayRate(r){
+      const ss=UI.session; if(!ss)return; const q=ss.qs[ss.idx];
+      const a=Object.assign({},ss.answers[q.id],{rate:r,done:true,correct:r>=0.85});
+      ss.answers[q.id]=a;
+      S.recordAttempt(q,a,r>=0.85,r>=0.85?"":"表述不规范或过程不完整",r);
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范");
+      renderView("none"); toast("已记录自评 "+Math.round(r*100)+"%");
+    },
+@@@ END
+@@@ RULE U46-backup-export-import
+@@@ FROM
+    doExport(){
+      const s=S.getStateSync?S.getStateSync():null;
+      const safe=JSON.parse(JSON.stringify(s||{})); if(safe.settings){ delete safe.settings.aiKey; delete safe.settings.aiUrl; delete safe.settings.aiModel; }
+      const data=JSON.stringify({v:1,ts:Date.now(),state:safe},null,2);
+      const blob=new Blob([data],{type:"application/json"});
+      const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+      a.download="物理工作台备份_"+new Date().toISOString().slice(0,10)+".json"; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast("备份文件已下载");
+    },
+    doCopyBackup(){
+      const s=S.getStateSync?S.getStateSync():null;
+      const safe=JSON.parse(JSON.stringify(s||{})); if(safe.settings){ delete safe.settings.aiKey; delete safe.settings.aiUrl; delete safe.settings.aiModel; }
+      const code=btoa(unescape(encodeURIComponent(JSON.stringify(safe))));
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(code).then(()=>toast("备份码已复制")).catch(()=>toast("复制失败，请手动导出")); }
+      else toast("当前环境不支持剪贴板，请使用下载备份");
+    },
+    doImport(e){
+      const f=e.target.files&&e.target.files[0]; if(!f)return;
+      const r=new FileReader(); r.onload=()=>{
+        try{ const d=JSON.parse(r.result); if(d.state&&d.state.attempts){ S.replaceState(d.state); toast("恢复成功："+d.state.attempts.length+" 条记录"); App.closeSheet(); renderView("none"); } else toast("备份格式不正确"); }
+        catch(err){ toast("文件解析失败"); }
+      }; r.readAsText(f);
+    },
+    doImportCode(){
+      const el=document.getElementById("import-code"); const v=(el&&el.value||"").trim(); if(!v){toast("请先粘贴备份码");return;}
+      try{ const s=JSON.parse(decodeURIComponent(escape(atob(v)))); if(s.attempts){ S.replaceState(s); toast("恢复成功"); App.closeSheet(); renderView("none"); } else toast("备份码格式不正确"); }
+      catch(err){ toast("备份码解析失败"); }
+    }
+@@@ TO
+    // 导出前统一脱敏：密钥不写、照片原图不写（与 UI 文案保持一致，也避免备份膨胀到几十 MB）
+    sanitizeForExport(){
+      const s=S.getStateSync?S.getStateSync():null;
+      const safe=JSON.parse(JSON.stringify(s||{}));
+      if(safe.settings){ delete safe.settings.aiKey; delete safe.settings.aiUrl; delete safe.settings.aiModel; }
+      if(Array.isArray(safe.photoMistakes)) safe.photoMistakes.forEach(p=>{ delete p.img; });
+      return safe;
+    },
+    doExport(){
+      const safe=App.sanitizeForExport();
+      const data=JSON.stringify({v:2,app:"phys-workbench",ts:Date.now(),state:safe},null,2);
+      const blob=new Blob([data],{type:"application/json"});
+      const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+      a.download="物理工作台备份_"+new Date().toISOString().slice(0,10)+".json";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast("备份已生成（不含照片与密钥）");
+    },
+    doCopyBackup(){
+      const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:2,app:"phys-workbench",state:App.sanitizeForExport()}))));
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(code).then(()=>toast("备份码已复制")).catch(()=>toast("复制失败，请手动导出")); }
+      else toast("当前环境不支持剪贴板，请使用下载备份");
+    },
+    doImport(e){
+      const f=e.target.files&&e.target.files[0]; if(!f)return;
+      if(f.size>8*1024*1024){ toast("备份文件过大（上限 8MB）"); e.target.value=""; return; }
+      const r=new FileReader(); r.onerror=()=>toast("文件读取失败");
+      r.onload=()=>{
+        try{
+          const d=JSON.parse(r.result);
+          if(!d||typeof d!=="object"||!d.state||typeof d.state!=="object"||!Array.isArray(d.state.attempts)){ toast("备份格式不正确：缺少学习记录"); return; }
+          if(!S.replaceState(d.state)){ toast("备份内容无效，未做修改"); return; }
+          toast("恢复成功："+S.getStateSync().attempts.length+" 条记录（照片原图需另行保存）");
+          App.closeSheet(); renderView("none");
+        }catch(err){ toast("文件解析失败：不是有效的备份 JSON"); }
+        finally{ e.target.value=""; }
+      }; r.readAsText(f);
+    },
+    doImportCode(){
+      const el=document.getElementById("import-code"); const v=(el&&el.value||"").trim(); if(!v){toast("请先粘贴备份码");return;}
+      if(v.length>8*1024*1024){ toast("备份码过长"); return; }
+      try{
+        const parsed=JSON.parse(decodeURIComponent(escape(atob(v))));
+        const st=(parsed&&parsed.state)?parsed.state:parsed;   // 兼容旧版「纯 state」备份码
+        if(!st||typeof st!=="object"||!Array.isArray(st.attempts)){ toast("备份码格式不正确"); return; }
+        if(!S.replaceState(st)){ toast("备份内容无效，未做修改"); return; }
+        toast("恢复成功"); App.closeSheet(); renderView("none");
+      }catch(err){ toast("备份码解析失败"); }
+    }
+@@@ END
+@@@ RULE U47-init-storage-notice
+@@@ FROM
+  async function init(){
+    try{ await S.getState(); }catch(e){ console.warn("存储初始化失败，使用内存模式",e); }
+    await applyTheme();
+    UI.ready=true;
+    renderView("view-fade");
+  }
+@@@ TO
+  async function init(){
+    try{ await S.getState(); }catch(e){ console.warn("存储初始化失败，使用内存模式",e); }
+    await applyTheme();
+    UI.ready=true;
+    renderView("view-fade");
+    if(S.tier&&S.tier()==="mem") toast("⚠️ 本机存储不可用，数据仅暂存内存，请勿清除应用数据",5000);
+  }
+@@@ END
+@@@ RULE U48-export-native-bridge
+@@@ FROM
+      const data=JSON.stringify({v:2,app:"phys-workbench",ts:Date.now(),state:safe},null,2);
+      const blob=new Blob([data],{type:"application/json"});
+@@@ TO
+      const data=JSON.stringify({v:2,app:"phys-workbench",ts:Date.now(),state:safe},null,2);
+      // APK 内 file:// 页面无法触发 blob: 下载，改走原生桥写入应用文档目录
+      if(global.PhysNative&&global.PhysNative.saveFile){
+        global.PhysNative.saveFile("物理工作台备份_"+new Date().toISOString().slice(0,10)+".json",data);
+        toast("备份已保存到应用文档目录"); return;
+      }
+      const blob=new Blob([data],{type:"application/json"});
+@@@ END
+@@@ RULE U49-copy-native-bridge
+@@@ FROM
+      const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:2,app:"phys-workbench",state:App.sanitizeForExport()}))));
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(code).then(()=>toast("备份码已复制")).catch(()=>toast("复制失败，请手动导出")); }
+      else toast("当前环境不支持剪贴板，请使用下载备份");
+@@@ TO
+      const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:2,app:"phys-workbench",state:App.sanitizeForExport()}))));
+      if(global.PhysNative&&global.PhysNative.copyText){ global.PhysNative.copyText(code); toast("备份码已复制"); return; }
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(code).then(()=>toast("备份码已复制")).catch(()=>toast("复制失败，请手动导出")); }
+      else toast("当前环境不支持剪贴板，请使用下载备份");
+@@@ END

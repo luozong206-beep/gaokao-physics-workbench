@@ -1,0 +1,19 @@
+@@@ RULE MF02-frac-single-char
+@@@ FROM
+            if(cmd==="frac"||cmd==="dfrac"||cmd==="tfrac"){
+              let j=i+1+cmd.length; while(x[j]===" ")j++;
+              let n,j2; [n,j2]=argAt(x,j);
+              let d,j3; [d,j3]=argAt(x,j2);
+              out+="<span class='frac'><span class='num'>"+conv(n)+"</span><span class='den'>"+conv(d)+"</span></span>"; i=j3; continue;
+            }
+@@@ TO
+            if(cmd==="frac"||cmd==="dfrac"||cmd==="tfrac"){
+              let j=i+1+cmd.length; while(x[j]===" ")j++;
+              // 支持 \frac{1}{2} 与 \frac12 两种写法
+              let n,j2;
+              if(x[j]==="{"){ [n,j2]=argAt(x,j); } else { n=x[j]||""; j2=j+1; }
+              let d,j3;
+              if(x[j2]==="{"){ [d,j3]=argAt(x,j2); } else { d=x[j2]||""; j3=j2+1; }
+              out+="<span class='frac'><span class='num'>"+conv(n)+"</span><span class='den'>"+conv(d)+"</span></span>"; i=j3; continue;
+            }
+@@@ END

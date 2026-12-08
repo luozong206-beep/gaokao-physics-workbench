@@ -1,0 +1,176 @@
+@@@ RULE 增加 Unicode 数学符号排版样式
+@@@ FROM
+.tex-root-index{font-size:.58em;line-height:1;transform:translate(1.2em,.15em);position:relative;z-index:1}
+@@@ TO
+.tex-root-index{font-size:.58em;line-height:1;transform:translate(1.2em,.15em);position:relative;z-index:1}
+.mth{font-family:"Times New Roman","Cambria Math",serif;letter-spacing:.01em}
+.mth sup,.mth sub{font-size:.68em;line-height:0;position:relative;vertical-align:baseline}
+.mth sup{top:-.44em}
+.mth sub{bottom:-.2em}
+.mth .tex-sqrt,.mth .tex-frac{vertical-align:middle}
+.mth-nw{white-space:nowrap;display:inline-block}
+.mth .tex-radicand{padding-top:.06em}
+.tex-sqrt .tex-radicand{margin-left:-.13em;padding-left:.16em}
+@@@ END
+
+@@@ RULE 增加 Unicode 数学转换器
+@@@ FROM
+  function renderMathText(s){
+    if(!s) return "";
+    const r=renderLatexInMd(String(s));
+    const extra=[];
+    const put=m=>{ const i=extra.push(texToHtml(m,false))-1; return "\x01BX"+i+"\x02"; };
+@@@ TO
+  // 题干、速查手册、闪卡里大量使用 Unicode 数学写法（√(2h/g)、½gt²、v₀、10⁻¹⁹），
+  // 只交给浏览器显示会缺少根号横线和分式结构。这里把它们升级成与 LaTeX 同源的排版结构。
+  const U_SUP={"⁰":"0","¹":"1","²":"2","³":"3","⁴":"4","⁵":"5","⁶":"6","⁷":"7","⁸":"8","⁹":"9","⁻":"-","⁺":"+","ⁿ":"n","ⁱ":"i"};
+  const U_SUB={"₀":"0","₁":"1","₂":"2","₃":"3","₄":"4","₅":"5","₆":"6","₇":"7","₈":"8","₉":"9","₊":"+","₋":"-","ₓ":"x"};
+  const U_FRAC={"½":["1","2"],"⅓":["1","3"],"⅔":["2","3"],"¼":["1","4"],"¾":["3","4"],"⅕":["1","5"],"⅖":["2","5"],"⅗":["3","5"],"⅘":["4","5"],"⅙":["1","6"],"⅚":["5","6"],"⅛":["1","8"],"⅜":["3","8"],"⅝":["5","8"],"⅞":["7","8"]};
+  const U_TRIG=/[√∛∜½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⁰¹²³⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉]/;
+  function radicalHtml(str){
+    let out="", i=0;
+    while(i<str.length){
+      const ch=str[i];
+      if(ch!=="√"&&ch!=="∛"&&ch!=="∜"){ out+=ch; i++; continue; }
+      const idx=ch==="∛"?"3":(ch==="∜"?"4":"");
+      i++;
+      while(str[i]===" "||str[i]==="\u00a0") i++;
+      let body=null;
+      if(str[i]==="("){
+        let depth=1,j=i+1;
+        while(j<str.length){ if(str[j]==="(") depth++; else if(str[j]===")"){ depth--; if(depth===0) break; } j++; }
+        if(depth===0){ body=str.slice(i+1,j); i=j+1; }
+      }else{
+        const m=/^[A-Za-z0-9]+/.exec(str.slice(i));
+        if(m){ body=m[0]; i+=m[0].length; }
+      }
+      // 根号内若已嵌入渲染结果（占位符），说明结构复杂，保持原样避免错位
+      if(body===null||body.indexOf("\x01")>=0){ out+=ch; continue; }
+      out+='<span class="tex-sqrt">'+(idx?'<span class="tex-root-index">'+idx+'</span>':"")+
+        '<span class="tex-radical">√</span><span class="tex-radicand">'+radicalHtml(body)+'</span></span>';
+    }
+    return out;
+  }
+  function unicodeMathHtml(str){
+    let h=str;
+    h=h.replace(/([A-Za-z0-9)\]}α-ωΑ-Ω]+)([₀₁₂₃₄₅₆₇₈₉₊₋ₓ]+)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ]+)/g,(m,b,sb,sp)=>{
+      let rs="",rp=""; for(const c of sb) rs+=U_SUB[c]!==undefined?U_SUB[c]:"";
+      for(const c of sp) rp+=U_SUP[c]!==undefined?U_SUP[c]:"";
+      return b+"<sub>"+rs+"</sub><sup>"+rp+"</sup>";
+    });
+    h=h.replace(/([A-Za-z0-9)\]}α-ωΑ-Ω]+)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ]+)/g,(m,b,run)=>{
+      let r=""; for(const c of run) r+=U_SUP[c]!==undefined?U_SUP[c]:"";
+      return b+"<sup>"+r+"</sup>";
+    });
+    h=h.replace(/([A-Za-z0-9)\]}α-ωΑ-Ω]+)([₀₁₂₃₄₅₆₇₈₉₊₋ₓ]+)/g,(m,b,run)=>{
+      let r=""; for(const c of run) r+=U_SUB[c]!==undefined?U_SUB[c]:"";
+      return b+"<sub>"+r+"</sub>";
+    });
+    h=h.replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/g,c=>{
+      const f=U_FRAC[c];
+      return '<span class="tex-frac"><span class="tex-num">'+f[0]+'</span><span class="tex-den">'+f[1]+'</span></span>';
+    });
+    h=radicalHtml(h);
+    // 短公式整段不拆行，避免「x=v₀」与后面的根式被拆到两行；长公式仍允许换行防溢出
+    return h===str?str:'<span class="mth'+(str.length<=24?" mth-nw":"")+'">'+h+'</span>';
+  }
+  function renderMathText(s){
+    if(!s) return "";
+    const r=renderLatexInMd(String(s));
+    const extra=[];
+    const put=m=>{ const i=extra.push(texToHtml(m,false))-1; return "\x01BX"+i+"\x02"; };
+    const putHtml=h=>{ const i=extra.push(h)-1; return "\x01BX"+i+"\x02"; };
+@@@ END
+
+@@@ RULE 渲染前升级 Unicode 数学片段
+@@@ FROM
+    let html=esc(guarded).replace(/\n+/g,"<br>");
+    html=html.replace(/\x01BX(\d+)\x02/g,(_,i)=>extra[Number(i)]||"");
+    return r.restore(html);
+@@@ TO
+    // ③ Unicode 数学写法（√(2h/g)、½gt²、v₀…）先渲染成结构，再整体转义，
+    //    以汉字与中文标点为界切分，避免把说明文字也当成公式。
+    // 先按已渲染公式的占位符切开，避免把 \x01BXn\x02 包进新的行内公式里导致占位符失效
+    guarded=guarded.split(/(\x01BX\d+\x02)/).map(part=>{
+      if(!part||part.charCodeAt(0)===1) return part;
+      return part.split(/([\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef])/).map(seg=>{
+        if(!seg||/[\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef]/.test(seg)) return seg;
+        const mm=/^(\s*)([\s\S]*?)(\s*)$/.exec(seg);
+        const core=mm?mm[2]:seg;
+        if(!core||!U_TRIG.test(core)||core.indexOf("\\")>=0||core.indexOf("`")>=0||core.indexOf("\x01")>=0) return seg;
+        const h=unicodeMathHtml(core);
+        return h===core?seg:(mm[1]+putHtml(h)+mm[3]);
+      }).join("");
+    }).join("");
+    let html=esc(guarded).replace(/\n+/g,"<br>");
+    html=html.replace(/\x01BX(\d+)\x02/g,(_,i)=>extra[Number(i)]||"");
+    return r.restore(html);
+@@@ END
+
+@@@ RULE 闪卡正反面使用公式渲染
+@@@ FROM
+          <div class="flashcard-face"><div style="font-size:12px;color:var(--muted)">问题</div><div style="font-size:18px;font-weight:750;margin-top:12px">${esc(it.q)}</div></div>
+          <div class="flashcard-face back"><div style="font-size:12px;color:var(--muted)">答案</div><div style="font-size:15px;margin-top:12px;line-height:1.7">${esc(it.a)}</div></div>
+@@@ TO
+          <div class="flashcard-face"><div style="font-size:12px;color:var(--muted)">问题</div><div style="font-size:18px;font-weight:750;margin-top:12px;line-height:1.65">${rmt(it.q)}</div></div>
+          <div class="flashcard-face back"><div style="font-size:12px;color:var(--muted)">答案</div><div style="font-size:15px;margin-top:12px;line-height:1.9">${rmt(it.a)}</div></div>
+@@@ END
+
+@@@ RULE AI 输出也升级 Unicode 公式
+@@@ FROM
+  function renderMd(md){
+    if(!md) return "";
+    const latexed=renderLatexInMd(md);
+    let out=esc(latexed.text);
+    out=mdTables(out);
+@@@ TO
+  function renderMd(md){
+    if(!md) return "";
+    const latexed=renderLatexInMd(md);
+    // AI 常直接输出 √(2h/g)、½gt²、10⁻¹⁹ 这类 Unicode 公式，
+    // 与 LaTeX 走同一套排版，避免在对话里露出裸符号。
+    const ux=[];
+    const usrc=String(latexed.text).split(/([\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef])/).map(seg=>{
+      if(!seg||/[\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef]/.test(seg)) return seg;
+      const mm=/^(\s*)([\s\S]*?)(\s*)$/.exec(seg);
+      const core=mm?mm[2]:seg;
+      if(!core||!U_TRIG.test(core)||core.indexOf("\\")>=0||core.indexOf("`")>=0) return seg;
+      const h=unicodeMathHtml(core);
+      return h===core?seg:(mm[1]+"\x01UX"+(ux.push(h)-1)+"\x02"+mm[3]);
+    }).join("");
+    let out=esc(usrc);
+    out=mdTables(out);
+@@@ END
+
+@@@ RULE AI 输出恢复 Unicode 公式占位符
+@@@ FROM
+    return latexed.restore(out);
+@@@ TO
+    out=out.replace(/\x01UX(\d+)\x02/g,(_,i)=>ux[Number(i)]||"");
+    return latexed.restore(out);
+@@@ END
+
+@@@ RULE 裸 LaTeX 短公式同样禁止拆行
+@@@ FROM
+    const put=m=>{ const i=extra.push(texToHtml(m,false))-1; return "\x01BX"+i+"\x02"; };
+@@@ TO
+    // 短公式整段作为一个不可拆分的行内单元，避免「x=v₀」与后面的根式被拆到两行
+    const put=m=>{
+      // 命令里混着 Unicode 上下标/乘号时，先归一成 LaTeX，避免 ³、× 进解析器后丢字
+      const tex=String(m)
+        .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,run=>"^{"+[...run].map(c=>U_SUP[c]||"").join("")+"}")
+        .replace(/[₀₁₂₃₄₅₆₇₈₉]+/g,run=>"_{"+[...run].map(c=>U_SUB[c]||"").join("")+"}")
+        .replace(/×/g,"\\times ").replace(/·/g,"\\cdot ");
+      const inner=texToHtml(tex,false);
+      const html=tex.length<=32?'<span class="mth-nw">'+inner+'</span>':inner;
+      const i=extra.push(html)-1; return "\x01BX"+i+"\x02";
+    };
+@@@ END
+
+@@@ RULE 裸 LaTeX 吸收前面的算式前缀
+@@@ FROM
+    let guarded=r.text.replace(/(\\[A-Za-z]+(?:_[A-Za-z0-9]+|\^\{[^{}]*\}|\{[^{}]*\})*(?:\s*[A-Za-z0-9^_{}\\+\-=×·/()]+\s*){0,4})/g,m=>{
+@@@ TO
+    // 命令前的 x=v_{0} 也并入同一段，避免公式被拆成两个行内单元后断行
+    let guarded=r.text.replace(/([A-Za-z0-9_{}^=+\-/().×·⁰¹²³⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉]*\\[A-Za-z]+(?:_[A-Za-z0-9]+|\^\{[^{}]*\}|\{[^{}]*\})*(?:\s*[A-Za-z0-9^_{}\\+\-=×·/().⁰¹²³⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉]+\s*){0,4})/g,m=>{
+@@@ END

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 通知栏小图标：单色原子，深色/浅色系统栏都能看清 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,10.6a1.4,1.4 0 1,0 0.01,0"
+        android:fillColor="#FFFFFF" />
+    <group android:rotation="0" android:pivotX="12" android:pivotY="12">
+        <path android:pathData="M3,12a9,3.8 0 1,0 18,0a9,3.8 0 1,0 -18,0"
+            android:strokeColor="#FFFFFF" android:strokeWidth="1.3"
+            android:fillColor="@android:color/transparent" />
+    </group>
+    <group android:rotation="60" android:pivotX="12" android:pivotY="12">
+        <path android:pathData="M3,12a9,3.8 0 1,0 18,0a9,3.8 0 1,0 -18,0"
+            android:strokeColor="#FFFFFF" android:strokeWidth="1.3"
+            android:fillColor="@android:color/transparent" />
+    </group>
+    <group android:rotation="120" android:pivotX="12" android:pivotY="12">
+        <path android:pathData="M3,12a9,3.8 0 1,0 18,0a9,3.8 0 1,0 -18,0"
+            android:strokeColor="#FFFFFF" android:strokeWidth="1.3"
+            android:fillColor="@android:color/transparent" />
+    </group>
+</vector>

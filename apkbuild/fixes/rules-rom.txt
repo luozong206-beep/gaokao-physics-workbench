@@ -1,0 +1,54 @@
+@@@ RULE ROM 风险识别
+@@@ FROM
+  function applyFontScale(v){
+@@@ TO
+  // 国产 ROM 的后台限制会杀掉 AlarmManager：只提示一次，给出可跳转的入口
+  function romInfo(){
+    try{
+      if(!(global.PhysNative&&global.PhysNative.deviceInfo)) return {risky:false};
+      if(UI.__rom) return UI.__rom;
+      const d=JSON.parse(global.PhysNative.deviceInfo()||"{}");
+      const b=(String(d.brand||"")+" "+String(d.manufacturer||"")).toLowerCase();
+      const map={xiaomi:"小米",redmi:"红米",huawei:"华为",honor:"荣耀",oppo:"OPPO",realme:"realme",vivo:"vivo",iqoo:"iQOO",meizu:"魅族",oneplus:"一加"};
+      const raw=String(d.brand||d.manufacturer||"").toLowerCase();
+      UI.__rom={risky:/(xiaomi|redmi|huawei|honor|oppo|realme|vivo|iqoo|meizu)/.test(b),
+        brand:map[raw]||String(d.brand||d.manufacturer||""),model:String(d.model||""),sdk:Number(d.sdk)||0};
+      return UI.__rom;
+    }catch(_){ return {risky:false}; }
+  }
+  function applyFontScale(v){
+@@@ END
+
+@@@ RULE ROM 提示方法
+@@@ FROM
+    setContrast(on){
+@@@ TO
+    openBatterySettings(){
+      if(!(global.PhysNative&&global.PhysNative.openBatterySettings)){ toast("网页版请到系统设置里允许后台运行"); return; }
+      let ok=false;
+      try{ ok=global.PhysNative.openBatterySettings()!==false; }catch(_){ ok=false; }
+      toast(ok?"已打开系统设置：请允许「自启动」并关闭「电池优化」":"没找到厂商入口，请到系统设置 → 应用 → 物理工作台 里手动允许自启动",4200);
+    },
+    dismissRomTip(){
+      S.setSetting("romTipDismissed",true).then(()=>{ renderView("none"); toast("已隐藏提示"); });
+    },
+    setContrast(on){
+@@@ END
+
+@@@ RULE 设置页 ROM 提示
+@@@ FROM
+        <div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <div class="row-main" style="width:100%"><div class="row-title">🔔 每日复习提醒</div>
+@@@ TO
+        ${(function(){
+          const r=romInfo();
+          if(!r.risky||settings.romTipDismissed) return "";
+          return `<div class="note-box" style="border-color:var(--warn);background:var(--warn-soft);margin-bottom:10px">
+            <b style="font-size:13px">⚠️ ${esc(r.brand||"当前系统")} 可能拦截后台提醒</b>
+            <div style="font-size:12.5px;line-height:1.7;margin-top:4px">系统会限制后台闹钟，导致每日提醒不响。请允许「自启动」并关闭「电池优化」。</div>
+            <div class="btn-row" style="margin-top:7px"><button class="btn sm warn" onclick="App.openBatterySettings()">去设置</button><button class="btn sm ghost" onclick="App.dismissRomTip()">知道了</button></div>
+          </div>`;
+        })()}
+        <div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <div class="row-main" style="width:100%"><div class="row-title">🔔 每日复习提醒</div>
+@@@ END

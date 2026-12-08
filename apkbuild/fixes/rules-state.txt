@@ -1,0 +1,209 @@
+@@@ RULE 设置白名单放行新字段
+@@@ FROM
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey","visionUrl","visionModel","visionKey","visionOff","onboarded"].indexOf(k)<0) return "mem";
+@@@ TO
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey","visionUrl","visionModel","visionKey","visionOff","onboarded",
+        "fontScale","reminderOn","reminderHour","reminderMinute","backupSnoozeAt","planAdaptedOn"].indexOf(k)<0) return "mem";
+@@@ END
+
+@@@ RULE 迁移时保留新设置字段
+@@@ FROM
+      visionUrl:String(cfg.visionUrl||"").slice(0,300), visionModel:String(cfg.visionModel||"").slice(0,120), visionKey:String(cfg.visionKey||"").slice(0,300),
+      onboarded:cfg.onboarded===true
+    };
+@@@ TO
+      visionUrl:String(cfg.visionUrl||"").slice(0,300), visionModel:String(cfg.visionModel||"").slice(0,120), visionKey:String(cfg.visionKey||"").slice(0,300),
+      fontScale:Math.max(0.9,Math.min(1.3,Number(cfg.fontScale)||1)),
+      reminderOn:cfg.reminderOn===true,
+      reminderHour:(cfg.reminderHour===undefined||cfg.reminderHour===null||cfg.reminderHour==="")?20:Math.max(0,Math.min(23,Number(cfg.reminderHour)||0)),
+      reminderMinute:(cfg.reminderMinute===undefined||cfg.reminderMinute===null||cfg.reminderMinute==="")?0:Math.max(0,Math.min(59,Number(cfg.reminderMinute)||0)),
+      backupSnoozeAt:Number(cfg.backupSnoozeAt)||0,
+      planAdaptedOn:String(cfg.planAdaptedOn||"").slice(0,10),
+      onboarded:cfg.onboarded===true
+    };
+@@@ END
+
+@@@ RULE 复习记录保留已掌握标记
+@@@ FROM
+        lastAt:Number(r.lastAt)||0,intervalDays:Math.max(1,Math.min(365,Number(r.intervalDays)||1)),
+        rating:Math.max(1,Math.min(4,Number(r.rating)||1)),algoVersion:2};
+@@@ TO
+        lastAt:Number(r.lastAt)||0,intervalDays:Math.max(1,Math.min(365,Number(r.intervalDays)||1)),
+        rating:Math.max(1,Math.min(4,Number(r.rating)||1)),algoVersion:2,
+        mastered:r.mastered===true,masteredAt:Number(r.masteredAt)||0};
+@@@ END
+
+@@@ RULE 设置默认值补充新字段
+@@@ FROM
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,onboarded:false,visionOff:false,visionUrl:"",visionModel:"",visionKey:""},(stateCache&&stateCache.settings)||{}),
+@@@ TO
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,onboarded:false,visionOff:false,visionUrl:"",visionModel:"",visionKey:"",fontScale:1,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:""},(stateCache&&stateCache.settings)||{}),
+@@@ END
+
+@@@ RULE 新增字号缩放实现
+@@@ FROM
+  async function applyTheme(){
+@@@ TO
+  // 字号：交给 WebView 的 textZoom 做“只放大文字、布局自动重排”。
+  // 不用 CSS zoom —— 那会把整页按比例放大并裁掉右侧，卡片和底部导航都会溢出。
+  function applyFontScale(v){
+    const f=Math.max(0.9,Math.min(1.3,Number(v)||1));
+    try{ document.documentElement.style.setProperty("--fs-scale",String(f)); }catch(_){}
+    try{ if(global.PhysNative&&global.PhysNative.setTextZoom) global.PhysNative.setTextZoom(Math.round(f*100)); }catch(_){}
+  }
+  async function applyTheme(){
+@@@ END
+
+@@@ RULE 应用主题时同步字号
+@@@ FROM
+    document.documentElement.classList.toggle("dark",!!dark);
+  }
+@@@ TO
+    document.documentElement.classList.toggle("dark",!!dark);
+    applyFontScale(st.fontScale);
+  }
+@@@ END
+
+@@@ RULE 字号调节入口
+@@@ FROM
+    setTheme(v){ S.setSetting("theme",v).then(()=>{ applyTheme(); renderView("none"); toast("主题已更新"); }); },
+@@@ TO
+    setTheme(v){ S.setSetting("theme",v).then(()=>{ applyTheme(); renderView("none"); toast("主题已更新"); }); },
+    setFontScale(v){
+      const f=Math.max(0.9,Math.min(1.3,Number(v)||1));
+      return S.setSetting("fontScale",f).then(()=>{ applyFontScale(f); renderView("none"); toast("字号已调整为 "+Math.round(f*100)+"%"); });
+    },
+@@@ END
+
+@@@ RULE 设置页新增字号行
+@@@ FROM
+        <div class="row" onclick="App.openAiConfig()" style="cursor:pointer"><div class="row-main"><div class="row-title">🤖 AI 助手配置</div>
+@@@ TO
+        <div class="row"><div class="row-main"><div class="row-title">🔍 字号大小</div><div class="row-sub">放大正文字号，排版自动重排（APK 内生效）</div></div>
+          <select style="width:auto" onchange="App.setFontScale(this.value)">
+            ${[["0.9","90%"],["1","标准"],["1.1","110%"],["1.2","120%"],["1.3","130%"]].map(([v,t])=>`<option value="${v}" ${Math.abs((Number(settings.fontScale)||1)-Number(v))<0.001?"selected":""}>${t}</option>`).join("")}
+          </select></div>
+        <div class="row" onclick="App.openAiConfig()" style="cursor:pointer"><div class="row-main"><div class="row-title">🤖 AI 助手配置</div>
+@@@ END
+
+@@@ RULE getState 防并发覆盖（启动期竞态）
+@@@ FROM
+  async function getState(){ if(stateCache) return stateCache; const s=await kvGet(KEY_STATE); stateCache = s&&s.attempts ? migrateState(s) : defaultState(); return stateCache; }
+@@@ TO
+  let __statePromise=null;
+  async function getState(){
+    if(stateCache) return stateCache;
+    // 并发调用（启动时 init 与首个页面渲染）只读一次盘；后到的调用不再用旧快照覆盖已更新的内存状态
+    if(__statePromise) return __statePromise;
+    __statePromise=(async()=>{
+      const s=await kvGet(KEY_STATE);
+      if(!stateCache) stateCache = s&&s.attempts ? migrateState(s) : defaultState();
+      return stateCache;
+    })();
+    try{ return await __statePromise; } finally { __statePromise=null; }
+  }
+@@@ END
+
+@@@ RULE commitState 先更新内存再落盘（避免异步旧状态回写）
+@@@ FROM
+  async function commitState(next){
+    const migrated=migrateState(next);
+    await enqueueWrite(JSON.parse(JSON.stringify(migrated)));
+    stateCache=migrated; invalidateMastery(); return true;
+  }
+@@@ TO
+  async function commitState(next){
+    const migrated=migrateState(next);
+    // 先切换内存状态再排队落盘：否则并发提交时，较早发起但较晚完成的那次会把新状态覆盖回旧值
+    stateCache=migrated; invalidateMastery();
+    await enqueueWrite(JSON.parse(JSON.stringify(migrated)));
+    return true;
+  }
+@@@ END
+
+@@@ RULE 高对比度模式样式
+@@@ FROM
+.q-fig svg{width:100%;max-width:420px;height:auto}
+@@@ TO
+.q-fig svg{width:100%;max-width:420px;height:auto}
+html.hc{--fg:#000;--muted:#333;--border:#8a94a6;--bg:#fff;--card:#fff}
+html.hc .card,html.hc .row{border-color:var(--border)}
+html.hc .mini-note,html.hc .row-sub{color:#333}
+html.dark.hc{--fg:#fff;--muted:#d7dcea;--border:#7c88a8;--bg:#070a14;--card:#12172a}
+html.dark.hc .mini-note,html.dark.hc .row-sub{color:#d7dcea}
+@@@ END
+
+@@@ RULE 高对比度设置默认值与白名单
+@@@ FROM
+        "fontScale","reminderOn","reminderHour","reminderMinute","backupSnoozeAt","planAdaptedOn"].indexOf(k)<0) return "mem";
+@@@ TO
+        "fontScale","contrast","reminderOn","reminderHour","reminderMinute","backupSnoozeAt","planAdaptedOn"].indexOf(k)<0) return "mem";
+@@@ END
+
+@@@ RULE 高对比度迁移字段
+@@@ FROM
+      fontScale:Math.max(0.9,Math.min(1.3,Number(cfg.fontScale)||1)),
+@@@ TO
+      fontScale:Math.max(0.9,Math.min(1.3,Number(cfg.fontScale)||1)),
+      contrast:cfg.contrast===true,
+@@@ END
+
+@@@ RULE 高对比度默认值
+@@@ FROM
+fontScale:1,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:""},(stateCache&&stateCache.settings)||{}),
+@@@ TO
+fontScale:1,contrast:false,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:""},(stateCache&&stateCache.settings)||{}),
+@@@ END
+
+@@@ RULE 应用高对比度
+@@@ FROM
+    document.documentElement.classList.toggle("dark",!!dark);
+    applyFontScale(st.fontScale);
+@@@ TO
+    document.documentElement.classList.toggle("dark",!!dark);
+    document.documentElement.classList.toggle("hc",!!st.contrast);
+    applyFontScale(st.fontScale);
+@@@ END
+
+@@@ RULE 高对比度开关
+@@@ FROM
+    setFontScale(v){
+@@@ TO
+    setContrast(on){
+      return S.setSetting("contrast",!!on).then(()=>{ applyTheme(); renderView("none"); toast(on?"已开启高对比度":"已关闭高对比度"); });
+    },
+    setFontScale(v){
+@@@ END
+
+@@@ RULE 设置页高对比度入口
+@@@ FROM
+        <div class="row"><div class="row-main"><div class="row-title">🔍 字号大小</div>
+@@@ TO
+        <div class="row"><div class="row-main"><div class="row-title">🌗 高对比度</div><div class="row-sub">加深文字与边框，户外或视力不便时更清楚</div></div>
+          <button class="btn sm ${settings.contrast?"primary":""}" onclick="App.setContrast(!${settings.contrast?"true":"false"})">${settings.contrast?"已开启":"已关闭"}</button></div>
+        <div class="row"><div class="row-main"><div class="row-title">🔍 字号大小</div>
+@@@ END
+
+@@@ RULE 新设置字段（自动备份 / ROM 提示）
+@@@ FROM
+        "fontScale","contrast","reminderOn","reminderHour","reminderMinute","backupSnoozeAt","planAdaptedOn"].indexOf(k)<0) return "mem";
+@@@ TO
+        "fontScale","contrast","reminderOn","reminderHour","reminderMinute","backupSnoozeAt","planAdaptedOn",
+        "autoBackupAt","romTipDismissed"].indexOf(k)<0) return "mem";
+@@@ END
+
+@@@ RULE 新设置字段迁移
+@@@ FROM
+      backupSnoozeAt:Number(cfg.backupSnoozeAt)||0,
+@@@ TO
+      backupSnoozeAt:Number(cfg.backupSnoozeAt)||0,
+      autoBackupAt:Number(cfg.autoBackupAt)||0,
+      romTipDismissed:cfg.romTipDismissed===true,
+@@@ END
+
+@@@ RULE 新设置默认值
+@@@ FROM
+fontScale:1,contrast:false,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:""},(stateCache&&stateCache.settings)||{}),
+@@@ TO
+fontScale:1,contrast:false,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:"",autoBackupAt:0,romTipDismissed:false},(stateCache&&stateCache.settings)||{}),
+@@@ END

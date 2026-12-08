@@ -1,0 +1,763 @@
+@@@ RULE v42-splash-version
+@@@ FROM
+v4.1.0 · 真题全原图 & 标准电路图
+@@@ TO
+v4.2.0 · 概念理解工坊 & 全真题配图
+@@@ END
+
+@@@ RULE v42-css-concepts
+@@@ FROM
+.q-fig img,.fig img,.q-img-wrap img{background:#fff;padding:4px;border-radius:8px;max-width:100%;height:auto}
+@@@ TO
+.q-fig img,.fig img,.q-img-wrap img{background:#fff;padding:4px;border-radius:8px;max-width:100%;height:auto}
+/* ===== v4.2 概念理解工坊 + 守恒柱状账本 ===== */
+.c-svg{display:block;width:100%;height:auto;background:var(--card-alt);border:1px solid var(--border);border-radius:10px}
+.eq-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0}
+.eq-step-btn{border:1px solid var(--border);background:var(--card-alt);color:var(--fg);border-radius:8px;padding:6px 4px;font-size:11px;font-weight:700;text-align:center}
+.eq-step-btn.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.bd-quote{background:var(--card-alt);border-left:3px solid var(--primary);padding:9px 11px;border-radius:8px;font-size:13px;line-height:1.7;margin:8px 0}
+.bd-phrase{background:rgba(245,158,11,.22);color:var(--fg);border-bottom:2px solid var(--warn);padding:1px 4px;border-radius:4px;cursor:pointer;font-weight:700}
+.bd-phrase.on{background:var(--primary);color:#fff;border-bottom-color:var(--primary)}
+.bd-3grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.bd-fbox{border:1px solid var(--border);border-radius:8px;padding:7px;background:var(--card-alt);font-size:11.5px;line-height:1.5}
+.bd-fbox.active{border-color:var(--primary);background:var(--primary-soft)}
+.fs-eq{background:var(--card-alt);border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0;text-align:center;line-height:1.8;font-size:13.5px}
+.term-fade{opacity:.32;text-decoration:line-through;transition:opacity .2s}
+.term-hot{color:var(--ok);font-weight:750;background:var(--ok-soft);padding:1px 5px;border-radius:5px}
+.anim-ledger{background:var(--card-alt);border:1px solid var(--border);border-radius:10px;padding:9px 10px;margin-top:8px}
+.ledger-hd{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;font-size:11.5px;font-weight:700}
+.ledger-row{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:11.5px}
+.ledger-lbl{width:54px;flex-shrink:0;color:var(--muted);font-weight:700}
+.ledger-track{flex:1;height:11px;background:var(--card);border:1px solid var(--border);border-radius:99px;overflow:hidden}
+.ledger-fill{height:100%;border-radius:99px;transition:width .06s linear}
+.ledger-val{width:64px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;flex-shrink:0}
+.opt-btn{display:block;width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;background:var(--card-alt);color:var(--fg);font-size:13px;line-height:1.5;text-align:left;cursor:pointer}
+.opt-btn.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok);font-weight:700}
+.opt-btn.err{border-color:var(--err);background:var(--err-soft);color:var(--err)}
+@@@ END
+
+@@@ RULE v42-state-default
+@@@ FROM
+labHistory:[], fbdDone:{}, flawDone:{}, circuitDone:{}, methodDone:{} };
+@@@ TO
+labHistory:[], fbdDone:{}, flawDone:{}, circuitDone:{}, methodDone:{}, conceptDone:{} };
+@@@ END
+
+@@@ RULE v42-state-migrate
+@@@ FROM
+    s.methodDone=Object.create(null);
+    if(raw.methodDone&&typeof raw.methodDone==="object"&&!Array.isArray(raw.methodDone)){
+      Object.keys(raw.methodDone).slice(0,50).forEach(k=>{ if(safeId(k)){ const v=raw.methodDone[k]||{}; s.methodDone[k]={ok:!!v.ok,ts:Number(v.ts)||Date.now()}; } });
+    }
+@@@ TO
+    s.methodDone=Object.create(null);
+    if(raw.methodDone&&typeof raw.methodDone==="object"&&!Array.isArray(raw.methodDone)){
+      Object.keys(raw.methodDone).slice(0,50).forEach(k=>{ if(safeId(k)){ const v=raw.methodDone[k]||{}; s.methodDone[k]={ok:!!v.ok,ts:Number(v.ts)||Date.now()}; } });
+    }
+    s.conceptDone=Object.create(null);
+    if(raw.conceptDone&&typeof raw.conceptDone==="object"&&!Array.isArray(raw.conceptDone)){
+      Object.keys(raw.conceptDone).slice(0,80).forEach(k=>{ if(safeId(k)){ const v=raw.conceptDone[k]||{}; s.conceptDone[k]={ok:!!v.ok,ts:Number(v.ts)||Date.now()}; } });
+    }
+@@@ END
+
+@@@ RULE v42-store-records
+@@@ FROM
+    recordMethod:(id,ok)=>{ const s=stateCache||defaultState(); s.methodDone=s.methodDone||{};
+      s.methodDone[id]={ok:!!ok,ts:Date.now()}; saveState(); },
+@@@ TO
+    recordMethod:(id,ok)=>{ const s=stateCache||defaultState(); s.methodDone=s.methodDone||{};
+      s.methodDone[id]={ok:!!ok,ts:Date.now()}; saveState(); },
+    recordConcept:(id,ok)=>{ const s=stateCache||defaultState(); s.conceptDone=s.conceptDone||{};
+      s.conceptDone[id]={ok:!!ok,ts:Date.now()}; saveState(); },
+@@@ END
+
+@@@ RULE v42-concept-labs
+@@@ FROM
+  global.PhysAudio=PhysAudio;
+@@@ TO
+  global.PhysAudio=PhysAudio;
+
+  /* ==================== I. 图像 ↔ 物理情景双向联动实验室 (GraphMotionLab) ==================== */
+  const GraphMotionLab=(function(){
+    var mode="vt", tFrac=0.55, segState=[1,0,-1], rodSpd=4, Bval=1.2, Rval=2.0, loadR=2.0;
+    function calc(m, opts){
+      var o=opts||{};
+      if(m==="em"){
+        var B=(o.B!==undefined)?o.B:Bval, v=(o.v!==undefined)?o.v:rodSpd, R=(o.R!==undefined)?o.R:Rval, L=0.5, width=1.6, frac=(o.t!==undefined)?o.t:tFrac;
+        var xmax=3.2, x=frac*xmax, inField=(x>=0.6 && x<=0.6+width), E=inField?(B*L*v):0, I=E/R;
+        var phi=0; if(x>0.6) phi=B*L*Math.min(width, x-0.6);
+        var q=phi/R;
+        return {mode:"em",x:x,inField:inField,B:B,L:L,v:v,R:R,E:E,I:I,phi:phi,q:q,t:x/v};
+      }
+      if(m==="ui"){
+        var E0=6.0, r0=2.0, Rl=(o.R!==undefined)?o.R:loadR;
+        var Iu=E0/(Rl+r0), Uu=Iu*Rl, P=Uu*Iu, eta=Rl/(Rl+r0)*100, Pmax=E0*E0/(4*r0);
+        return {mode:"ui",E:E0,r:r0,R:Rl,I:Iu,U:Uu,P:P,eta:eta,Pmax:Pmax};
+      }
+      var sgs=o.segs||segState, fracT=(o.t!==undefined)?o.t:tFrac;
+      var T=6.0, tc=fracT*T, dt=2.0, v=2.0, x=0, aCur=0, segEnds=[2,4,6], vHist=[v], xHist=[0];
+      for(var k=0;k<3;k++){
+        var ak=sgs[k]*2.0;
+        vHist.push(v+ak*dt);
+        xHist.push(xHist[k]+v*dt+0.5*ak*dt*dt);
+        v=vHist[k+1];
+      }
+      v=2.0; x=0;
+      for(var k=0;k<3;k++){
+        var t0=k*dt, t1=(k+1)*dt, ak=sgs[k]*2.0;
+        if(tc<=t0) break;
+        var tau=Math.min(tc,t1)-t0;
+        x+=v*tau+0.5*ak*tau*tau;
+        v+=ak*tau;
+        aCur=ak;
+      }
+      return {mode:"vt",t:tc,T:T,v:v,x:x,a:aCur,segs:sgs,vHist:vHist,xHist:xHist};
+    }
+    function setMode(m){ mode=m; renderView(); }
+    function setScrub(v){ tFrac=Math.max(0,Math.min(1,Number(v))); renderView(); }
+    function setRod(k,v){ if(k==="B") Bval=Number(v); if(k==="v") rodSpd=Number(v); if(k==="R") Rval=Number(v); if(k==="loadR") loadR=Number(v); renderView(); }
+    function cycleSeg(idx){
+      segState[idx]=(segState[idx]===1?0:(segState[idx]===0?-1:1));
+      if(typeof S!=="undefined"&&S.recordConcept) S.recordConcept("gm_vt",true);
+      renderView();
+    }
+    function render(){
+      var c=calc(mode,{});
+      var topBar='<div class="card"><div class="card-title"><span>📈 图像 ↔ 情景双向联动实验室</span><span class="tag pri">斜率与面积同步</span></div>'
+        +'<div class="seg" style="margin-bottom:8px">'
+        +'<button class="'+(mode==="vt"?"on":"")+'" onclick="PhysLabs.graphMode(\'vt\')">v-t 与滑块运动</button>'
+        +'<button class="'+(mode==="em"?"on":"")+'" onclick="PhysLabs.graphMode(\'em\')">Φ-t / E-t 电磁感应</button>'
+        +'<button class="'+(mode==="ui"?"on":"")+'" onclick="PhysLabs.graphMode(\'ui\')">U-I 面积与输出功率</button>'
+        +'</div>';
+      if(mode==="vt"){
+        var W=360, px=34, pw=300, midY=128, vScale=6.5;
+        var pts=[], poly=['M '+px+' '+midY];
+        for(var i=0;i<=3;i++){
+          var sx=px+i*(pw/3), sy=midY-c.vHist[i]*vScale;
+          pts.push([sx,sy]); poly.push('L '+sx.toFixed(1)+' '+sy.toFixed(1));
+        }
+        var curX=px+(c.t/c.T)*pw, curY=midY-c.v*vScale;
+        var areaPts=['M '+px+' '+midY];
+        for(var k=0;k<3;k++){
+          var t0=k*2, t1=(k+1)*2;
+          if(c.t>=t1){ areaPts.push('L '+pts[k][0].toFixed(1)+' '+pts[k][1].toFixed(1)); areaPts.push('L '+pts[k+1][0].toFixed(1)+' '+pts[k+1][1].toFixed(1)); }
+          else if(c.t>t0){ areaPts.push('L '+pts[k][0].toFixed(1)+' '+pts[k][1].toFixed(1)); areaPts.push('L '+curX.toFixed(1)+' '+curY.toFixed(1)); break; }
+          else break;
+        }
+        areaPts.push('L '+curX.toFixed(1)+' '+midY+' Z');
+        var bx=40+Math.max(0,Math.min(270,(c.x/32)*270));
+        var aPts=[];
+        for(var k=0;k<3;k++){
+          var x0=px+k*(pw/3), x1=px+(k+1)*(pw/3), ay=204-c.segs[k]*16;
+          aPts.push('<line x1="'+x0.toFixed(1)+'" y1="'+ay+'" x2="'+x1.toFixed(1)+'" y2="'+ay+'" stroke="var(--accent)" stroke-width="2.4"/>');
+        }
+        var svg='<svg class="c-svg" viewBox="0 0 360 236" xmlns="http://www.w3.org/2000/svg">'
+          +'<defs><marker id="gmAr" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L5 3 L0 6 z" fill="#4f46e5"/></marker></defs>'
+          +'<rect x="20" y="10" width="320" height="44" rx="8" fill="var(--card)" stroke="var(--border)"/>'
+          +'<line x1="34" y1="42" x2="326" y2="42" stroke="var(--fg)" stroke-width="1.6"/>'
+          +'<rect x="'+bx.toFixed(1)+'" y="22" width="22" height="20" rx="3" fill="var(--primary)" opacity=".88"/>'
+          +'<line x1="'+(bx+11).toFixed(1)+'" y1="32" x2="'+(bx+11+Math.max(-28,Math.min(28,c.v*4.5))).toFixed(1)+'" y2="32" stroke="var(--warn)" stroke-width="2" marker-end="url(#gmAr)"/>'
+          +'<text x="26" y="21" font-size="9.5" font-weight="700" fill="var(--muted)">物理赛道：x='+c.x.toFixed(1)+' m</text>'
+          +'<path d="'+areaPts.join(" ")+'" fill="var(--primary)" opacity=".2"/>'
+          +'<line x1="'+px+'" y1="68" x2="'+px+'" y2="174" stroke="var(--muted)" stroke-width="1.4"/>'
+          +'<line x1="'+px+'" y1="'+midY+'" x2="'+(px+pw+10)+'" y2="'+midY+'" stroke="var(--muted)" stroke-width="1.4"/>'
+          +'<text x="'+(px-5)+'" y="76" text-anchor="end" font-size="9" font-weight="700" fill="var(--fg)">v</text>'
+          +'<text x="'+(px+pw+12)+'" y="'+(midY+3)+'" font-size="9" fill="var(--muted)">t/s</text>'
+          +'<path d="'+poly.join(" ")+'" fill="none" stroke="var(--primary)" stroke-width="2.4"/>'
+          +'<line x1="'+curX.toFixed(1)+'" y1="70" x2="'+curX.toFixed(1)+'" y2="222" stroke="var(--err)" stroke-width="1.2" stroke-dasharray="3 3"/>'
+          +'<circle cx="'+curX.toFixed(1)+'" cy="'+curY.toFixed(1)+'" r="4.5" fill="var(--err)"/>'
+          +'<text x="190" y="84" text-anchor="middle" font-size="9" fill="var(--primary)">阴影面积 = 位移 x（横轴下方记负值）</text>'
+          +'<line x1="'+px+'" y1="184" x2="'+px+'" y2="226" stroke="var(--muted)" stroke-width="1.2"/>'
+          +'<line x1="'+px+'" y1="204" x2="'+(px+pw+10)+'" y2="204" stroke="var(--muted)" stroke-width="1.2"/>'
+          +'<text x="'+(px-5)+'" y="207" text-anchor="end" font-size="9" font-weight="700" fill="var(--accent)">a</text>'
+          +aPts.join("")
+          +'</svg>';
+        var nm=["匀加速 (+2)","匀速 (0)","匀减 (-2)"];
+        var btns=[0,1,2].map(function(i){
+          var lbl=c.segs[i]===1?nm[0]:(c.segs[i]===0?nm[1]:nm[2]);
+          return '<button class="btn sm" style="flex:1" onclick="PhysLabs.graphSeg('+i+')">段'+(i+1)+'：'+lbl+'</button>';
+        }).join("");
+        return topBar+svg
+          +'<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px"><span>游标 t：<b>'+c.t.toFixed(2)+' s</b></span><input type="range" min="0" max="1" step="0.02" value="'+tFrac+'" style="flex:1;min-width:0" oninput="PhysLabs.graphScrub(this.value)"></div>'
+          +'<div style="display:flex;gap:6px;margin-top:7px">'+btns+'</div>'
+          +'<div class="bf-grid"><div class="bf-stat"><b>'+c.t.toFixed(2)+' s</b><span>时刻 t</span></div><div class="bf-stat"><b>'+c.v.toFixed(1)+' m/s</b><span>速度 v</span></div><div class="bf-stat"><b>'+c.a.toFixed(1)+' m/s²</b><span>切线斜率 a</span></div><div class="bf-stat"><b>'+c.x.toFixed(1)+' m</b><span>积分面积 x</span></div></div>'
+          +'<div class="mini-note">物理直觉：v-t 折线斜率直接决定下方 a-t 台阶高度；v 过零点后，横轴以下面积对应向反方向折返位移。</div></div>';
+      }
+      if(mode==="em"){
+        var rx=36+c.x/3.2*268, f0=36+0.6/3.2*268, f1=36+2.2/3.2*268;
+        var svg='<svg class="c-svg" viewBox="0 0 360 232" xmlns="http://www.w3.org/2000/svg">'
+          +'<text x="'+((f0+f1)/2).toFixed(1)+'" y="14" text-anchor="middle" font-size="10" font-weight="700" fill="var(--primary)">匀强磁场 B = '+c.B.toFixed(1)+' T</text>'
+          +'<rect x="'+f0.toFixed(1)+'" y="20" width="'+(f1-f0).toFixed(1)+'" height="56" fill="var(--primary-soft)" stroke="var(--primary)" stroke-dasharray="4 3"/>'
+          +'<line x1="28" y1="28" x2="328" y2="28" stroke="var(--fg)" stroke-width="1.8"/><line x1="28" y1="68" x2="328" y2="68" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="28" y1="28" x2="28" y2="68" stroke="var(--fg)" stroke-width="1.8"/><rect x="21" y="40" width="14" height="16" fill="var(--card)" stroke="var(--primary)"/><text x="28" y="51" text-anchor="middle" font-size="8.5" fill="var(--primary)">R</text>'
+          +'<text x="'+((f0+f1)/2).toFixed(1)+'" y="51" text-anchor="middle" font-size="12" fill="var(--primary)" opacity=".55">×   ×   ×   ×</text>'
+          +'<rect x="'+rx.toFixed(1)+'" y="24" width="7" height="48" rx="2" fill="'+(c.inField?'var(--warn)':'var(--muted)')+'"/>'
+          +'<line x1="40" y1="104" x2="40" y2="156" stroke="var(--muted)"/><line x1="40" y1="156" x2="328" y2="156" stroke="var(--muted)"/>'
+          +'<text x="34" y="112" text-anchor="end" font-size="9" fill="var(--primary)">Φ</text>'
+          +'<polyline points="40,156 '+f0.toFixed(1)+',156 '+f1.toFixed(1)+',108 320,108" fill="none" stroke="var(--primary)" stroke-width="2.2"/>'
+          +'<line x1="40" y1="174" x2="40" y2="220" stroke="var(--muted)"/><line x1="40" y1="218" x2="328" y2="218" stroke="var(--muted)"/>'
+          +'<text x="34" y="184" text-anchor="end" font-size="9" fill="var(--err)">E</text>'
+          +'<rect x="'+f0.toFixed(1)+'" y="182" width="'+(f1-f0).toFixed(1)+'" height="36" fill="var(--err)" opacity="'+(c.inField?'.26':'.10')+'"/>'
+          +'<polyline points="40,218 '+f0.toFixed(1)+',218 '+f0.toFixed(1)+',182 '+f1.toFixed(1)+',182 '+f1.toFixed(1)+',218 320,218" fill="none" stroke="var(--err)" stroke-width="2.1"/>'
+          +'<line x1="'+rx.toFixed(1)+'" y1="20" x2="'+rx.toFixed(1)+'" y2="222" stroke="var(--ok)" stroke-width="1.3" stroke-dasharray="3 3"/>'
+          +'</svg>';
+        return topBar+svg
+          +'<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px"><span>导棒位置：<b>'+c.x.toFixed(2)+' m</b></span><input type="range" min="0" max="1" step="0.02" value="'+tFrac+'" style="flex:1;min-width:0" oninput="PhysLabs.graphScrub(this.value)"></div>'
+          +'<div class="anim-sl-row"><label>磁感应 B</label><input type="range" min="0.4" max="2.4" step="0.2" value="'+Bval+'" oninput="PhysLabs.graphSet(\'B\',this.value)"><span>'+Bval.toFixed(1)+' T</span></div>'
+          +'<div class="anim-sl-row"><label>拉棒速度 v</label><input type="range" min="1" max="8" step="0.5" value="'+rodSpd+'" oninput="PhysLabs.graphSet(\'v\',this.value)"><span>'+rodSpd.toFixed(1)+' m/s</span></div>'
+          +'<div class="bf-grid"><div class="bf-stat"><b>'+c.phi.toFixed(2)+' Wb</b><span>累计磁通 Φ</span></div><div class="bf-stat"><b>'+c.E.toFixed(2)+' V</b><span>E=ΔΦ÷Δt</span></div><div class="bf-stat"><b>'+c.I.toFixed(2)+' A</b><span>感应电流 I</span></div><div class="bf-stat"><b>'+c.q.toFixed(2)+' C</b><span>通过电荷 q</span></div></div>'
+          +'<div class="mini-note">对照结论：Φ-t 图斜率决定瞬时电动势 E；只穿过匀强区才有电流，总电荷量 q = ΔΦ÷R 只与磁通变化相关而与速度 v 无关！</div></div>';
+      }
+      var maxI=3.0, maxU=6.0, px=46, py=20, pw=260, ph=150;
+      var ix=px+(c.I/maxI)*pw, uy=py+ph-(c.U/maxU)*ph, wRect=ix-px, hRect=(py+ph)-uy;
+      var pSvg='<svg class="c-svg" viewBox="0 0 360 198" xmlns="http://www.w3.org/2000/svg">'
+        +'<rect x="'+px+'" y="'+uy.toFixed(1)+'" width="'+wRect.toFixed(1)+'" height="'+hRect.toFixed(1)+'" fill="var(--ok)" opacity=".22" stroke="var(--ok)" stroke-dasharray="4 3"/>'
+        +'<line x1="'+px+'" y1="'+py+'" x2="'+px+'" y2="'+(py+ph)+'" stroke="var(--muted)" stroke-width="1.6"/>'
+        +'<line x1="'+px+'" y1="'+(py+ph)+'" x2="'+(px+pw+14)+'" y2="'+(py+ph)+'" stroke="var(--muted)" stroke-width="1.6"/>'
+        +'<line x1="'+px+'" y1="'+py+'" x2="'+(px+pw)+'" y2="'+(py+ph)+'" stroke="var(--primary)" stroke-width="2.4"/>'
+        +'<circle cx="'+ix.toFixed(1)+'" cy="'+uy.toFixed(1)+'" r="5.2" fill="var(--err)"/>'
+        +'<text x="'+(px+wRect/2).toFixed(1)+'" y="'+(uy+hRect/2+4).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ok)">面积 P出='+c.P.toFixed(2)+' W</text>'
+        +'<text x="'+(px-6)+'" y="'+(py+4)+'" text-anchor="end" font-size="9.5" fill="var(--fg)">E=6V</text>'
+        +'<text x="'+(px+pw)+'" y="'+(py+ph+14)+'" text-anchor="middle" font-size="9.5" fill="var(--fg)">I短路=3A</text>'
+        +'<text x="172" y="28" font-size="9.2" fill="var(--muted)">Pmax = E²÷(4r) = '+c.Pmax.toFixed(2)+' W（R=r=2Ω）</text>'
+        +'</svg>';
+      return topBar+pSvg
+        +'<div class="anim-sl-row" style="margin-top:8px"><label>外电阻 R</label><input type="range" min="0.4" max="8.0" step="0.2" value="'+loadR+'" oninput="PhysLabs.graphSet(\'loadR\',this.value)"><span>'+loadR.toFixed(1)+' Ω</span></div>'
+        +'<div class="bf-grid"><div class="bf-stat"><b>'+c.I.toFixed(2)+' A</b><span>电流 I</span></div><div class="bf-stat"><b>'+c.U.toFixed(2)+' V</b><span>路端 U</span></div><div class="bf-stat"><b>'+c.P.toFixed(2)+' W</b><span>输出 P出</span></div><div class="bf-stat"><b>'+c.eta.toFixed(0)+'%</b><span>电源效率 η</span></div></div>'
+        +'<div class="mini-note">几何直觉：闭合电路 U-I 直线下最大内接矩形在「外接中点」(R=r)处取到，此时 P出 最大但效率 η=50%。</div></div>';
+    }
+    return {render:render,setMode:setMode,setScrub:setScrub,setRod:setRod,cycleSeg:cycleSeg,calc:calc};
+  })();
+
+  /* ==================== J. 等效电路自动揉直步进器 (EqCircuitLab) ==================== */
+  const EqCircuitLab=(function(){
+    var CASES=[
+      {
+        id:"meter_mix", title:"1. 含表混联判定",
+        desc:"看似 R₁、R₂、R₃ 纠缠在同一框里，用「去表 → 标等势 → 拉直 → 回挂」四步一眼看穿串并联。",
+        ask:"最终化简后，R₁、R₂、R₃ 的真实连接关系及 (V) 测量对象是？",
+        opts:["三电阻串联，V 测电源路端电压","R₁ 与 R₂ 并联后再与 R₃ 串联，V 测并联段电压","R₂ 与 R₃ 并联后与 R₁ 串联，A 测 R₁ 电流"], ans:1,
+        why:"用理想电流表短接、电压表摘除并标注节点电势后，R₁ 与 R₂ 共同跨接在电势区间 φ₁-φ₂ 之间（并联），再串联 R₃ 回负极；电压表跨接 φ₁-φ₂，正测并联部分电压。",
+        steps:[
+          {name:"原混淆图",note:"绕线穿过 R₁ 与 R₂，且电流表 (A) 和电压表 (V) 混在一起。"},
+          {name:"去表简化",note:"将理想电压表 (V) 暂视作断路摘除，理想电流表 (A) 暂视作无阻导线。"},
+          {name:"等势标色",note:"左侧导线共等势点 a（红），中间汇合节点共等势点 b（蓝），右回负极点 c（绿）。"},
+          {name:"揉直+回挂",note:"R₁、R₂ 都接在红 a—蓝 b 间（并联），串联 R₃（蓝 b—绿 c），再挂回 V 与 A。"}
+        ]
+      },
+      {
+        id:"bridge_short", title:"2. 绕线短接/全并联",
+        desc:"上下多出两条交叉导线，看似复杂电桥，其实三个电阻全挂在同一对正负等势点上！",
+        ask:"经等势节点合并后，R₁、R₂、R₃ 与电源构成什么连接？",
+        opts:["R₁ 被导线完全短路","三个电阻 R₁、R₂、R₃ 纯并联","R₁ 与 R₂ 串联后与 R₃ 并联"], ans:1,
+        why:"上下两根导线把四个节点分成红（φ正）与蓝（φ负）两组等势点，每个电阻左端连红、右端连蓝，完全并联！",
+        steps:[
+          {name:"原交叉图",note:"R₁、R₂、R₃ 串联主干之外，多了两根跨线把节点斜连在一起。"},
+          {name:"标红负导线",note:"紧盯从电源正极直接连出的实心导线，凡能无阻碍到达的节点全标为等势红点 a。"},
+          {name:"标蓝等势点",note:"另一组紧连电源负极的跨越导线节点全标为等势蓝点 b。"},
+          {name:"拉开纯并联",note:"确认每个电阻两端分别为 a、b，一键摆成标准三支路并联电路。"}
+        ]
+      },
+      {
+        id:"pot_div", title:"3. 滑变分压等效拆解",
+        desc:"滑动变阻器分压接法中，滑片 P 把变阻器分为 R左、R右 两段，其中一段直接与负载 R_L 并联。",
+        ask:"当滑片 P 向右滑动时，并联总阻及灯泡两端电压 U_L 如何变化？",
+        opts:["P 右移使 R左 与 R_L 并联部分增大，分压增大 U_L 升高","P 右移使 R_L 被短路，U_L 降为 0","U_L 只取决于电源电动势，与滑片无关"], ans:0,
+        why:"等效揉直为「(R左 // R_L) 再与 R右 串联」：P 右移时 R左 增大、并联总电阻增大，同时 R右 减小，根据串联分压可知 U_L 明显增大。",
+        steps:[
+          {name:"分压原图",note:"电源接变阻器全长两端，负载 R_L 一端接左下 L，另一端接滑片 P。"},
+          {name:"切分 R左/R右",note:"把滑动变阻器沿滑片 P 切成左段 R左 与右段 R右 两个等效电阻。"},
+          {name:"等势标出支路",note:"左端与负载左同为等势红点 a，滑片 P 与负载右同为等势蓝点 b。"},
+          {name:"等效串并联",note:"清晰呈现在 R_L 与 R左 并联后，再与剩余电阻 R右 串联分压的标准框架。"}
+        ]
+      }
+    ];
+    var idx=0, step=0, picked=-1;
+    function setScene(i){ idx=((i%CASES.length)+CASES.length)%CASES.length; step=0; picked=-1; renderView(); }
+    function setStep(s){ step=Math.max(0,Math.min(3,s)); renderView(); }
+    function pickAns(k){ picked=k; if(k===CASES[idx].ans && typeof S!=="undefined"&&S.recordConcept) S.recordConcept("eqcir_"+CASES[idx].id,true); renderView(); }
+    function drawCaseSvg(c, st){
+      var s='<svg class="c-svg" viewBox="0 0 360 194" xmlns="http://www.w3.org/2000/svg">';
+      if(c.id==="meter_mix"){
+        if(st<3){
+          var wCol=st>=2?"var(--err)":"var(--fg)", mCol=st>=2?"var(--primary)":"var(--fg)", rCol=st>=2?"var(--ok)":"var(--fg)";
+          var showV=st===0;
+          s+='<line x1="60" y1="54" x2="108" y2="54" stroke="'+wCol+'" stroke-width="2"/><rect x="108" y="45" width="38" height="18" fill="var(--card)" stroke="var(--fg)"/><text x="127" y="58" text-anchor="middle" font-size="9.5" fill="var(--fg)">R₁</text><line x1="146" y1="54" x2="202" y2="54" stroke="'+mCol+'" stroke-width="2"/>';
+          s+='<line x1="84" y1="54" x2="84" y2="104" stroke="'+wCol+'" stroke-width="2"/><line x1="84" y1="104" x2="112" y2="104" stroke="'+wCol+'" stroke-width="2"/>';
+          if(st===1){ s+='<line x1="112" y1="104" x2="146" y2="104" stroke="var(--muted)" stroke-dasharray="4 3" stroke-width="2"/><text x="129" y="96" text-anchor="middle" font-size="8.5" fill="var(--muted)">A 视为导线</text>'; }
+          else{ s+='<circle cx="129" cy="104" r="10" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/><text x="129" y="108" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--primary)">A</text>'; }
+          s+='<line x1="139" y1="104" x2="160" y2="104" stroke="'+wCol+'" stroke-width="2"/><rect x="160" y="95" width="36" height="18" fill="var(--card)" stroke="var(--fg)"/><text x="178" y="108" text-anchor="middle" font-size="9.5" fill="var(--fg)">R₂</text><line x1="196" y1="104" x2="202" y2="104" stroke="'+mCol+'" stroke-width="2"/><line x1="202" y1="54" x2="202" y2="104" stroke="'+mCol+'" stroke-width="2"/>';
+          s+='<line x1="202" y1="78" x2="232" y2="78" stroke="'+mCol+'" stroke-width="2"/><rect x="232" y="69" width="38" height="18" fill="var(--card)" stroke="var(--fg)"/><text x="251" y="82" text-anchor="middle" font-size="9.5" fill="var(--fg)">R₃</text><line x1="270" y1="78" x2="306" y2="78" stroke="'+rCol+'" stroke-width="2"/><line x1="306" y1="78" x2="306" y2="152" stroke="'+rCol+'" stroke-width="2"/>';
+          s+='<line x1="60" y1="54" x2="60" y2="152" stroke="'+wCol+'" stroke-width="2"/><line x1="60" y1="152" x2="166" y2="152" stroke="'+wCol+'" stroke-width="2"/><line x1="178" y1="152" x2="306" y2="152" stroke="'+rCol+'" stroke-width="2"/>';
+          s+='<line x1="166" y1="142" x2="166" y2="162" stroke="var(--primary)" stroke-width="2"/><line x1="178" y1="146" x2="178" y2="158" stroke="var(--fg)" stroke-width="3"/><text x="172" y="176" text-anchor="middle" font-size="9" fill="var(--muted)">E</text>';
+          s+='<line x1="84" y1="54" x2="84" y2="26" stroke="var(--ok)" stroke-width="1.3" '+(showV?'':'stroke-dasharray="3 3" opacity=".35"')+'/><line x1="202" y1="54" x2="202" y2="26" stroke="var(--ok)" stroke-width="1.3" '+(showV?'':'stroke-dasharray="3 3" opacity=".35"')+'/><line x1="84" y1="26" x2="132" y2="26" stroke="var(--ok)" '+(showV?'':'opacity=".35"')+'/><line x1="156" y1="26" x2="202" y2="26" stroke="var(--ok)" '+(showV?'':'opacity=".35"')+'/><circle cx="144" cy="26" r="10" fill="var(--card)" stroke="var(--ok)" '+(showV?'':'opacity=".35"')+'/><text x="144" y="30" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ok)">'+(showV?'V':'V摘除')+'</text>';
+          if(st>=2) s+='<circle cx="84" cy="54" r="4" fill="var(--err)"/><text x="72" y="48" font-size="9.5" font-weight="700" fill="var(--err)">a</text><circle cx="202" cy="78" r="4" fill="var(--primary)"/><text x="208" y="68" font-size="9.5" font-weight="700" fill="var(--primary)">b</text><circle cx="306" cy="78" r="4" fill="var(--ok)"/><text x="313" y="82" font-size="9.5" font-weight="700" fill="var(--ok)">c</text>';
+        } else {
+          s+='<text x="180" y="20" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ok)">标准等效拓扑：(R₁ // R₂) + R₃，V 测 ab 并联端</text>';
+          s+='<line x1="50" y1="88" x2="82" y2="88" stroke="var(--err)" stroke-width="2"/><circle cx="82" cy="88" r="4" fill="var(--err)"/><text x="74" y="80" font-size="9" fill="var(--err)">a</text>';
+          s+='<line x1="82" y1="88" x2="82" y2="58" stroke="var(--fg)" stroke-width="1.8"/><line x1="82" y1="58" x2="114" y2="58" stroke="var(--fg)" stroke-width="1.8"/><rect x="114" y="49" width="44" height="18" fill="var(--card)" stroke="var(--primary)"/><text x="136" y="62" text-anchor="middle" font-size="9.5" fill="var(--primary)">R₁</text><line x1="158" y1="58" x2="190" y2="58" stroke="var(--fg)" stroke-width="1.8"/><line x1="190" y1="58" x2="190" y2="88" stroke="var(--fg)" stroke-width="1.8"/>';
+          s+='<line x1="82" y1="88" x2="82" y2="114" stroke="var(--fg)" stroke-width="1.8"/><line x1="82" y1="114" x2="100" y2="114" stroke="var(--fg)" stroke-width="1.8"/><circle cx="110" cy="114" r="9" fill="var(--card)" stroke="var(--primary)"/><text x="110" y="117" text-anchor="middle" font-size="8.5" fill="var(--primary)">A</text><line x1="119" y1="114" x2="132" y2="114" stroke="var(--fg)" stroke-width="1.8"/><rect x="132" y="105" width="40" height="18" fill="var(--card)" stroke="var(--primary)"/><text x="152" y="118" text-anchor="middle" font-size="9.5" fill="var(--primary)">R₂</text><line x1="172" y1="114" x2="190" y2="114" stroke="var(--fg)" stroke-width="1.8"/><line x1="190" y1="114" x2="190" y2="88" stroke="var(--fg)" stroke-width="1.8"/>';
+          s+='<circle cx="190" cy="88" r="4" fill="var(--primary)"/><text x="195" y="80" font-size="9" fill="var(--primary)">b</text><line x1="190" y1="88" x2="226" y2="88" stroke="var(--fg)" stroke-width="2"/><rect x="226" y="79" width="44" height="18" fill="var(--card)" stroke="var(--fg)"/><text x="248" y="92" text-anchor="middle" font-size="9.5" fill="var(--fg)">R₃</text><line x1="270" y1="88" x2="310" y2="88" stroke="var(--ok)" stroke-width="2"/>';
+          s+='<line x1="82" y1="88" x2="82" y2="34" stroke="var(--ok)" stroke-dasharray="3 2"/><line x1="190" y1="88" x2="190" y2="34" stroke="var(--ok)" stroke-dasharray="3 2"/><line x1="82" y1="34" x2="124" y2="34" stroke="var(--ok)"/><line x1="148" y1="34" x2="190" y2="34" stroke="var(--ok)"/><circle cx="136" cy="34" r="10" fill="var(--card)" stroke="var(--ok)"/><text x="136" y="38" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ok)">V</text>';
+          s+='<line x1="50" y1="88" x2="50" y2="156" stroke="var(--err)" stroke-width="1.8"/><line x1="310" y1="88" x2="310" y2="156" stroke="var(--ok)" stroke-width="1.8"/><line x1="50" y1="156" x2="168" y2="156" stroke="var(--err)" stroke-width="1.8"/><line x1="180" y1="156" x2="310" y2="156" stroke="var(--ok)" stroke-width="1.8"/><line x1="168" y1="146" x2="168" y2="166" stroke="var(--primary)" stroke-width="2"/><line x1="180" y1="150" x2="180" y2="162" stroke="var(--fg)" stroke-width="3"/>';
+        }
+      } else if(c.id==="bridge_short"){
+        if(st<3){
+          var aC=st>=1?"var(--err)":"var(--fg)", bC=st>=2?"var(--primary)":"var(--fg)";
+          s+='<line x1="56" y1="90" x2="86" y2="90" stroke="'+aC+'" stroke-width="2"/>';
+          s+='<rect x="86" y="81" width="42" height="18" fill="var(--card)" stroke="var(--fg)"/><text x="107" y="94" text-anchor="middle" font-size="9.5" fill="var(--fg)">R₁</text>';
+          s+='<line x1="128" y1="90" x2="158" y2="90" stroke="'+bC+'" stroke-width="2"/>';
+          s+='<rect x="158" y="81" width="42" height="18" fill="var(--card)" stroke="var(--fg)"/><text x="179" y="94" text-anchor="middle" font-size="9.5" fill="var(--fg)">R₂</text>';
+          s+='<line x1="200" y1="90" x2="230" y2="90" stroke="'+aC+'" stroke-width="2"/>';
+          s+='<rect x="230" y="81" width="42" height="18" fill="var(--card)" stroke="var(--fg)"/><text x="251" y="94" text-anchor="middle" font-size="9.5" fill="var(--fg)">R₃</text>';
+          s+='<line x1="272" y1="90" x2="306" y2="90" stroke="'+bC+'" stroke-width="2"/>';
+          s+='<path d="M72 90 L72 48 L215 48 L215 90" fill="none" stroke="'+aC+'" stroke-width="2"/>';
+          s+='<path d="M143 90 L143 128 L290 128 L290 90" fill="none" stroke="'+bC+'" stroke-width="2"/>';
+          s+='<line x1="56" y1="90" x2="56" y2="158" stroke="'+aC+'" stroke-width="2"/><line x1="306" y1="90" x2="306" y2="158" stroke="'+bC+'" stroke-width="2"/><line x1="56" y1="158" x2="170" y2="158" stroke="'+aC+'" stroke-width="2"/><line x1="182" y1="158" x2="306" y2="158" stroke="'+bC+'" stroke-width="2"/><line x1="170" y1="148" x2="170" y2="168" stroke="var(--primary)" stroke-width="2"/><line x1="182" y1="152" x2="182" y2="164" stroke="var(--fg)" stroke-width="3"/>';
+          if(st>=1){ s+='<circle cx="72" cy="90" r="3.6" fill="var(--err)"/><circle cx="215" cy="90" r="3.6" fill="var(--err)"/><text x="72" y="42" text-anchor="middle" font-size="9" fill="var(--err)">等势 a</text>'; }
+          if(st>=2){ s+='<circle cx="143" cy="90" r="3.6" fill="var(--primary)"/><circle cx="290" cy="90" r="3.6" fill="var(--primary)"/><text x="215" y="142" text-anchor="middle" font-size="9" fill="var(--primary)">等势 b</text>'; }
+        } else {
+          s+='<text x="180" y="20" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ok)">三个电阻全接在红 a — 蓝 b 间：标准并联！</text>';
+          [46,82,118].forEach(function(yy,k){
+            s+='<line x1="90" y1="'+yy+'" x2="152" y2="'+yy+'" stroke="var(--fg)" stroke-width="1.8"/><rect x="152" y="'+(yy-9)+'" width="56" height="18" fill="var(--card)" stroke="var(--primary)"/><text x="180" y="'+(yy+4)+'" text-anchor="middle" font-size="9.5" fill="var(--primary)">R'+(k+1)+'</text><line x1="208" y1="'+yy+'" x2="270" y2="'+yy+'" stroke="var(--fg)" stroke-width="1.8"/>';
+          });
+          s+='<line x1="90" y1="46" x2="90" y2="160" stroke="var(--err)" stroke-width="2.2"/><line x1="270" y1="46" x2="270" y2="160" stroke="var(--primary)" stroke-width="2.2"/><line x1="90" y1="160" x2="174" y2="160" stroke="var(--err)" stroke-width="2"/><line x1="186" y1="160" x2="270" y2="160" stroke="var(--primary)" stroke-width="2"/><line x1="174" y1="150" x2="174" y2="170" stroke="var(--primary)" stroke-width="2"/><line x1="186" y1="154" x2="186" y2="166" stroke="var(--fg)" stroke-width="3"/>';
+          s+='<circle cx="90" cy="82" r="4" fill="var(--err)"/><text x="78" y="85" font-size="9" fill="var(--err)">a</text><circle cx="270" cy="82" r="4" fill="var(--primary)"/><text x="278" y="85" font-size="9" fill="var(--primary)">b</text>';
+        }
+      } else {
+        if(st<3){
+          var colL=st>=1?"var(--warn)":"var(--fg)", colR=st>=1?"var(--ok)":"var(--fg)";
+          s+='<line x1="68" y1="108" x2="108" y2="108" stroke="var(--err)" stroke-width="2"/><rect x="108" y="100" width="70" height="16" fill="var(--card)" stroke="'+colL+'" stroke-width="1.8"/><rect x="178" y="100" width="70" height="16" fill="var(--card)" stroke="'+colR+'" stroke-width="1.8"/><line x1="248" y1="108" x2="292" y2="108" stroke="var(--ok)" stroke-width="2"/>';
+          s+='<text x="143" y="111" text-anchor="middle" font-size="8.5" fill="'+colL+'">'+(st>=1?'R左':'Rₚ')+'</text><text x="213" y="111" text-anchor="middle" font-size="8.5" fill="'+colR+'">'+(st>=1?'R右':'')+'</text>';
+          s+='<line x1="178" y1="84" x2="178" y2="98" stroke="var(--primary)" stroke-width="2"/><polygon points="175,95 181,95 178,100" fill="var(--primary)"/><line x1="178" y1="84" x2="178" y2="48" stroke="var(--primary)" stroke-width="1.8"/>';
+          s+='<line x1="68" y1="108" x2="68" y2="48" stroke="var(--err)" stroke-width="2"/><line x1="68" y1="48" x2="100" y2="48" stroke="var(--err)" stroke-width="2"/><rect x="100" y="40" width="50" height="16" fill="var(--card)" stroke="var(--fg)"/><text x="125" y="51" text-anchor="middle" font-size="9" fill="var(--fg)">负载 RL</text><line x1="150" y1="48" x2="178" y2="48" stroke="var(--primary)" stroke-width="2"/>';
+          s+='<line x1="68" y1="108" x2="68" y2="156" stroke="var(--err)" stroke-width="2"/><line x1="292" y1="108" x2="292" y2="156" stroke="var(--ok)" stroke-width="2"/><line x1="68" y1="156" x2="172" y2="156" stroke="var(--err)" stroke-width="2"/><line x1="184" y1="156" x2="292" y2="156" stroke="var(--ok)" stroke-width="2"/><line x1="172" y1="146" x2="172" y2="166" stroke="var(--primary)" stroke-width="2"/><line x1="184" y1="150" x2="184" y2="162" stroke="var(--fg)" stroke-width="3"/>';
+          if(st>=2) s+='<circle cx="68" cy="108" r="4" fill="var(--err)"/><text x="56" y="102" font-size="9" fill="var(--err)">a</text><circle cx="178" cy="84" r="4" fill="var(--primary)"/><text x="184" y="80" font-size="9" fill="var(--primary)">b(P)</text>';
+        } else {
+          s+='<text x="180" y="20" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ok)">等效模型：(R左 // RL) 再与 R右 串联分压</text>';
+          s+='<line x1="56" y1="86" x2="86" y2="86" stroke="var(--err)" stroke-width="2"/><line x1="86" y1="86" x2="86" y2="56" stroke="var(--fg)"/><line x1="86" y1="56" x2="120" y2="56" stroke="var(--fg)"/><rect x="120" y="47" width="44" height="18" fill="var(--card)" stroke="var(--primary)"/><text x="142" y="60" text-anchor="middle" font-size="9.5" fill="var(--primary)">RL</text><line x1="164" y1="56" x2="196" y2="56" stroke="var(--fg)"/><line x1="196" y1="56" x2="196" y2="86" stroke="var(--fg)"/>';
+          s+='<line x1="86" y1="86" x2="86" y2="112" stroke="var(--fg)"/><line x1="86" y1="112" x2="120" y2="112" stroke="var(--fg)"/><rect x="120" y="103" width="44" height="18" fill="var(--card)" stroke="var(--warn)"/><text x="142" y="116" text-anchor="middle" font-size="9.5" fill="var(--warn)">R左</text><line x1="164" y1="112" x2="196" y2="112" stroke="var(--fg)"/><line x1="196" y1="112" x2="196" y2="86" stroke="var(--fg)"/>';
+          s+='<line x1="196" y1="86" x2="230" y2="86" stroke="var(--fg)" stroke-width="2"/><rect x="230" y="77" width="46" height="18" fill="var(--card)" stroke="var(--ok)"/><text x="253" y="90" text-anchor="middle" font-size="9.5" fill="var(--ok)">R右</text><line x1="276" y1="86" x2="310" y2="86" stroke="var(--ok)" stroke-width="2"/>';
+          s+='<line x1="56" y1="86" x2="56" y2="156" stroke="var(--err)" stroke-width="2"/><line x1="310" y1="86" x2="310" y2="156" stroke="var(--ok)" stroke-width="2"/><line x1="56" y1="156" x2="174" y2="156" stroke="var(--err)" stroke-width="2"/><line x1="186" y1="156" x2="310" y2="156" stroke="var(--ok)" stroke-width="2"/><line x1="174" y1="146" x2="174" y2="166" stroke="var(--primary)" stroke-width="2"/><line x1="186" y1="150" x2="186" y2="162" stroke="var(--fg)" stroke-width="3"/>';
+        }
+      }
+      return s+'</svg>';
+    }
+    function render(){
+      var c=CASES[idx], curS=c.steps[step];
+      var doneMap=(S.getStateSync()||{}).conceptDone||{};
+      var okN=CASES.filter(function(x){return !!doneMap["eqcir_"+x.id];}).length;
+      return '<div class="card">'
+        +'<div class="card-title"><span>🔀 等效电路揉直步进器</span><span class="tag ok">已掌握 '+okN+'/'+CASES.length+'</span></div>'
+        +'<div class="seg" style="margin-bottom:8px">'+CASES.map(function(x,i){return '<button class="'+(i===idx?'on':'')+'" onclick="PhysLabs.eqScene('+i+')">'+esc(x.title)+'</button>';}).join("")+'</div>'
+        +'<div class="mini-note" style="margin-bottom:6px">'+esc(c.desc)+'</div>'
+        +drawCaseSvg(c, step)
+        +'<div class="eq-steps">'+c.steps.map(function(st,si){return '<button class="eq-step-btn '+(si===step?'on':'')+'" onclick="PhysLabs.eqStep('+si+')">'+(si+1)+'. '+esc(st.name)+'</button>';}).join("")+'</div>'
+        +'<div class="reveal-panel" style="background:var(--card-alt);margin:4px 0;font-size:12.5px"><b>第 '+(step+1)+' 步解析：</b>'+rmt(curS.note)+'</div>'
+        +'<div class="btn-row" style="margin-top:6px"><button class="btn sm ghost" onclick="PhysLabs.eqStep('+(step-1)+')">‹ 上一步</button><button class="btn sm pri" onclick="PhysLabs.eqStep('+(step+1)+')">下一步揉直 ›</button></div>'
+        +'</div>'
+        +'<div class="card"><div class="card-title"><span>🎯 看穿电路检验</span></div>'
+        +'<div style="font-size:13px;font-weight:700;margin-bottom:6px">'+rmt(c.ask)+'</div>'
+        +c.opts.map(function(o,k){
+          var cls='opt-btn';
+          if(picked>=0){ if(k===c.ans) cls+=' ok'; else if(k===picked) cls+=' err'; }
+          return '<button class="'+cls+'" style="margin:5px 0;text-align:left;width:100%" onclick="PhysLabs.eqPick('+k+')">'+rmt(o)+'</button>';
+        }).join("")
+        +(picked>=0?'<div class="reveal-panel '+(picked===c.ans?'ok':'err')+'" style="margin-top:8px">'+(picked===c.ans?'✅ 判读准确！':'❌ 再用「等势标色」核对每个电阻两端点！')+'<br>'+rmt(c.why)+'</div>':'')
+        +'</div>';
+    }
+    return {render:render,setScene:setScene,setStep:setStep,pickAns:pickAns};
+  })();
+
+  /* ==================== K. 隐含条件显微镜与临界状态对比 (BoundaryLab) ==================== */
+  const BoundaryLab=(function(){
+    var CASES=[
+      {
+        id:"cut_string_spring", title:"1. 绳 vs 弹簧瞬断",
+        quotePre:"小球由轻弹簧与水平细绳共同拉住处于平衡状态，现将", quoteHot:"细绳瞬间剪断", quotePost:"的一刹那，求两物加速度突变情况。",
+        hotHint:"物理黑话解码：「瞬断瞬间」意味着时间 Δt→0！轻绳/轻杆只需微小弹性恢复即可形变消失，拉力 T 瞬间突变为 0；轻弹簧宏观形变量来不及改变，弹力 F=kx 瞬时严格保持不变！",
+        paramName:"调节原绳角 θ", min:15, max:65, def:37, unit:"°", critVal:37,
+        renderFrames:function(val){
+          var tanV=Math.tan(val*Math.PI/180), g=10, aStr=(g*tanV).toFixed(2);
+          return '<svg class="c-svg" viewBox="0 0 360 154" xmlns="http://www.w3.org/2000/svg">'
+            +'<rect x="10" y="10" width="164" height="134" rx="8" fill="var(--card)" stroke="var(--primary)"/><text x="92" y="26" text-anchor="middle" font-size="10" font-weight="700" fill="var(--primary)">① 剪断细绳（弹簧不断）</text>'
+            +'<circle cx="92" cy="84" r="10" fill="var(--primary)"/><line x1="92" y1="36" x2="92" y2="74" stroke="var(--warn)" stroke-width="2" stroke-dasharray="3 2"/><line x1="92" y1="84" x2="128" y2="84" stroke="var(--err)" stroke-width="1.5" stroke-dasharray="2 3"/><text x="122" y="76" font-size="9" fill="var(--err)">T→0 突变!</text><text x="92" y="114" text-anchor="middle" font-size="9" fill="var(--fg)">F弹=mg÷cosθ 不变</text><text x="92" y="130" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--primary)">a = g·tanθ = '+aStr+' m/s²</text>'
+            +'<rect x="186" y="10" width="164" height="134" rx="8" fill="var(--card)" stroke="var(--ok)"/><text x="268" y="26" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ok)">② 剪断弹簧（细绳还在）</text>'
+            +'<circle cx="268" cy="84" r="10" fill="var(--ok)"/><line x1="268" y1="36" x2="268" y2="74" stroke="var(--muted)" stroke-dasharray="2 2"/><text x="268" y="54" text-anchor="middle" font-size="9" fill="var(--ok)">T切向瞬时置零</text><line x1="268" y1="84" x2="226" y2="84" stroke="var(--ok)" stroke-width="2"/><text x="268" y="114" text-anchor="middle" font-size="9" fill="var(--fg)">仅沿切线向下摆动初态</text><text x="268" y="130" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ok)">沿径向瞬间受力重组</text>'
+            +'</svg>';
+        },
+        tri:function(val){
+          var aStr=(10*Math.tan(val*Math.PI/180)).toFixed(2);
+          return [["剪断前平衡","合力为 0，T=mg·tanθ，a=0"],["剪断细绳 0+","F弹保持不变，T 归 0，a="+aStr+" m/s² 水平向左"],["剪断弹簧 0+","若竖直弹簧断裂仅受重力与水平约束重组"]];
+        }
+      },
+      {
+        id:"just_slide", title:"2. 恰好不滑动临界",
+        quotePre:"质量 2 kg 物块置于倾角可调的粗糙斜面上（μ=0.5，g=10），现增大倾角使物块", quoteHot:"恰好不向下滑动", quotePost:"，分析静摩擦跃迁。",
+        hotHint:"物理黑话解码：「恰好不滑动」即静摩擦达到最大静摩擦力（常近似 f_max = μmgcosθ），同时 θ_临界 = arctan(μ) ≈ 26.6°。超过此角度一瞬间，静摩擦转变为动摩擦并发起加速！",
+        paramName:"斜面倾角 θ", min:10, max:45, def:27, unit:"°", critVal:26.6,
+        renderFrames:function(val){
+          var rad=val*Math.PI/180, gx=20*Math.sin(rad), fmax=0.5*20*Math.cos(rad), slide=gx>fmax+0.01;
+          var a=slide?((gx-fmax)/2).toFixed(2):"0.00";
+          return '<svg class="c-svg" viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">'
+            +'<polygon points="38,128 220,128 220,'+(128-Math.round(Math.tan(rad)*150)).toFixed(0)+'" fill="var(--primary-soft)" stroke="var(--fg)"/>'
+            +'<circle cx="148" cy="96" r="10" fill="'+(slide?'var(--err)':'var(--ok)')+'"/>'
+            +'<text x="242" y="42" font-size="10.5" font-weight="700" fill="'+(slide?'var(--err)':'var(--ok)')+'">'+(slide?'⚠ 已越过临界：滑下！':'✓ 静平衡自锁')+'</text>'
+            +'<text x="242" y="66" font-size="9.5" fill="var(--fg)">下滑分力 = '+gx.toFixed(1)+' N</text>'
+            +'<text x="242" y="86" font-size="9.5" fill="var(--fg)">最大静摩 = '+fmax.toFixed(1)+' N</text>'
+            +'<text x="242" y="108" font-size="10" font-weight="700" fill="var(--primary)">当前加速度 a = '+a+' m/s²</text>'
+            +'</svg>';
+        },
+        tri:function(val){
+          return [["临界前 (θ < 26.6°)","静摩擦随角增大，f = mg·sinθ < μmg·cosθ，a=0"],["临界瞬间 (θ ≈ 26.6°)","f 达到上限 f_max = μmg·cosθ，a 仍为 0"],["临界后 (θ > 26.6°)","静摩擦无法再增，转为滑动摩擦并产生 a"]];
+        }
+      },
+      {
+        id:"rope_vs_rod", title:"3. 绳 vs 杆过最高点",
+        quotePre:"小球在竖直面内绕 O 点圆周运动，当小球以不同速度 v 到达最高点时，分别用", quoteHot:"恰好通过最高点", quotePost:"比较细绳与轻杆临界。",
+        hotHint:"物理黑话解码：细绳「只能拉、不能顶」，最高点临界张力 T=0 → 重力完全充当向心力，v_min = √(gR)；轻杆「能拉也能顶」，速度哪怕小到 v_min = 0，杆可提供向上支持力 N=mg！",
+        paramName:"最高点速度 v（取 R=1 m, √gR≈3.16）", min:0.5, max:5.5, def:3.2, unit:" m/s", critVal:3.16,
+        renderFrames:function(val){
+          var gR=3.162, failRope=(val<gR), T_rope=Math.max(0,val*val-10), F_rod=val*val-10;
+          return '<svg class="c-svg" viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">'
+            +'<rect x="10" y="10" width="164" height="130" rx="8" fill="var(--card)" stroke="'+(failRope?'var(--err)':'var(--ok)')+'"/>'
+            +'<text x="92" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="var(--primary)">轻绳（仅单向拉力）</text>'
+            +'<circle cx="92" cy="70" r="32" fill="none" stroke="var(--muted)" stroke-dasharray="3 3"/><circle cx="92" cy="38" r="7" fill="'+(failRope?'var(--err)':'var(--ok)')+'"/>'
+            +'<text x="92" y="114" text-anchor="middle" font-size="9.5" fill="'+(failRope?'var(--err)':'var(--ok)')+'">'+(failRope?'绳松脱坠落！(v<√gR)':'安全通过！拉力 T='+T_rope.toFixed(1)+' N')+'</text>'
+            +'<rect x="186" y="10" width="164" height="130" rx="8" fill="var(--card)" stroke="var(--primary)"/>'
+            +'<text x="268" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ok)">轻杆（可拉可支撑）</text>'
+            +'<circle cx="268" cy="70" r="32" fill="none" stroke="var(--muted)" stroke-dasharray="3 3"/><circle cx="268" cy="38" r="7" fill="var(--ok)"/>'
+            +'<text x="268" y="114" text-anchor="middle" font-size="9.5" fill="var(--fg)">'+(F_rod<0?('杆向上顶 N='+Math.abs(F_rod).toFixed(1)+' N'):('杆向下拉 T='+F_rod.toFixed(1)+' N'))+'</text>'
+            +'</svg>';
+        },
+        tri:function(val){
+          return [["低于 √gR (v < 3.16)","轻绳脱离轨迹做斜抛；轻杆提供向上支持力 N=mg−mv²÷R"],["临界点 (v = √gR)","绳拉力与杆弹力同为 0，仅重力提供向心力"],["高于 √gR (v > 3.16)","绳和杆均提供指向圆心的向下拉力"]];
+        }
+      },
+      {
+        id:"plate_block", title:"4. 板块相对滑动临界",
+        quotePre:"木板 M=2 kg 放光滑水平面，上方物块 m=1 kg（μ=0.2, g=10），向右拉力 F 不断增大直至两物体", quoteHot:"刚要发生相对滑动", quotePost:"。",
+        hotHint:"物理黑话解码：物块加速靠静摩擦，其最大加速度天花板 a_c = μg = 2 m/s²！用整体法反推临界拉力 F_c = (M+m)a_c = 6 N。超 6 N 后两者分道扬镳！",
+        paramName:"水平外力 F", min:1, max:12, def:6, unit:" N", critVal:6,
+        renderFrames:function(val){
+          var slip=val>6.0, am=slip?2.0:(val/3), aM=slip?((val-2)/2):(val/3);
+          return '<svg class="c-svg" viewBox="0 0 360 144" xmlns="http://www.w3.org/2000/svg">'
+            +'<line x1="20" y1="110" x2="340" y2="110" stroke="var(--fg)" stroke-width="1.6"/>'
+            +'<rect x="86" y="84" width="128" height="26" fill="var(--primary-soft)" stroke="var(--primary)"/><text x="150" y="101" text-anchor="middle" font-size="9.5" fill="var(--primary)">板 M=2kg  aM='+aM.toFixed(2)+'</text>'
+            +'<rect x="116" y="60" width="48" height="24" fill="var(--card)" stroke="'+(slip?'var(--err)':'var(--ok)')+'" stroke-width="1.8"/><text x="140" y="76" text-anchor="middle" font-size="9" fill="var(--fg)">am='+am.toFixed(2)+'</text>'
+            +'<text x="180" y="28" text-anchor="middle" font-size="10.5" font-weight="700" fill="'+(slip?'var(--err)':'var(--ok)')+'">'+(slip?'⚠ 已产生相对滑动（am < aM）':'✓ 共速整体同加速（am = aM）')+'</text>'
+            +'<text x="180" y="45" text-anchor="middle" font-size="9.5" fill="var(--muted)">临界阈值 F_c = (M+m)μg = 6.0 N</text>'
+            +'</svg>';
+        },
+        tri:function(val){
+          return [["共速阶段 (F ≤ 6 N)","静摩擦按需分配，二者保持相对静止同 a"],["临界瞬间 (F = 6 N)","静摩擦恰好达极限 f_max=2 N，a_m = a_M = 2 m/s²"],["裂变阶段 (F > 6 N)","物块加速度锁死在 μg=2 m/s²，木板高速甩出"]];
+        }
+      }
+    ];
+    var idx=0, val=CASES[0].def, showHint=true;
+    function setScene(i){ idx=((i%CASES.length)+CASES.length)%CASES.length; val=CASES[idx].def; showHint=true; renderView(); }
+    function togglePhrase(){ showHint=!showHint; if(showHint&&typeof S!=="undefined"&&S.recordConcept) S.recordConcept("bd_"+CASES[idx].id,true); renderView(); }
+    function setParam(v){ val=Number(v); if(typeof S!=="undefined"&&S.recordConcept) S.recordConcept("bd_"+CASES[idx].id,true); renderView(); }
+    function render(){
+      var c=CASES[idx], tri=c.tri(val);
+      var stageIdx=(Math.abs(val-c.critVal)<0.35)?1:(val<c.critVal?0:2);
+      return '<div class="card">'
+        +'<div class="card-title"><span>🔬 隐含条件显微镜与临界对照</span><span class="tag pri">物理黑话翻译</span></div>'
+        +'<div class="seg" style="margin-bottom:6px">'+CASES.map(function(x,i){return '<button class="'+(i===idx?'on':'')+'" onclick="PhysLabs.bdScene('+i+')">'+esc(x.title)+'</button>';}).join("")+'</div>'
+        +'<div class="bd-quote">「'+esc(c.quotePre)+'<span class="bd-phrase '+(showHint?'on':'')+'" onclick="PhysLabs.bdPhrase()">'+esc(c.quoteHot)+'</span>'+esc(c.quotePost)+'」<div class="mini-note" style="margin-top:4px">👆 点击黄色高光「物理黑话」可开关临界解码翻译</div></div>'
+        +(showHint?'<div class="reveal-panel ok" style="margin:6px 0;font-size:12.5px;line-height:1.65"><b>🔍 条件解码：</b>'+rmt(c.hotHint)+'</div>':'')
+        +c.renderFrames(val)
+        +'<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px"><span>'+esc(c.paramName)+'：<b>'+val+esc(c.unit)+'</b></span><input type="range" min="'+c.min+'" max="'+c.max+'" step="'+(c.max>10?1:0.2)+'" value="'+val+'" style="flex:1;min-width:0" oninput="PhysLabs.bdParam(this.value)"></div>'
+        +'<div class="bd-3grid">'+tri.map(function(tr,ti){return '<div class="bd-fbox '+(ti===stageIdx?'active':'')+'"><b style="color:var(--primary)">'+esc(tr[0])+'</b><br>'+rmt(tr[1])+'</div>';}).join("")+'</div>'
+        +'</div>';
+    }
+    return {render:render,setScene:setScene,togglePhrase:togglePhrase,setParam:setParam};
+  })();
+
+  /* ==================== L. 极限退化与公式推演沙盘 (FormulaSandboxLab) ==================== */
+  const FormulaSandboxLab=(function(){
+    var CASES=[
+      {
+        id:"elastic_col", title:"1. 一维弹性碰撞极限",
+        name:"质量比 k = m₁ ÷ m₂", min:0.05, max:20, def:1.0, step:0.05,
+        presets:[["m₁≪m₂ 碰墙",0.05],["m₁=m₂ 等质量",1.0],["m₁≫m₂ 大碰小",20.0]],
+        renderBody:function(k){
+          var c1=(k-1)/(k+1), c2=(2*k)/(k+1), small=k<0.15, equal=Math.abs(k-1)<0.08, big=k>8;
+          var clsM='<span class="'+(equal?'term-fade':'')+'">(m₁−m₂)÷(m₁+m₂)</span>', cls2m='<span class="'+(small?'term-fade':'term-hot')+'">2m₁÷(m₁+m₂)</span>';
+          var msg=equal?"🎉 等质量一动碰一静：第一项严格归 0，发生完全速度交换（v₁′=0，v₂′=v₁）！":(small?"🧱 小球碰大墙（m₁≪m₂）：k→0 使 v₂′→0、v₁′→−v₁，近似原速反弹！":(big?"🚀 保龄球碰乒乓球（m₁≫m₂）：第一项趋近 1，大球几乎不变速，被撞小球以 2v₁ 飞出！":"拖动参数向极端靠近，观察分式各比重项的此消彼长。"));
+          var bSvg='<svg class="c-svg" viewBox="0 0 360 116" xmlns="http://www.w3.org/2000/svg">'
+            +'<line x1="140" y1="12" x2="140" y2="104" stroke="var(--muted)" stroke-width="1.1" stroke-dasharray="2 2"/>'
+            +'<text x="140" y="10" text-anchor="middle" font-size="8.5" fill="var(--muted)">0 速基线</text>'
+            +'<line x1="28" y1="58" x2="332" y2="58" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>'
+            +'<text x="16" y="34" font-size="10" fill="var(--primary)" font-weight="700">v₁′ = '+c1.toFixed(2)+' v₁</text>'
+            +'<rect x="'+(c1>=0?140:(140+c1*70)).toFixed(1)+'" y="22" width="'+Math.max(2,Math.abs(c1*70)).toFixed(1)+'" height="16" rx="3" fill="'+(c1>=0?'var(--primary)':'var(--err)')+'"/>'
+            +'<text x="16" y="88" font-size="10" fill="var(--ok)" font-weight="700">v₂′ = '+c2.toFixed(2)+' v₁</text>'
+            +'<rect x="140" y="76" width="'+Math.max(2,c2*70).toFixed(1)+'" height="16" rx="3" fill="var(--ok)"/>'
+            +'</svg>';
+          return '<div class="fs-eq">v₁′ = '+clsM+'·v₁<br>v₂′ = '+cls2m+'·v₁</div>'+bSvg+'<div class="reveal-panel ok" style="margin-top:8px;font-size:12.5px">'+msg+'</div>';
+        }
+      },
+      {
+        id:"power_match", title:"2. 电源输出功率匹配",
+        name:"内外阻比 x = R ÷ r", min:0.1, max:5.0, def:1.0, step:0.05,
+        presets:[["R≪r 接近短路",0.15],["R=r 匹配取极值",1.0],["R≫r 高效稳压",4.5]],
+        renderBody:function(x){
+          var pFrac=4*x/((x+1)*(x+1)), eta=x/(x+1)*100, atPeak=Math.abs(x-1)<0.08;
+          var clsMid='<span class="'+(atPeak?'term-hot':'')+'">2 + R÷r + r÷R</span>';
+          var pts=[]; for(var i=0;i<=40;i++){ var xi=0.1+i*0.1225; var py=104-(4*xi/((xi+1)*(xi+1)))*78; pts.push((32+xi/5*296).toFixed(1)+','+py.toFixed(1)); }
+          var cx=32+x/5*296, cy=104-pFrac*78;
+          var svg='<svg class="c-svg" viewBox="0 0 360 120" xmlns="http://www.w3.org/2000/svg">'
+            +'<polyline points="'+pts.join(" ")+'" fill="none" stroke="var(--primary)" stroke-width="2.2"/>'
+            +'<line x1="91.2" y1="22" x2="91.2" y2="104" stroke="var(--warn)" stroke-dasharray="3 3"/>'
+            +'<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="4.8" fill="var(--err)"/>'
+            +'<text x="95" y="20" font-size="9" fill="var(--warn)">R=r 峰值 (P÷Pmax=100%)</text>'
+            +'<text x="240" y="66" font-size="10" font-weight="700" fill="var(--primary)">P÷Pmax='+(pFrac*100).toFixed(0)+'%</text>'
+            +'<text x="240" y="84" font-size="10" font-weight="700" fill="var(--ok)">效率 η='+eta.toFixed(0)+'%</text>'
+            +'</svg>';
+          var msg=atPeak?"⚡ 均值不等式取等：R÷r = r÷R = 1，电源输出功率达上限 Pmax = E²÷(4r)！":(x<1?"🔥 R < r 区间：内阻分压大、效率低于 50%，此时增大 R 反而提高输出功率。":"🔋 R > r 区间：路端电压逼近电动势 E，电源效率提升至 "+eta.toFixed(0)+"%。");
+          return '<div class="fs-eq">P出 = E² ÷ [r·('+clsMid+')]</div>'+svg+'<div class="reveal-panel ok" style="margin-top:8px;font-size:12.5px">'+msg+'</div>';
+        }
+      },
+      {
+        id:"gravity_h", title:"3. 万有引力与高度退化",
+        name:"轨道高度 h ÷ R", min:0.0, max:6.0, def:0.0, step:0.1,
+        presets:[["近地 h=0 黄金代换",0.0],["低轨空间站",0.1],["同步轨 h≈5.6R",5.6]],
+        renderBody:function(hr){
+          var gFrac=1/((1+hr)*(1+hr)), vFrac=Math.sqrt(1/(1+hr)), near=(hr<0.15);
+          var msg=near?"🌍 近地特例 (h≪R)：分母中的 +h 项可忽略，直接退化为黄金代换 GM = gR² 及第一宇宙速度 7.9 km/s！":"🛰 高空轨道 (h="+hr.toFixed(1)+"R)：+h 项绝不可省略，向心加速度降至地面的 "+(gFrac*100).toFixed(1)+"%，线速度降至 "+(vFrac*100).toFixed(1)+"%。";
+          var rBar=240*vFrac, gBar=240*gFrac;
+          var svg='<svg class="c-svg" viewBox="0 0 360 88" xmlns="http://www.w3.org/2000/svg">'
+            +'<text x="16" y="28" font-size="10" fill="var(--primary)">重力 g(h)÷g₀</text><rect x="102" y="16" width="'+gBar.toFixed(1)+'" height="16" rx="4" fill="var(--primary)"/>'
+            +'<text x="16" y="60" font-size="10" fill="var(--ok)">环速 v(h)÷v₁</text><rect x="102" y="48" width="'+rBar.toFixed(1)+'" height="16" rx="4" fill="var(--ok)"/>'
+            +'</svg>';
+          return '<div class="fs-eq">g(h) = GM ÷ (R <span class="'+(near?'term-fade':'term-hot')+'">+ h</span>)² ，v = √(GM ÷ (R <span class="'+(near?'term-fade':'term-hot')+'">+ h</span>))</div>'+svg+'<div class="reveal-panel ok" style="margin-top:8px;font-size:12.5px">'+msg+'</div>';
+        }
+      }
+    ];
+    var idx=0, kVal=1.0;
+    function setScene(i){ idx=((i%CASES.length)+CASES.length)%CASES.length; kVal=CASES[idx].def; renderView(); }
+    function setParam(v){ kVal=Number(v); if(typeof S!=="undefined"&&S.recordConcept) S.recordConcept("fs_"+CASES[idx].id,true); renderView(); }
+    function render(){
+      var c=CASES[idx];
+      return '<div class="card">'
+        +'<div class="card-title"><span>⚗️ 极限退化与公式推演沙盘</span><span class="tag pri">直觉+特例秒杀</span></div>'
+        +'<div class="seg" style="margin-bottom:6px">'+CASES.map(function(x,i){return '<button class="'+(i===idx?'on':'')+'" onclick="PhysLabs.fsScene('+i+')">'+esc(x.title)+'</button>';}).join("")+'</div>'
+        +c.renderBody(kVal)
+        +'<div style="display:flex;align-items:center;gap:8px;margin-top:9px;font-size:12px"><span>'+esc(c.name)+'：<b>'+kVal.toFixed(2)+'</b></span><input type="range" min="'+c.min+'" max="'+c.max+'" step="'+c.step+'" value="'+kVal+'" style="flex:1;min-width:0" oninput="PhysLabs.fsParam(this.value)"></div>'
+        +'<div class="btn-row" style="margin-top:7px">'+c.presets.map(function(pr){return '<button class="btn sm" onclick="PhysLabs.fsParam('+pr[1]+')">'+esc(pr[0])+'</button>';}).join("")+'</div>'
+        +'</div>';
+    }
+    return {render:render,setScene:setScene,setParam:setParam};
+  })();
+
+  global.PhysAudio=PhysAudio;
+@@@ END
+
+@@@ RULE v42-expose-physlabs
+@@@ FROM
+renderCircuit:CircuitLab.render, renderBField:BFieldLab.render, renderMethod:MethodLab.render
+  };
+@@@ TO
+renderCircuit:CircuitLab.render, renderBField:BFieldLab.render, renderMethod:MethodLab.render,
+    graphMode:GraphMotionLab.setMode, graphScrub:GraphMotionLab.setScrub, graphSet:GraphMotionLab.setRod, graphSeg:GraphMotionLab.cycleSeg, graphCalc:GraphMotionLab.calc, renderGraph:GraphMotionLab.render,
+    eqScene:EqCircuitLab.setScene, eqStep:EqCircuitLab.setStep, eqPick:EqCircuitLab.pickAns, renderEqCir:EqCircuitLab.render,
+    bdScene:BoundaryLab.setScene, bdPhrase:BoundaryLab.togglePhrase, bdParam:BoundaryLab.setParam, renderBoundary:BoundaryLab.render,
+    fsScene:FormulaSandboxLab.setScene, fsParam:FormulaSandboxLab.setParam, renderSandbox:FormulaSandboxLab.render
+  };
+@@@ END
+
+@@@ RULE v42-topbar-titles
+@@@ FROM
+      if(UI.lab.mode==="method") title="秒杀与过程拆解";
+    }
+@@@ TO
+      if(UI.lab.mode==="method") title="秒杀与过程拆解";
+      if(UI.lab.mode==="graph") title="图像情景联动仪";
+      if(UI.lab.mode==="eqcir") title="等效电路步进器";
+      if(UI.lab.mode==="boundary") title="隐含与临界显微镜";
+      if(UI.lab.mode==="sandbox") title="公式极限推演沙盘";
+    }
+@@@ END
+
+@@@ RULE v42-renderlab-dispatch
+@@@ FROM
+    if(UI.lab.mode==="method") return PhysLabs.renderMethod();
+    return renderLabHub();
+@@@ TO
+    if(UI.lab.mode==="method") return PhysLabs.renderMethod();
+    if(UI.lab.mode==="graph") return PhysLabs.renderGraph();
+    if(UI.lab.mode==="eqcir") return PhysLabs.renderEqCir();
+    if(UI.lab.mode==="boundary") return PhysLabs.renderBoundary();
+    if(UI.lab.mode==="sandbox") return PhysLabs.renderSandbox();
+    return renderLabHub();
+@@@ END
+
+@@@ RULE v42-app-methods
+@@@ FROM
+    openMethodLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="method"; renderView("push-in"); },
+@@@ TO
+    openMethodLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="method"; renderView("push-in"); },
+    openGraphLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="graph"; renderView("push-in"); },
+    openEqCircuitLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="eqcir"; renderView("push-in"); },
+    openBoundaryLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="boundary"; renderView("push-in"); },
+    openFormulaSandbox(){ App.navPush(); UI.tab="lab"; UI.lab.mode="sandbox"; renderView("push-in"); },
+@@@ END
+
+@@@ RULE v42-labhub-cards
+@@@ FROM
+        <div class="row" onclick="App.openMethodLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">⚡ 量纲极值秒杀 & 多过程拆解</div><div class="row-sub">SI 量纲检算 / 特值排错 / 传送带双杆分阶段规律配对</div></div><span class="chev">›</span></div>
+      </div>`;
+@@@ TO
+        <div class="row" onclick="App.openMethodLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">⚡ 量纲极值秒杀 & 多过程拆解</div><div class="row-sub">SI 量纲检算 / 特值排错 / 传送带双杆分阶段规律配对</div></div><span class="chev">›</span></div>
+      </div>
+      <div class="card" style="border-color:var(--ok)">
+        <div class="card-title"><span>🧠 物理概念深度理解工坊</span><span class="tag ok">v4.2 新增</span></div>
+        <div class="row" onclick="App.openGraphLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">📈 图像 ↔ 情景双向联动实验室</div><div class="row-sub">v-t 斜率与积分位移 / 电磁切割 Φ-t / U-I 输出功率矩形面积</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openEqCircuitLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🔀 等效电路自动揉直步进器</div><div class="row-sub">摘除电压表 / 等势点标色合并 / 拉平重画为标准串并联</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openBoundaryLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">🔬 隐含条件显微镜与临界对照</div><div class="row-sub">点击题干黑话翻译 · 轻绳vs弹簧瞬断 · 板块与圆周临界三帧</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openFormulaSandbox()" style="cursor:pointer"><div class="row-main"><div class="row-title">⚗️ 极限退化与公式推演沙盘</div><div class="row-sub">拖动质量/电阻/高度比，让趋近零的分式项淡化消失直达结论</div></div><span class="chev">›</span></div>
+      </div>`;
+@@@ END
+
+@@@ RULE v42-kp-links
+@@@ FROM
+          ${/^B3U2/.test(k.id)?`<button class="btn" onclick="App.openCircuitLab()">🔌 电学接线</button>`:""}
+          ${/^X2U1/.test(k.id)?`<button class="btn" onclick="App.openBFieldLab()">🧲 磁场轨迹</button>`:""}
+@@@ TO
+          ${/^B3U2/.test(k.id)?`<button class="btn" onclick="App.openCircuitLab()">🔌 电学接线</button><button class="btn" onclick="App.openEqCircuitLab()">🔀 等效电路</button>`:""}
+          ${/^X2U1/.test(k.id)?`<button class="btn" onclick="App.openBFieldLab()">🧲 磁场轨迹</button>`:""}
+          ${/^B1|^B2|^X2U2/.test(k.id)?`<button class="btn" onclick="App.openGraphLab()">📈 图像联动</button><button class="btn" onclick="App.openBoundaryLab()">🔬 临界条件</button>`:""}
+@@@ END
+
+@@@ RULE v42-formula-sandbox-btn
+@@@ FROM
+        <button class="btn sm ${S.getSettingsSync().eqMask?"primary":""}" style="margin-top:8px" onclick="App.toggleFormulaMask()">${S.getSettingsSync().eqMask?"👁 显示答案":"🙈 遮住答案自测"}</button></div>
+@@@ TO
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn sm ${S.getSettingsSync().eqMask?"primary":""}" onclick="App.toggleFormulaMask()">${S.getSettingsSync().eqMask?"👁 显示答案":"🙈 遮住答案自测"}</button>
+          <button class="btn sm ok" onclick="App.openFormulaSandbox()">⚗️ 打开极限推演沙盘</button>
+        </div></div>
+@@@ END
+
+@@@ RULE v42-anim-html-ledger
+@@@ FROM
+      '<div class="anim-readout" id="anim-readout"></div>'+
+      '<div class="anim-ctrl">'
+@@@ TO
+      '<div class="anim-readout" id="anim-readout"></div>'+
+      '<div class="anim-ledger" id="anim-ledger" style="display:none"></div>'+
+      '<div class="anim-ctrl">'
+@@@ END
+
+@@@ RULE v42-anim-ledger-engine
+@@@ FROM
+  function redrawScene(){
+    if(!cur) return;
+    var stage=document.getElementById("anim-stage");
+    if(!stage) return;
+    stage.innerHTML='<svg class="anim-svg" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img">'+AR+cur.m.draw(cur.cfg)+'</svg>';
+    var refs={},nodes=stage.querySelectorAll("[data-k]");
+    for(var i=0;i<nodes.length;i++) refs[nodes[i].getAttribute("data-k")]=nodes[i];
+    cur.refs=refs;
+    cur.dur=cur.m.dur(cur.cfg);
+    var r0=cur.m.read(cur.m.step(0,cur.cfg),cur.cfg),cells=[];
+    for(var j=0;j<r0.length;j++) cells.push('<div class="anim-cell"><b data-r="'+j+'">'+r0[j][1]+'</b><span>'+r0[j][0]+'</span></div>');
+    if(cur.readout) cur.readout.innerHTML=cells.join("");
+    cur.readEls=cur.readout?cur.readout.querySelectorAll("[data-r]"):[];
+  }
+@@@ TO
+  function calcLedger(cfg, s){
+    if(!cfg||!s) return null;
+    var t=cfg.type;
+    if(t==="collision"){
+      var e0=0.5*cfg.m1*cfg.v1*cfg.v1+0.5*cfg.m2*cfg.v2*cfg.v2;
+      var ek=0.5*cfg.m1*s.v1*s.v1+0.5*cfg.m2*s.v2*s.v2;
+      var q=Math.max(0,e0-ek), tot=Math.max(0.01,e0);
+      var pTot=cfg.m1*s.v1+cfg.m2*s.v2;
+      return {tagP:"总动量守恒 (p="+pTot.toFixed(1)+" kg·m/s)",okP:true,tagE:cfg.elastic?"机械能守恒":"内损 Q="+q.toFixed(1)+" J",okE:!!cfg.elastic,
+        bars:[["动能 Ek",ek,tot,"var(--primary)"],["势能 Ep",0,tot,"var(--ok)"],["损耗 Q",q,tot,"var(--err)"]]};
+    }
+    if(t==="incline"){
+      var rad=cfg.ang*Math.PI/180, curH=Math.max(0,cfg.h-s.s*Math.sin(rad)), e0=10*cfg.h, ep=10*curH, ek=Math.max(0,e0-ep), tot=Math.max(0.01,e0);
+      return {tagP:"动量不守恒 (有下滑合外力)",okP:false,tagE:"机械能严格守恒",okE:true,
+        bars:[["动能 Ek",ek,tot,"var(--primary)"],["势能 Ep",ep,tot,"var(--ok)"],["摩擦 Q",0,tot,"var(--err)"]]};
+    }
+    if(t==="projectile"){
+      var g=10, tf=Math.sqrt(2*cfg.h/g), tc=Math.min(s.t,tf), yC=Math.max(0,cfg.h-0.5*g*tc*tc), vy=g*tc;
+      var e0=0.5*cfg.v0*cfg.v0+g*cfg.h, ep=g*yC, ek=0.5*(cfg.v0*cfg.v0+vy*vy), tot=Math.max(0.01,e0);
+      return {tagP:"水平分动量守恒 (p_x=mv₀)",okP:true,tagE:"机械能严格守恒",okE:true,
+        bars:[["动能 Ek",ek,tot,"var(--primary)"],["势能 Ep",ep,tot,"var(--ok)"],["损耗 Q",0,tot,"var(--err)"]]};
+    }
+    if(t==="shm"){
+      var ek=0.5*s.v*s.v, ep=0.5*s.w*s.w*s.x*s.x, tot=Math.max(0.001,0.5*s.w*s.w*cfg.A*cfg.A);
+      return {tagP:"合外力不为零（动量变化）",okP:false,tagE:"简谐机械能守恒",okE:true,
+        bars:[["动能 Ek",ek,tot,"var(--primary)"],["势能 Ep",ep,tot,"var(--ok)"],["损耗 Q",0,tot,"var(--err)"]]};
+    }
+    if(t==="rod"){
+      var q=(s.I*s.I*cfg.R)*s.t, ek=0.5*cfg.v*cfg.v, tot=Math.max(0.01,ek+(s.I*s.I*cfg.R)*3.0);
+      return {tagP:"外力 F外=F安 维持匀速",okP:true,tagE:"外功全部转化为焦耳热 Q",okE:false,
+        bars:[["动能 Ek",ek,tot,"var(--primary)"],["电能 Q",q,tot,"var(--err)"],["总增能",ek+q,tot,"var(--ok)"]]};
+    }
+    if(t==="car"){
+      var ek=0.5*cfg.m*s.v*s.v, wEng=cfg.P*s.t, qF=Math.max(0,wEng-ek), tot=Math.max(0.01,cfg.P*3.0);
+      return {tagP:"牵引力变化，动量渐增至极值",okP:false,tagE:"机车功 P·t = Ek + W阻",okE:false,
+        bars:[["动能 Ek",ek,tot,"var(--primary)"],["克阻 Q",qF,tot,"var(--err)"],["总功 Pt",wEng,tot,"var(--ok)"]]};
+    }
+    if(t==="momentum"){
+      var e1=0.5*cfg.m*cfg.v1*cfg.v1, e2=0.5*cfg.m*cfg.v2*cfg.v2, ek=s.hit?e2:e1, q=s.hit?Math.max(0,e1-e2):0, tot=Math.max(0.01,e1);
+      return {tagP:"受墙壁外冲量，方向反转",okP:false,tagE:q>0.01?"撞击生热 Q="+q.toFixed(1)+" J":"完全弹性反弹",okE:q<0.01,
+        bars:[["动能 Ek",ek,tot,"var(--primary)"],["势能 Ep",0,tot,"var(--ok)"],["碰撞 Q",q,tot,"var(--err)"]]};
+    }
+    return null;
+  }
+
+  function renderLedger(ld){
+    var box=document.getElementById("anim-ledger");
+    if(!box) return;
+    if(!ld){ box.style.display="none"; return; }
+    box.style.display="block";
+    var hd='<div class="ledger-hd"><span>📊 实时能量/动量账本</span><div>'
+      +'<span class="tag '+(ld.okP?'ok':'warn')+'" style="margin-right:4px">'+ld.tagP+'</span>'
+      +'<span class="tag '+(ld.okE?'ok':'err')+'">'+ld.tagE+'</span></div></div>';
+    var rows=ld.bars.map(function(b){
+      var pct=Math.max(0,Math.min(100,b[1]/b[2]*100));
+      return '<div class="ledger-row"><span class="ledger-lbl">'+b[0]+'</span>'
+        +'<div class="ledger-track"><div class="ledger-fill" style="width:'+pct.toFixed(1)+'%;background:'+b[3]+'"></div></div>'
+        +'<span class="ledger-val">'+b[1].toFixed(1)+' J</span></div>';
+    }).join("");
+    box.innerHTML=hd+rows;
+  }
+
+  function redrawScene(){
+    if(!cur) return;
+    var stage=document.getElementById("anim-stage");
+    if(!stage) return;
+    stage.innerHTML='<svg class="anim-svg" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img">'+AR+cur.m.draw(cur.cfg)+'</svg>';
+    var refs={},nodes=stage.querySelectorAll("[data-k]");
+    for(var i=0;i<nodes.length;i++) refs[nodes[i].getAttribute("data-k")]=nodes[i];
+    cur.refs=refs;
+    cur.dur=cur.m.dur(cur.cfg);
+    var r0=cur.m.read(cur.m.step(0,cur.cfg),cur.cfg),cells=[];
+    for(var j=0;j<r0.length;j++) cells.push('<div class="anim-cell"><b data-r="'+j+'">'+r0[j][1]+'</b><span>'+r0[j][0]+'</span></div>');
+    if(cur.readout) cur.readout.innerHTML=cells.join("");
+    cur.readEls=cur.readout?cur.readout.querySelectorAll("[data-r]"):[];
+    renderLedger(calcLedger(cur.cfg, cur.m.step(0,cur.cfg)));
+  }
+@@@ END
+
+@@@ RULE v42-anim-paint-ledger
+@@@ FROM
+    var rows=cur.m.read(s,cur.cfg);
+    for(var i=0;i<rows.length&&i<cur.readEls.length;i++) cur.readEls[i].textContent=rows[i][1];
+@@@ TO
+    var rows=cur.m.read(s,cur.cfg);
+    for(var i=0;i<rows.length&&i<cur.readEls.length;i++) cur.readEls[i].textContent=rows[i][1];
+    renderLedger(calcLedger(cur.cfg, s));
+@@@ END
+
+@@@ RULE v42-anim-expose-ledger
+@@@ FROM
+    MAP:MAP,PREDICTS:PREDICTS,SLIDERS:SLIDERS};
+@@@ TO
+    MAP:MAP,PREDICTS:PREDICTS,SLIDERS:SLIDERS,calcLedger:calcLedger};
+@@@ END

@@ -1,0 +1,302 @@
+@@@ RULE F06-prac-state
+@@@ FROM
+    prac:{filter:{type:"",diff:0,kpId:""},list:null},
+@@@ TO
+    prac:{filter:{type:"",diff:0,kpId:"",real:false},list:null,q:"",page:1},
+@@@ END
+@@@ RULE F07-home-stats-var
+@@@ FROM
+  function renderHome(){
+    const rpt=E.computeMastery(), mis=E.getMistakeSummary();
+@@@ TO
+  function renderHome(){
+    const rpt=E.computeMastery(), mis=E.getMistakeSummary(), g=S.getStudyStats();
+@@@ END
+@@@ RULE F08-home-goal-card
+@@@ FROM
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🎯 今日闭环复习</span><span class="tag">题库 ${qTotal} 题</span></div>
+@@@ TO
+      </div>
+
+      <div class="card" style="border-color:var(--primary)">
+        <div class="card-title"><span>🎯 今日学习目标</span><span class="tag ${g.done?"ok":"pri"}">${g.done?"已达标":"进行中"}</span></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div><div class="goal-num mono">${g.todayCount}<span style="font-size:14px;color:var(--muted)"> / ${g.goal} 题</span></div>
+            <div class="goal-sub">${g.done?"今日目标已完成，保持节奏！":"再练 "+g.remaining+" 题即可达标"}</div></div>
+          <div style="text-align:right"><div class="goal-num" style="color:var(--accent)">${g.streak}<span style="font-size:12px;color:var(--muted)"> 天</span></div><div class="goal-sub">连续打卡</div></div>
+        </div>
+        <div class="bar-track" style="margin-top:10px"><div class="bar-fill" style="width:${g.pct}%"></div></div>
+        <div class="stat-row">
+          <div class="stat-chip"><b>${g.totalDays}</b><span>累计学习天数</span></div>
+          <div class="stat-chip"><b>${g.best}</b><span>单日最多</span></div>
+          <div class="stat-chip"><b>${mis.due.length}</b><span>待复习错题</span></div>
+        </div>
+        <div class="btn-row" style="margin-top:11px">
+          <button class="btn primary" onclick="App.startRecommended()">▶ 智能推荐练习</button>
+          <button class="btn ghost" onclick="App.switchTab('me')">调整目标 ›</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🎯 今日闭环复习</span><span class="tag">题库 ${qTotal} 题</span></div>
+@@@ END
+@@@ RULE F09-home-quick-entries
+@@@ FROM
+          <button class="btn" onclick="App.switchTab('mistakes')">📷 拍照错题</button>
+        </div>
+@@@ TO
+          <button class="btn" onclick="App.switchTab('mistakes')">📷 拍照错题</button>
+          <button class="btn" onclick="App.startRealExam()">🏅 高考真题专练</button>
+          <button class="btn" onclick="App.startBookmarks()">⭐ 收藏专练</button>
+        </div>
+@@@ END
+@@@ RULE F10-session-bookmark-button
+@@@ FROM
+        <div class="q-head"><span class="tag pri">${typeName}</span><span>难度 ${"★".repeat(q.d)} · ${esc(q.src)}</span></div>
+@@@ TO
+        <div class="q-head" style="gap:6px"><span class="tag pri">${typeName}</span><span style="flex:1">难度 ${"★".repeat(q.d)} · ${esc(q.src)}</span><button class="star-btn ${S.getBookmarks().indexOf(q.id)>=0?"on":""}" onclick="App.toggleBookmark('${q.id}')" aria-label="收藏本题">${S.getBookmarks().indexOf(q.id)>=0?"★":"☆"}</button></div>
+@@@ END
+@@@ RULE F11-practice-view-rebuild
+@@@ FROM
+  function renderPractice(){
+    const f=UI.prac.filter;
+    const list=UI.prac.list||E.filterQuestions(f);
+    const fCount=E.filterQuestions(f).length;
+    return `
+      <div class="card" id="prac-filter-card">
+        <div class="card-title"><span>🎛 组卷筛选</span><span class="tag">匹配 ${fCount} 题</span></div>
+        <div class="row"><div class="row-main"><div class="row-title">题型</div></div>
+          <select style="width:auto" onchange="App.setFilter('type',this.value)">
+            <option value="">全部题型</option><option value="single" ${f.type==="single"?"selected":""}>单选</option><option value="multi" ${f.type==="multi"?"selected":""}>多选</option><option value="experiment" ${f.type==="experiment"?"selected":""}>实验题</option><option value="calculation" ${f.type==="calculation"?"selected":""}>计算题</option>
+          </select></div>
+        <div class="row"><div class="row-main"><div class="row-title">难度</div></div>
+          <select style="width:auto" onchange="App.setFilter('diff',Number(this.value))">
+            <option value="0" ${!f.diff?"selected":""}>全部难度</option><option value="2" ${f.diff===2?"selected":""}>★☆ 基础</option><option value="3" ${f.diff===3?"selected":""}>★★ 提高</option><option value="4" ${f.diff===4?"selected":""}>★★★ 较难</option>
+          </select></div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn primary" onclick="App.startFiltered()">开始练习（${Math.min(fCount,15)} 题）</button>
+          <button class="btn ghost" onclick="App.resetFilter()">重置条件</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>⚡ 快捷入口</span></div>
+        <div class="btn-row">
+          <button class="btn" onclick="App.startDiagnostic()">🩺 全科诊断</button>
+          <button class="btn" onclick="App.startGap()">🔍 漏洞特训</button>
+          <button class="btn" onclick="App.startMock()">📝 模拟卷 10 题</button>
+          <button class="btn" onclick="App.startDue()">📕 错题重做</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>📋 题目列表</span><span class="tag">${list.length} 题</span></div>
+        ${list.length?list.slice(0,30).map(q=>`<div class="row" onclick="App.startSingle('${q.id}')" style="cursor:pointer">
+          <div class="row-main"><div class="row-title">${esc(R.stripTex(q.stem).slice(0,30))}${R.stripTex(q.stem).length>30?"…":""}</div>
+          <div class="row-sub">${({single:"单选",multi:"多选",experiment:"实验题",calculation:"计算题"})[q.type]||"单选"} · ${"★".repeat(q.d)} · ${esc(q.src)}</div></div><span class="chev">›</span></div>`).join(""):`<div class="center-empty">没有符合条件的题目，试试放宽筛选条件</div>`}
+      </div>`;
+  }
+@@@ TO
+  function renderPractice(){
+    const f=Object.assign({},UI.prac.filter,{kw:UI.prac.q,real:UI.prac.filter.real});
+    const list=E.filterQuestions(f);
+    const fCount=list.length;
+    const page=UI.prac.page||1, shown=list.slice(0,30*page);
+    const bks=S.getBookmarks();
+    return `
+      <div class="card" id="prac-filter-card">
+        <div class="card-title"><span>🎛 组卷筛选</span><span class="tag">匹配 ${fCount} 题</span></div>
+        <div class="row"><div class="row-main"><div class="row-title">题型</div></div>
+          <select style="width:auto" onchange="App.setFilter('type',this.value)">
+            <option value="">全部题型</option><option value="single" ${f.type==="single"?"selected":""}>单选</option><option value="multi" ${f.type==="multi"?"selected":""}>多选</option><option value="experiment" ${f.type==="experiment"?"selected":""}>实验题</option><option value="calculation" ${f.type==="calculation"?"selected":""}>计算题</option>
+          </select></div>
+        <div class="row"><div class="row-main"><div class="row-title">难度</div></div>
+          <select style="width:auto" onchange="App.setFilter('diff',Number(this.value))">
+            <option value="0" ${!f.diff?"selected":""}>全部难度</option><option value="2" ${f.diff===2?"selected":""}>★☆ 基础</option><option value="3" ${f.diff===3?"selected":""}>★★ 提高</option><option value="4" ${f.diff===4?"selected":""}>★★★ 较难</option>
+          </select></div>
+        <div class="row"><div class="row-main"><div class="row-title">来源</div></div>
+          <select style="width:auto" onchange="App.setPracReal(this.value)">
+            <option value="" ${!f.real?"selected":""}>全部题目</option><option value="real" ${f.real?"selected":""}>🏅 仅高考真题</option>
+          </select></div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn primary" onclick="App.startFiltered()">开始练习（${Math.min(fCount,15)} 题）</button>
+          <button class="btn ghost" onclick="App.resetFilter()">重置条件</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>⚡ 快捷入口</span></div>
+        <div class="btn-row">
+          <button class="btn" onclick="App.startDiagnostic()">🩺 全科诊断</button>
+          <button class="btn" onclick="App.startGap()">🔍 漏洞特训</button>
+          <button class="btn" onclick="App.startRealExam()">🏅 真题专练</button>
+          <button class="btn" onclick="App.startBookmarks()">⭐ 收藏专练 (${bks.length})</button>
+          <button class="btn" onclick="App.startMock()">📝 模拟卷 10 题</button>
+          <button class="btn" onclick="App.startDue()">📕 错题重做</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>📋 题目列表</span><span class="tag">${fCount} 题</span></div>
+        <div class="q-search"><input type="text" id="prac-q" placeholder="搜索题干 / 来源，如 平抛、2022·广东" value="${esc(UI.prac.q||"")}" onkeydown="if(event.key==='Enter')App.setPracSearch(this.value)"><button class="btn sm" style="flex-shrink:0" onclick="App.setPracSearch((document.getElementById('prac-q')||{}).value)">搜索</button></div>
+        ${shown.length?shown.map(q=>`<div class="row" onclick="App.startSingle('${q.id}')" style="cursor:pointer">
+          <div class="row-main"><div class="row-title">${q.real?`<span class="tag real">真题</span> `:""}${esc(R.stripTex(q.stem).slice(0,30))}${R.stripTex(q.stem).length>30?"…":""}</div>
+          <div class="row-sub">${({single:"单选",multi:"多选",experiment:"实验题",calculation:"计算题"})[q.type]||"单选"} · ${"★".repeat(q.d)} · ${esc(q.src)}</div></div>
+          <button class="star-btn ${bks.indexOf(q.id)>=0?"on":""}" onclick="event.stopPropagation();App.toggleBookmark('${q.id}')" aria-label="收藏">${bks.indexOf(q.id)>=0?"★":"☆"}</button><span class="chev">›</span></div>`).join(""):`<div class="center-empty">没有符合条件的题目，试试放宽筛选条件</div>`}
+        ${fCount>shown.length?`<button class="btn ghost" style="width:100%;margin-top:10px" onclick="App.moreQuestions()">加载更多（还有 ${fCount-shown.length} 题）</button>`:""}
+      </div>`;
+  }
+@@@ END
+@@@ RULE F12-mistakes-cause-stats
+@@@ FROM
+  function renderMistakes(){
+    const mis=E.getMistakeSummary();
+    const all=mis.all;
+    return renderPhotoMistakes()+`<div class="card" style="background:var(--err-soft);border-color:var(--err)">
+@@@ TO
+  function renderMistakes(){
+    const mis=E.getMistakeSummary();
+    const all=mis.all;
+    const st=S.getStateSync()||{attempts:[]};
+    const causeMap={};
+    for(const a of st.attempts||[]){ if(a.scoreRate<0.85&&a.cause){ const c=String(a.cause).slice(0,20); causeMap[c]=(causeMap[c]||0)+1; } }
+    const causeKeys=Object.keys(causeMap).sort((x,y)=>causeMap[y]-causeMap[x]).slice(0,5);
+    const cmax=causeKeys.length?causeMap[causeKeys[0]]:1;
+    const causeHtml=causeKeys.length?`<div class="card"><div class="card-title"><span>📊 高频错因分布</span><span class="tag">累计 ${st.attempts.length} 次作答</span></div>
+      ${causeKeys.map(c=>`<div class="cause-bar"><div class="nm">${esc(c)}</div><div class="tr"><div class="fl" style="width:${Math.round(causeMap[c]/cmax*100)}%"></div></div><div class="ct">${causeMap[c]}</div></div>`).join("")}
+      <div class="mini-note">先改掉高频错因，比盲目刷题更有效。</div></div>`:"";
+    return renderPhotoMistakes()+causeHtml+`<div class="card" style="background:var(--err-soft);border-color:var(--err)">
+@@@ END
+@@@ RULE F13-me-stats-var
+@@@ FROM
+  function renderMe(){
+    const rpt=E.computeMastery(), mis=E.getMistakeSummary();
+    const st=S.getStateSync?S.getStateSync():{attempts:[]};
+    const settings=S.getSettingsSync?S.getSettingsSync():{theme:"auto"};
+@@@ TO
+  function renderMe(){
+    const rpt=E.computeMastery(), mis=E.getMistakeSummary(), g=S.getStudyStats(), bks=S.getBookmarks();
+    const st=S.getStateSync?S.getStateSync():{attempts:[]};
+    const settings=S.getSettingsSync?S.getSettingsSync():{theme:"auto"};
+@@@ END
+@@@ RULE F14-me-result-card
+@@@ FROM
+      ${last?`<div class="card" style="border-color:var(--ok);background:var(--ok-soft)">
+        <div class="card-title"><span>✅ 最近一次练习</span><span class="tag ok">${last.score} 分</span></div>
+        <div style="font-size:13.5px">${esc(last.title)} · 答对 ${last.correct}/${last.total}</div></div>`:""}
+@@@ TO
+      ${renderResultIfAny()}
+@@@ END
+@@@ RULE F15-me-daybars-card
+@@@ FROM
+        <div class="kv"><span class="k">待复习错题</span><span class="v mono">${mis.all.length}</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>🗺 考点掌握热力图</span></div>
+@@@ TO
+        <div class="kv"><span class="k">待复习错题</span><span class="v mono">${mis.all.length}</span></div>
+        <div class="kv"><span class="k">连续打卡</span><span class="v mono" style="color:var(--accent)">${g.streak} 天</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>📅 近 14 天学习节奏</span><span class="tag">单日最多 ${g.best} 题</span></div>
+        <div class="daybars">${g.days.map((d,i)=>`<div class="daybar" title="${d.label} · ${d.count} 题"><div class="col ${d.count?"on":""} ${i===13?"today":""}" style="height:${Math.max(3,Math.round(d.count/Math.max(1,g.best)*38))}px"></div><div class="lb">${i%3===0||i===13?d.label:""}</div></div>`).join("")}</div>
+        <div class="mini-note">柱子越高表示当天做题越多；描边为今天。累计学习 ${g.totalDays} 天 · 目标 ${g.goal} 题/天</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>🗺 考点掌握热力图</span></div>
+@@@ END
+@@@ RULE F16-me-bookmarks-card
+@@@ FROM
+        </div>`; })()}
+      <div class="card">
+        <div class="card-title"><span>📚 分册掌握度</span></div>
+@@@ TO
+        </div>`; })()}
+      <div class="card">
+        <div class="card-title"><span>⭐ 我的收藏（${bks.length}）</span><button class="btn sm ghost" onclick="App.startBookmarks()">一键组卷 ›</button></div>
+        ${bks.length?bks.slice(0,8).map(id=>{const q=E.getQuestion(id);return q?`<div class="row" onclick="App.startSingle('${id}')" style="cursor:pointer"><div class="row-main"><div class="row-title">${esc(R.stripTex(q.stem).slice(0,28))}…</div><div class="row-sub">${esc(q.src)} · ${({single:"单选",multi:"多选",experiment:"实验",calculation:"计算"})[q.type]||"练习"}</div></div><button class="star-btn on" onclick="event.stopPropagation();App.toggleBookmark('${id}')" aria-label="取消收藏">★</button><span class="chev">›</span></div>`:"";}).join(""):`<div class="center-empty">还没有收藏题目。答题时点右上角 ☆ 即可收藏，方便日后重做。</div>`}
+      </div>
+      <div class="card">
+        <div class="card-title"><span>📚 分册掌握度</span></div>
+@@@ END
+@@@ RULE F17-me-daily-goal-setting
+@@@ FROM
+        <div class="row"><div class="row-main"><div class="row-title">公式默认遮住</div><div class="row-sub">练习自测时隐藏公式答案</div></div>
+          <button class="btn sm ${settings.eqMask?"primary":""}" onclick="App.toggleEqMask()">${settings.eqMask?"已开启":"已关闭"}</button></div>
+@@@ TO
+        <div class="row"><div class="row-main"><div class="row-title">公式默认遮住</div><div class="row-sub">练习自测时隐藏公式答案</div></div>
+          <button class="btn sm ${settings.eqMask?"primary":""}" onclick="App.toggleEqMask()">${settings.eqMask?"已开启":"已关闭"}</button></div>
+        <div class="row"><div class="row-main"><div class="row-title">每日做题目标</div><div class="row-sub">首页显示完成进度与连续打卡</div></div>
+          <select style="width:auto" onchange="App.setDailyGoal(this.value)">
+            <option value="10" ${settings.dailyGoal===10?"selected":""}>10 题</option><option value="20" ${!settings.dailyGoal||settings.dailyGoal===20?"selected":""}>20 题</option><option value="30" ${settings.dailyGoal===30?"selected":""}>30 题</option><option value="50" ${settings.dailyGoal===50?"selected":""}>50 题</option>
+          </select></div>
+@@@ END
+@@@ RULE F18-app-new-methods
+@@@ FROM
+    openGuide(){ UI.sheet={type:"guide"}; renderSheet(); },
+@@@ TO
+    openGuide(){ UI.sheet={type:"guide"}; renderSheet(); },
+    /* ---------- 升级：每日目标 / 收藏 / 真题 / 搜索 / 结算复盘 / 变式题 ---------- */
+    setDailyGoal(v){ S.setSetting("dailyGoal",Math.max(1,Math.min(200,Number(v)||20))).then(()=>{ renderView("none"); toast("每日目标已更新"); }); },
+    toggleBookmark(id){ const on=S.toggleBookmark(id); toast(on?"已收藏，可在「我的 → 我的收藏」重做":"已取消收藏"); renderView("none"); },
+    toggleBookmarkCurrent(){ if(!UI.aiQid){ toast("当前没有题目"); return; } App.toggleBookmark(UI.aiQid); },
+    startBookmarks(){ const ids=S.getBookmarks(); if(!ids.length){ toast("还没有收藏题目，答题时点右上角 ☆ 收藏"); return; } startSession(E.buildQueue(ids),"收藏专练"); },
+    startRealExam(){ const qs=E.filterQuestions({real:true}); if(!qs.length){ toast("暂无真题"); return; } startSession(E.buildQueue(qs.map(q=>q.id)).slice(0,20),"高考真题专练"); },
+    startRecommended(){
+      const g=S.getStudyStats(), mis=E.getMistakeSummary(), rpt=E.computeMastery();
+      const need=Math.max(5,Math.min(15,g.remaining||10)); const ids=[];
+      mis.due.slice(0,Math.ceil(need/2)).forEach(m=>ids.push(m.qid));
+      rpt.gapList.slice(0,6).forEach(x=>E.filterQuestions({kpId:x.id}).forEach(q=>ids.push(q.id)));
+      const seen={}, uniq=[]; for(const id of ids){ if(!seen[id]){ seen[id]=1; uniq.push(id); } }
+      const pool=uniq.length?uniq:D.questions.map(q=>q.id);
+      const qs=E.buildQueue(pool).slice(0,need);
+      if(!qs.length){ toast("暂无推荐题目"); return; } startSession(qs,"今日智能推荐");
+    },
+    setPracReal(v){ UI.prac.filter.real=(v==="real"); UI.prac.page=1; UI.prac.list=null; renderView("none"); },
+    setPracSearch(v){ UI.prac.q=String(v||"").trim(); UI.prac.page=1; UI.prac.list=null; renderView("none"); },
+    moreQuestions(){ UI.prac.page=(UI.prac.page||1)+1; renderView("none"); },
+    openResult(){
+      let last=null; try{ last=JSON.parse(sessionStorage.getItem("phys_last_result")||"null"); }catch(_){ last=null; }
+      if(!last||typeof last!=="object"){ toast("还没有练习记录"); return; }
+      UI.sheet={type:"result",rec:last}; renderSheet();
+    },
+    retryWrong(){
+      let last=null; try{ last=JSON.parse(sessionStorage.getItem("phys_last_result")||"null"); }catch(_){ last=null; }
+      const ids=(last&&last.wrongIds)||[]; if(!ids.length){ toast("本次没有错题"); return; }
+      App.closeSheet(); startSession(E.buildQueue(ids),"本次错题重做");
+    },
+    aiReviewResult(){
+      if(!App.aiReady()) return;
+      let last=null; try{ last=JSON.parse(sessionStorage.getItem("phys_last_result")||"null"); }catch(_){ last=null; }
+      if(!last){ toast("暂无练习记录"); return; }
+      UI.aiBuf=""; UI.sheet={type:"aiexplain"}; renderSheet();
+      const lines=(last.details||[]).map(d=>{ const q=E.getQuestion(d.id);
+        return q?(d.correct?"✓ ":"✕ ")+R.stripTex(q.stem).slice(0,50)+(d.cause?"（错因："+d.cause+"）":""):""; }).join("\n");
+      const msgs=[{role:"system",content:"你是高中物理教研员。请针对这次练习做简明复盘：指出共性问题、最该优先补的 2-3 个知识点、以及接下来 3 天的具体做法。用中文 Markdown，先结论后建议。"},
+        {role:"user",content:"练习："+(last.title||"")+"，得分 "+last.score+"，答对 "+last.correct+"/"+last.total+"，用时 "+Math.round((last.seconds||0)/60)+" 分钟。\n逐题情况：\n"+lines+"\n薄弱考点："+(last.weak||[]).map(id=>(E.getKp(id)||{}).t||id).join("、")}];
+      UI.aiHist=msgs; streamAi(msgs);
+    },
+    openVariant(){
+      if(!App.aiReady()) return;
+      const q=UI.aiQid?E.getQuestion(UI.aiQid):null;
+      if(!q){ toast("请先打开一道题的 AI 讲解"); return; }
+      UI.aiBuf=""; UI.sheet={type:"variant"}; renderSheet();
+      const kps=(q.k||[]).map(id=>(E.getKp(id)||{}).t||id).join("、");
+      const msgs=[{role:"system",content:"你是高中物理命题老师。请基于给定题目，命制 1 道考查相同规律但情境或数据不同的变式题（同难度），并给出：题目、选项（若为选择题）、正确答案、逐步解析、与原题的共同考点、以及最容易踩的坑。用中文 Markdown，结构清晰；公式请用 LaTeX 并放入圆括号包裹的数学分隔符中。"},
+        {role:"user",content:"原题："+q.stem+"\n选项："+(q.opts||[]).join("；")+"\n答案："+q.ans+"\n解析："+q.exp+"\n考点："+kps+"\n请命制变式题。"}];
+      UI.aiHist=msgs; streamAi(msgs);
+    },
+@@@ END
+@@@ RULE F19-prac-filter-methods
+@@@ FROM
+    setFilter(k,v){ UI.prac.filter[k]=v; UI.prac.list=E.filterQuestions(UI.prac.filter); renderView("none"); },
+    resetFilter(){ UI.prac.filter={type:"",diff:0,kpId:""}; UI.prac.list=null; renderView("none"); },
+    startFiltered(){ const qs=E.filterQuestions(UI.prac.filter).slice(0,15); if(!qs.length){ toast("没有符合筛选条件的题目，请放宽条件"); return; } startSession(E.buildQueue(qs.map(q=>q.id)),"筛选练习"); },
+@@@ TO
+    setFilter(k,v){ UI.prac.filter[k]=v; UI.prac.page=1; UI.prac.list=null; renderView("none"); },
+    resetFilter(){ UI.prac.filter={type:"",diff:0,kpId:"",real:false}; UI.prac.list=null; UI.prac.q=""; UI.prac.page=1; const el=document.getElementById("prac-q"); if(el) el.value=""; renderView("none"); },
+    startFiltered(){ const f=Object.assign({},UI.prac.filter,{kw:UI.prac.q,real:UI.prac.filter.real}); const qs=E.filterQuestions(f).slice(0,15); if(!qs.length){ toast("没有符合筛选条件的题目，请放宽条件"); return; } startSession(E.buildQueue(qs.map(q=>q.id)),"筛选练习"); },
+@@@ END

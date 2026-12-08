@@ -1,0 +1,268 @@
+@@@ RULE G01-notes-field
+@@@ FROM
+    return { attempts:[], reviews:{}, bookmarks:[], flashcards:{}, settings:{}, photoMistakes:[], weakKps:[], lastStudy:null, lastBackupAt:0, createdAt:Date.now() };
+@@@ TO
+    return { attempts:[], reviews:{}, bookmarks:[], flashcards:{}, notes:{}, settings:{}, photoMistakes:[], weakKps:[], lastStudy:null, lastBackupAt:0, createdAt:Date.now() };
+@@@ END
+@@@ RULE G02-notes-migrate
+@@@ FROM
+    s.flashcards=(raw.flashcards&&typeof raw.flashcards==="object"&&!Array.isArray(raw.flashcards))?raw.flashcards:{};
+@@@ TO
+    s.flashcards=(raw.flashcards&&typeof raw.flashcards==="object"&&!Array.isArray(raw.flashcards))?raw.flashcards:{};
+    const srcNotes=(raw.notes&&typeof raw.notes==="object"&&!Array.isArray(raw.notes))?raw.notes:{};
+    s.notes={}; for(const nk of Object.keys(srcNotes).slice(0,500)){ if(safeId(nk)&&qMap.get(nk)) s.notes[nk]=String(srcNotes[nk]||"").slice(0,1000); }
+@@@ END
+@@@ RULE G03-note-api
+@@@ FROM
+  function getBookmarks(){
+    const s=stateCache||defaultState();
+    return (Array.isArray(s.bookmarks)?s.bookmarks:[]).filter(id=>safeId(id)===id&&qMap.get(id));
+  }
+@@@ TO
+  function getBookmarks(){
+    const s=stateCache||defaultState();
+    return (Array.isArray(s.bookmarks)?s.bookmarks:[]).filter(id=>safeId(id)===id&&qMap.get(id));
+  }
+  /* 题目笔记：记录思路与易错点，随备份一起同步 */
+  function getNote(id){ const s=stateCache||defaultState(); return (s.notes&&s.notes[id])||""; }
+  function setNote(id,text){
+    const s=stateCache||defaultState();
+    s.notes=(s.notes&&typeof s.notes==="object")?s.notes:{};
+    const v=String(text||"").slice(0,1000);
+    if(v) s.notes[id]=v; else delete s.notes[id];
+    saveState(); return v;
+  }
+@@@ END
+@@@ RULE G04-export-note-api
+@@@ FROM
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,tier:()=>tier};
+@@@ TO
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,tier:()=>tier};
+@@@ END
+@@@ RULE G05-session-exam-flag
+@@@ FROM
+  function startSession(qs,title){
+    if(!qs||!qs.length){ toast("暂无可用题目"); return; }
+    UI.session={qs,idx:0,answers:{},title:title||"专项练习",startTime:Date.now(),exam:false,finished:false};
+    renderView("push-in");
+  }
+@@@ TO
+  function startSession(qs,title,exam){
+    if(!qs||!qs.length){ toast("暂无可用题目"); return; }
+    UI.session={qs,idx:0,answers:{},title:title||"专项练习",startTime:Date.now(),exam:!!exam,finished:false};
+    renderView("push-in");
+  }
+@@@ END
+@@@ RULE G06-session-exam-vars
+@@@ FROM
+    const ans=ss.answers[q.id]||{};
+    const total=ss.qs.length, pct=Math.round((ss.idx)/total*100);
+@@@ TO
+    const ans=ss.answers[q.id]||{};
+    const examMode=!!ss.exam;
+    const usedMin=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/60000));
+    const total=ss.qs.length, pct=Math.round((ss.idx)/total*100);
+@@@ END
+@@@ RULE G07-session-exam-no-feedback-options
+@@@ FROM
+      if(ans.done&&!isEssay){
+@@@ TO
+      if(ans.done&&!isEssay&&!examMode){
+@@@ END
+@@@ RULE G08-session-exam-no-essay-answer
+@@@ FROM
+      // 参考答案只在学生提交作答之后出现，避免一进题就泄题
+      if(ans.revealed){
+@@@ TO
+      // 参考答案只在学生提交作答之后出现；考试模式交卷前一律不显示
+      if(ans.revealed&&!examMode){
+@@@ END
+@@@ RULE G09-session-exam-no-reveal
+@@@ FROM
+    }else if(ans.done){
+      const ok=ans.correct;
+@@@ TO
+    }else if(ans.done&&!examMode){
+      const ok=ans.correct;
+@@@ END
+@@@ RULE G10-session-exam-nav
+@@@ FROM
+    const nav=isEssay
+      ? `${!ans.revealed?`<button class="btn primary" onclick="App.submitEssay()">提交解答并查看参考答案</button>`:""}${ans.done?`<button class="btn ok" onclick="App.nextQ()">${ss.idx===total-1?"完成练习":"下一题 ›"}</button>`:""}`
+      : (!ans.done?`<button class="btn primary" onclick="App.submitAnswer()">提交答案</button>`:`<button class="btn ok" onclick="App.nextQ()">${ss.idx===total-1?"完成练习":"下一题 ›"}</button>`);
+@@@ TO
+    const nav=examMode
+      ? `<button class="btn" onclick="App.nextQ()">下一题 ›</button><button class="btn primary" onclick="App.openAnswerSheet()">📋 答题卡</button><button class="btn ok" onclick="App.submitExam()">📮 交卷</button>`
+      : (isEssay
+        ? `${!ans.revealed?`<button class="btn primary" onclick="App.submitEssay()">提交解答并查看参考答案</button>`:""}${ans.done?`<button class="btn ok" onclick="App.nextQ()">${ss.idx===total-1?"完成练习":"下一题 ›"}</button>`:""}`
+        : (!ans.done?`<button class="btn primary" onclick="App.submitAnswer()">提交答案</button>`:`<button class="btn ok" onclick="App.nextQ()">${ss.idx===total-1?"完成练习":"下一题 ›"}</button>`));
+@@@ END
+@@@ RULE G11-session-exam-header
+@@@ FROM
+        <div class="q-head"><span>${esc(ss.title)}</span><span class="mono">${ss.idx+1} / ${total}</span></div>
+@@@ TO
+        <div class="q-head"><span>${esc(ss.title)}${examMode?" · 考试模式":""}</span><span class="mono">${examMode?"⏱ "+usedMin+" 分 · ":""}${ss.idx+1} / ${total}</span></div>
+@@@ END
+@@@ RULE G12-session-exam-hint-and-note
+@@@ FROM
+        ${reveal}
+        ${aiBtn}
+      </div>
+@@@ TO
+        ${reveal}
+        ${examMode&&ans.done?`<div class="reveal-panel" style="background:var(--card-alt);border-style:dashed;color:var(--muted);font-size:12.5px">✅ 已作答，交卷后统一评分与解析</div>`:""}
+        ${examMode?"":aiBtn}
+        ${examMode?"":`<div class="btn-row" style="margin-top:9px"><button class="btn sm" onclick="App.openNote('${q.id}')">📝 ${S.getNote(q.id)?"编辑笔记":"记笔记"}</button></div>`}
+      </div>
+@@@ END
+@@@ RULE G13-nextQ-exam-guard
+@@@ FROM
+    nextQ(){
+      const ss=UI.session; if(!ss) return;
+      if(ss.idx>=ss.qs.length-1){ finishSession(); return; }
+      ss.idx++; renderView("slide-next");
+    },
+@@@ TO
+    nextQ(){
+      const ss=UI.session; if(!ss) return;
+      if(ss.idx>=ss.qs.length-1){
+        if(ss.exam){ toast("已是最后一题，可打开答题卡交卷"); return; }
+        finishSession(); return;
+      }
+      ss.idx++; renderView("slide-next");
+    },
+@@@ END
+@@@ RULE G14-startMock-exam
+@@@ FROM
+    startMock(){ startSession(E.buildMockPaper(10),"模拟卷 · 10 题"); },
+@@@ TO
+    startMock(){ startSession(E.buildMockPaper(10),"模拟卷 · 10 题（考试模式）",true); },
+@@@ END
+@@@ RULE G15-app-exam-flash-note-report
+@@@ FROM
+    closeSheet(){ UI.sheet=null; if(global.PhysAI&&global.PhysAI.cancel) global.PhysAI.cancel(); renderSheet(); },
+@@@ TO
+    /* ---------- 升级二：考试模式 / 考点闪卡 / 题目笔记 / 学习报告 ---------- */
+    openAnswerSheet(){ if(!UI.session) return; UI.sheet={type:"answersheet"}; renderSheet(); },
+    jumpQ(i){
+      const ss=UI.session; if(!ss) return;
+      const n=Math.max(0,Math.min(ss.qs.length-1,Number(i)||0));
+      ss.idx=n; UI.sheet=null; renderSheet(); renderView("slide-next");
+    },
+    submitExam(){
+      const ss=UI.session; if(!ss) return;
+      const isEssayQ=q=>q.type==="experiment"||q.type==="calculation";
+      let blank=0;
+      for(const q of ss.qs){ const a=ss.answers[q.id]||{}; if(!isEssayQ(q)&&!(a.picked&&(!Array.isArray(a.picked)||a.picked.length))) blank++; }
+      if(blank>0&&!confirm("还有 "+blank+" 题未作答，确定交卷？")) return;
+      let correctN=0; const details=[], wrongIds=[], weakSet={};
+      for(const q of ss.qs){
+        const a=ss.answers[q.id]||{};
+        let correct=false, rate;
+        if(isEssayQ(q)){ rate=(typeof a.rate==="number")?a.rate:0; correct=rate>=0.85; }
+        else {
+          const picked=a.picked;
+          if(picked&&(!Array.isArray(picked)||picked.length)){
+            const ca=(q.ans||"").split("").sort().join("");
+            const ma=(Array.isArray(picked)?picked:[picked]).sort().join("");
+            correct=(ca===ma);
+          }
+        }
+        const cause=correct?"":(isEssayQ(q)?"表述不规范或过程不完整":"未作答或答错");
+        S.recordAttempt(q,a,correct,cause,isEssayQ(q)?rate:undefined);
+        E.scheduleReview(q.id,"0",correct,correct?"":cause);
+        if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+        details.push({id:q.id,correct:correct,rate:rate,cause:cause});
+      }
+      const total=ss.qs.length, score=total?Math.round(correctN/total*100):0;
+      const seconds=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/1000));
+      const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,correct:correctN,score,seconds,
+        details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+      try{ sessionStorage.setItem("phys_last_result",JSON.stringify(rec)); }catch(_){}
+      const g=S.getStudyStats();
+      toast((g.done?"🎉 今日目标已达标！":"")+"交卷完成："+correctN+"/"+total+"（"+score+"分）",3200);
+      UI.session=null; UI.tab="me"; renderView("view-fade");
+      UI.sheet={type:"result",rec:rec}; renderSheet();
+    },
+    startKpFlash(){
+      const list=E.kpList.slice();
+      for(let i=list.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)),t=list[i]; list[i]=list[j]; list[j]=t; }
+      UI.kpFlash={list:list.slice(0,12),idx:0,flipped:false};
+      UI.sheet={type:"kpflash"}; renderSheet();
+    },
+    flipKpFlash(){ if(!UI.kpFlash) return; UI.kpFlash.flipped=!UI.kpFlash.flipped; renderSheet(); },
+    kpFlashMove(d){ const f=UI.kpFlash; if(!f||!f.list.length) return; f.idx=(f.idx+d+f.list.length)%f.list.length; f.flipped=false; renderSheet(); },
+    openNote(id){ if(!E.getQuestion(id)) return; UI.sheet={type:"note",id:id}; renderSheet(); },
+    saveNote(id){ const el=document.getElementById("note-text"); S.setNote(id,el?el.value:""); toast("笔记已保存"); App.closeSheet(); },
+    copyStudyReport(){
+      const rpt=E.computeMastery(), g=S.getStudyStats(), mis=E.getMistakeSummary(), st=S.getStateSync()||{attempts:[]};
+      const gaps=rpt.gapList.slice(0,5).map(x=>"· "+x.kp.t+"（掌握 "+x.pct+"%）").join("\n")||"· 暂无";
+      const causeMap={}; (st.attempts||[]).forEach(a=>{ if(a.scoreRate<0.85&&a.cause) causeMap[a.cause]=(causeMap[a.cause]||0)+1; });
+      const causes=Object.keys(causeMap).sort((a,b)=>causeMap[b]-causeMap[a]).slice(0,3).map(c=>"· "+c+"（"+causeMap[c]+" 次）").join("\n")||"· 暂无";
+      const txt="【物理学习报告】"+new Date().toLocaleDateString("zh-CN")+"\n"+
+        "综合掌握度："+rpt.overallPct+"%（已测 "+rpt.testedCount+"/"+rpt.totalKps+" 考点）\n"+
+        "漏洞考点："+rpt.gapCount+" 个；待复习错题："+mis.all.length+" 个\n"+
+        "连续打卡："+g.streak+" 天；累计学习："+g.totalDays+" 天；累计做题："+(st.attempts||[]).length+" 道\n\n"+
+        "重点漏洞：\n"+gaps+"\n\n高频错因：\n"+causes;
+      if(global.PhysNative&&global.PhysNative.copyText){ global.PhysNative.copyText(txt); toast("学习报告已复制"); return; }
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(()=>toast("学习报告已复制")).catch(()=>toast("复制失败")); return; }
+      toast("当前环境不支持复制，请使用导出备份");
+    },
+    closeSheet(){ UI.sheet=null; if(global.PhysAI&&global.PhysAI.cancel) global.PhysAI.cancel(); renderSheet(); },
+@@@ END
+@@@ RULE G16-sheet-answersheet-kpflash-note
+@@@ FROM
+    } else if(sh.type==="result"){
+@@@ TO
+    } else if(sh.type==="answersheet"){
+      const ss=UI.session||{qs:[],answers:{},idx:0};
+      const doneN=ss.qs.filter(q=>{ const a=ss.answers[q.id]||{}; return a.picked&&(!Array.isArray(a.picked)||a.picked.length); }).length;
+      title="📋 答题卡";
+      body=`<div class="mini-note">已答 ${doneN} / ${ss.qs.length} 题 · 点击题号快速跳转</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+          ${ss.qs.map((q,i)=>{ const a=ss.answers[q.id]||{}; const done=a.picked&&(!Array.isArray(a.picked)||a.picked.length);
+            return `<button class="btn sm ${i===ss.idx?"primary":done?"ok":"ghost"}" style="flex:0 0 auto;min-width:44px" onclick="App.jumpQ(${i})">${i+1}</button>`; }).join("")}
+        </div>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn ok" onclick="App.submitExam()">📮 交卷</button>
+          <button class="btn ghost" onclick="App.closeSheet()">继续答题</button>
+        </div>`;
+    } else if(sh.type==="kpflash"){
+      const f=UI.kpFlash||{list:E.kpList.slice(0,1),idx:0,flipped:false};
+      const k=f.list[f.idx]||E.kpList[0];
+      title="🧠 考点背诵闪卡";
+      body=`<div class="mini-note" style="text-align:center;margin-bottom:8px">${f.idx+1} / ${f.list.length} · 先回忆，再点卡片看要点</div>
+        <div class="flashcard-scene"><div class="flashcard-inner ${f.flipped?"flipped":""}" onclick="App.flipKpFlash()">
+          <div class="flashcard-face"><div style="font-size:12px;color:var(--muted)">考点</div><div style="font-size:17px;font-weight:750;margin-top:10px">${esc(k.t)}</div><div class="mini-note" style="margin-top:8px">${esc(k.bookShort)} · ${esc(k.unitTitle)}</div></div>
+          <div class="flashcard-face back"><div style="font-size:12px;color:var(--muted)">核心要点</div><div style="font-size:12.5px;margin-top:9px;line-height:1.65;text-align:left;max-height:140px;overflow:auto">${k.p.slice(0,4).map((p,i)=>`<div style="margin-bottom:5px">${i+1}. ${rmt(p)}</div>`).join("")}</div></div>
+        </div></div>
+        <div class="btn-row"><button class="btn" onclick="App.kpFlashMove(-1)">‹ 上一张</button><button class="btn primary" onclick="App.flipKpFlash()">翻转</button><button class="btn" onclick="App.kpFlashMove(1)">下一张 ›</button></div>
+        <button class="btn ghost" style="width:100%;margin-top:8px" onclick="App.closeSheet();App.startKpPractice('${k.id}')">✍️ 练这个考点</button>`;
+    } else if(sh.type==="note"){
+      const q=E.getQuestion(sh.id); if(!q){ slot.innerHTML=""; return; }
+      title="📝 题目笔记";
+      body=`<div class="mini-note">${esc(R.stripTex(q.stem).slice(0,64))}…</div>
+        <textarea id="note-text" rows="5" placeholder="记录思路、易错点、同类题方法…">${esc(S.getNote(q.id))}</textarea>
+        <div class="btn-row" style="margin-top:10px"><button class="btn primary" onclick="App.saveNote('${q.id}')">保存笔记</button><button class="btn ghost" onclick="App.closeSheet()">取消</button></div>`;
+    } else if(sh.type==="result"){
+@@@ END
+@@@ RULE G17-me-study-report-button
+@@@ FROM
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn" onclick="App.exportBackup()">📤 导出备份</button>
+          <button class="btn" onclick="App.importBackup()">📥 导入备份</button>
+        </div>
+@@@ TO
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn" onclick="App.copyStudyReport()">📋 复制学习报告</button>
+          <button class="btn" onclick="App.exportBackup()">📤 导出备份</button>
+          <button class="btn" onclick="App.importBackup()">📥 导入备份</button>
+        </div>
+@@@ END
+@@@ RULE G18-home-kp-flash-entry
+@@@ FROM
+          <button class="btn ghost" onclick="App.openHandbook()">🃏 速查闪卡</button>
+@@@ TO
+          <button class="btn ghost" onclick="App.openHandbook()">🃏 速查闪卡</button>
+          <button class="btn ghost" onclick="App.startKpFlash()">🧠 考点闪卡</button>
+@@@ END

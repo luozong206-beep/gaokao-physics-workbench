@@ -1,0 +1,113 @@
+@@@ RULE 报告导入时保留掌握度快照
+@@@ FROM
+    }).slice(0,40).map(function(x){ return {ts:Number(x.ts)||Date.now(),text:String(x.text).slice(0,30000)}; });
+@@@ TO
+    }).slice(0,40).map(function(x){
+      var out={ts:Number(x.ts)||Date.now(),text:String(x.text).slice(0,30000)};
+      if(x.snap&&typeof x.snap==="object"){
+        var kps={};
+        if(x.snap.kps&&typeof x.snap.kps==="object"&&!Array.isArray(x.snap.kps)){
+          Object.keys(x.snap.kps).slice(0,120).forEach(function(id){
+            var v=Number(x.snap.kps[id]); if(isFinite(v)&&v>=0&&v<=100) kps[String(id).slice(0,40)]=v;
+          });
+        }
+        out.snap={overall:Math.max(0,Math.min(100,Number(x.snap.overall)||0)),
+          tested:Math.max(0,Number(x.snap.tested)||0),gaps:Math.max(0,Number(x.snap.gaps)||0),kps:kps};
+      }
+      return out;
+    });
+@@@ END
+
+@@@ RULE 报告存储支持快照字段
+@@@ FROM
+  function addAiReport(text){
+    const s=stateCache||defaultState(); s.aiReports=s.aiReports||[];
+    s.aiReports.unshift({ts:Date.now(),text:String(text||"").slice(0,30000)});
+@@@ TO
+  function addAiReport(text,snap){
+    const s=stateCache||defaultState(); s.aiReports=s.aiReports||[];
+    var rec={ts:Date.now(),text:String(text||"").slice(0,30000)};
+    if(snap&&snap.kps&&Object.keys(snap.kps).length) rec.snap=snap;
+    s.aiReports.unshift(rec);
+@@@ END
+
+@@@ RULE 生成报告时写入快照
+@@@ FROM
+      streamAi([{role:"system",content:"你是资深高中物理教研员，给出专业、具体、可执行的学情分析。"},{role:"user",content:prompt}],function(buf){ S.addAiReport(buf); });
+@@@ TO
+      var snap={overall:rpt.overallPct,tested:rpt.testedCount,gaps:rpt.gapCount,kps:{}};
+      Object.keys(rpt.kpStatus||{}).forEach(function(id){
+        var pv=(rpt.kpStatus[id]||{}).pct||0; if(pv>0) snap.kps[id]=pv;
+      });
+      streamAi([{role:"system",content:"你是资深高中物理教研员，给出专业、具体、可执行的学情分析。"},{role:"user",content:prompt}],function(buf){ S.addAiReport(buf,snap); });
+@@@ END
+
+@@@ RULE App 增加报告对比方法
+@@@ FROM
+    viewAiReport(i){ var r=(S.getAiReports()||[])[i]; if(!r) return; UI.aiBuf=r.text||""; UI.sheet={type:"aiview",title:"AI 学情报告 · 历史"}; renderSheet(); },
+@@@ TO
+    viewAiReport(i){ var r=(S.getAiReports()||[])[i]; if(!r) return; UI.aiBuf=r.text||""; UI.sheet={type:"aiview",title:"AI 学情报告 · 历史"}; renderSheet(); },
+    openAiCompare(){ UI.sheet={type:"aicompare"}; renderSheet(); },
+    doAiCompare(){
+      var reps=S.getAiReports()||[];
+      var elA=document.getElementById("cmp-a"), elB=document.getElementById("cmp-b");
+      var a=reps[Number((elA&&elA.value)||0)], b=reps[Number((elB&&elB.value)||0)];
+      var out=document.getElementById("cmp-out"); if(!out) return;
+      if(!a||!b||!a.snap||!b.snap){ out.innerHTML='<div class="mini-note">请选择两次带数据的报告。</div>'; return; }
+      if(a.ts>b.ts){ var tmp=a; a=b; b=tmp; }
+      var ka=a.snap.kps||{}, kb=b.snap.kps||{};
+      var rows=Object.keys(kb).map(function(id){
+        var ov=(ka[id]===undefined?null:ka[id]), nv=kb[id]||0;
+        return {name:(E.getKp(id)||{}).t||id,from:ov,to:nv,delta:ov===null?null:nv-ov};
+      }).filter(function(x){ return x.delta!==null&&x.delta!==0; }).sort(function(x,y){ return y.delta-x.delta; });
+      var up=rows.filter(function(x){return x.delta>0;}).slice(0,6);
+      var down=rows.filter(function(x){return x.delta<0;}).slice(0,6);
+      var fmt=function(x){
+        return '<div class="kv"><span class="k">'+esc(x.name)+'</span><span class="v" style="color:'+(x.delta>0?'var(--ok)':'var(--err)')+'">'+
+          x.from+'% → '+x.to+'% ('+(x.delta>0?'+':'')+x.delta+')</span></div>';
+      };
+      out.innerHTML='<div class="card" style="padding:13px">'+
+        '<div class="kv"><span class="k">综合掌握度</span><span class="v">'+(a.snap.overall||0)+'% → '+(b.snap.overall||0)+'%</span></div>'+
+        '<div class="kv"><span class="k">漏洞考点</span><span class="v">'+(a.snap.gaps||0)+' → '+(b.snap.gaps||0)+'</span></div>'+
+        '<div class="exp-label" style="margin-top:12px">进步最大的考点</div>'+
+        (up.length?up.map(fmt).join(""):'<div class="mini-note">这段时间没有明显上升的考点</div>')+
+        '<div class="exp-label" style="margin-top:12px">退步最大的考点</div>'+
+        (down.length?down.map(fmt).join(""):'<div class="mini-note">没有退步的考点，保持住</div>')+'</div>';
+    },
+@@@ END
+
+@@@ RULE 报告历史页加对比入口
+@@@ FROM
+      }).join(""):'<div class="mini-note">还没有存档。生成过 AI 学情报告后会自动留档。</div>';
+    } else if(sh.type==="aiview"){
+@@@ TO
+      }).join(""):'<div class="mini-note">还没有存档。生成过 AI 学情报告后会自动留档。</div>';
+      var cmpN=S.getAiReports().filter(function(r){ return r.snap&&r.snap.kps&&Object.keys(r.snap.kps).length; }).length;
+      if(cmpN>=2) body+='<div class="btn-row" style="margin-top:12px"><button class="btn primary" onclick="App.openAiCompare()">📈 对比两次报告，看进步</button></div>';
+    } else if(sh.type==="aiview"){
+@@@ END
+
+@@@ RULE 新增报告对比弹层
+@@@ FROM
+    } else if(sh.type==="aiview"){
+@@@ TO
+    } else if(sh.type==="aicompare"){
+      title="📈 报告对比";
+      var reps=S.getAiReports();
+      var opts=reps.map(function(r,i){
+        if(!r.snap||!r.snap.kps||!Object.keys(r.snap.kps).length) return "";
+        return '<option value="'+i+'"'+(i===(reps.length>1?1:0)?' selected':'')+'>'+new Date(r.ts||Date.now()).toLocaleString("zh-CN")+' · '+(r.snap.overall||0)+'%</option>';
+      }).join("");
+      var optsB=reps.map(function(r,i){
+        if(!r.snap||!r.snap.kps||!Object.keys(r.snap.kps).length) return "";
+        return '<option value="'+i+'"'+(i===0?' selected':'')+'>'+new Date(r.ts||Date.now()).toLocaleString("zh-CN")+' · '+(r.snap.overall||0)+'%</option>';
+      }).join("");
+      body='<div class="mini-note">选两次报告，看哪些考点真的涨了、哪些退了。数据来自每份报告生成时保存的掌握度快照。</div>'+
+        '<div style="display:flex;gap:10px;margin-top:14px">'+
+          '<div style="flex:1;min-width:0"><div class="exp-label" style="margin-top:0">较早</div><select id="cmp-a" style="width:100%;min-height:40px">'+opts+'</select></div>'+
+          '<div style="flex:1;min-width:0"><div class="exp-label" style="margin-top:0">较近</div><select id="cmp-b" style="width:100%;min-height:40px">'+optsB+'</select></div>'+
+        '</div>'+
+        '<div class="btn-row" style="margin-top:12px"><button class="btn primary" onclick="App.doAiCompare()">开始对比</button></div>'+
+        '<div id="cmp-out" style="margin-top:14px"></div>';
+    } else if(sh.type==="aiview"){
+@@@ END

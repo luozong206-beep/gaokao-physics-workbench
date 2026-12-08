@@ -1,0 +1,433 @@
+@@@ RULE 状态默认值扩展v39
+@@@ FROM
+  function defaultState(){
+    return { schemaVersion:2, attempts:[], reviews:{}, bookmarks:[], flashcards:{}, notes:{}, settings:{}, photoMistakes:[], weakKps:[], lastStudy:null, lastBackupAt:0, createdAt:Date.now(), aiChats:{}, aiReports:[], aiVariants:[] };
+  }
+@@@ TO
+  function defaultState(){
+    return { schemaVersion:2, attempts:[], reviews:{}, bookmarks:[], flashcards:{}, notes:{}, settings:{}, photoMistakes:[], weakKps:[], lastStudy:null, lastBackupAt:0, createdAt:Date.now(), aiChats:{}, aiReports:[], aiVariants:[], labHistory:[], fbdDone:{}, flawDone:{} };
+  }
+@@@ END
+
+@@@ RULE 迁移清洗变式题支持核验字段
+@@@ FROM
+      ans:String(q.ans||"A").toUpperCase().charAt(0),
+      exp:String(q.exp||"").slice(0,4000)
+    }; }).filter(function(q){ return q.id&&q.stem&&q.opts.length>=2; });
+@@@ TO
+      ans:String(q.ans||"").toUpperCase().charAt(0),
+      exp:String(q.exp||"").slice(0,4000),
+      verified:String(q.verified||"pending").slice(0,16),
+      verifyNote:String(q.verifyNote||"").slice(0,240),
+      origId:String(q.origId||"").slice(0,32)
+    }; }).filter(function(q){ return q.id&&q.stem&&q.opts.length>=2&&"ABCDEFG".indexOf(q.ans)>=0&&"ABCDEFG".indexOf(q.ans)<q.opts.length; });
+@@@ END
+
+@@@ RULE 迁移清洗答题记录支持把握度与提示等级
+@@@ FROM
+      scoreRate:Math.max(0,Math.min(1,Number(a.scoreRate)||0)),
+      ms:Math.max(0,Math.min(1800000,Number(a.ms)||0)),
+      cause:String(a.cause||"").slice(0,60), ts:Number(a.ts)||Date.now()
+    }));
+@@@ TO
+      scoreRate:Math.max(0,Math.min(1,Number(a.scoreRate)||0)),
+      ms:Math.max(0,Math.min(1800000,Number(a.ms)||0)),
+      cause:String(a.cause||"").slice(0,60),
+      confidence:(a.confidence==="sure"||a.confidence==="unsure"||a.confidence==="guess")?a.confidence:"",
+      hintLevel:Math.max(0,Math.min(3,Number(a.hintLevel)||0)),
+      ts:Number(a.ts)||Date.now()
+    }));
+@@@ END
+
+@@@ RULE 迁移清洗复习项支持顽固错觉标记
+@@@ FROM
+        rating:Math.max(1,Math.min(4,Number(r.rating)||1)),algoVersion:2,
+        mastered:r.mastered===true,masteredAt:Number(r.masteredAt)||0};
+@@@ TO
+        rating:Math.max(1,Math.min(4,Number(r.rating)||1)),algoVersion:2,
+        stubborn:r.stubborn===true,guessFlag:r.guessFlag===true,
+        mastered:r.mastered===true,masteredAt:Number(r.masteredAt)||0};
+@@@ END
+
+@@@ RULE 迁移清洗实验与受力与找茬记录
+@@@ FROM
+    s.weakKps=(Array.isArray(raw.weakKps)?raw.weakKps:[]).filter(x=>typeof x==="string"&&safeId(x)).slice(0,300);
+    s.schemaVersion=2; s.lastStudy=raw.lastStudy||null; s.lastBackupAt=Number(raw.lastBackupAt)||0; s.createdAt=Number(raw.createdAt)||Date.now();
+@@@ TO
+    s.weakKps=(Array.isArray(raw.weakKps)?raw.weakKps:[]).filter(x=>typeof x==="string"&&safeId(x)).slice(0,300);
+    s.labHistory=(Array.isArray(raw.labHistory)?raw.labHistory:[]).filter(x=>x&&typeof x==="object").slice(-60).map(x=>({
+      id:safeId(x.id)||("lab_"+Date.now()),kind:String(x.kind||"").slice(0,24),title:String(x.title||"").slice(0,48),
+      summary:String(x.summary||"").slice(0,160),ts:Number(x.ts)||Date.now()
+    }));
+    s.fbdDone=Object.create(null);
+    if(raw.fbdDone&&typeof raw.fbdDone==="object"&&!Array.isArray(raw.fbdDone)){
+      Object.keys(raw.fbdDone).slice(0,100).forEach(k=>{ if(safeId(k)){ const v=raw.fbdDone[k]||{}; s.fbdDone[k]={score:Math.max(0,Math.min(100,Number(v.score)||0)),ts:Number(v.ts)||Date.now()}; } });
+    }
+    s.flawDone=Object.create(null);
+    if(raw.flawDone&&typeof raw.flawDone==="object"&&!Array.isArray(raw.flawDone)){
+      Object.keys(raw.flawDone).slice(0,100).forEach(k=>{ if(safeId(k)){ const v=raw.flawDone[k]||{}; s.flawDone[k]={ok:!!v.ok,ts:Number(v.ts)||Date.now()}; } });
+    }
+    s.schemaVersion=2; s.lastStudy=raw.lastStudy||null; s.lastBackupAt=Number(raw.lastBackupAt)||0; s.createdAt=Number(raw.createdAt)||Date.now();
+@@@ END
+
+@@@ RULE 掌握度计算加入把握度与提示折减
+@@@ FROM
+          const w=recent.map((a,i)=>({r:a.scoreRate,wt:1+i*0.35}));
+          const tw=w.reduce((x,y)=>x+y.wt,0);
+          pct=Math.round(w.reduce((x,y)=>x+y.r*y.wt,0)/tw*100);
+@@@ TO
+          const w=recent.map((a,i)=>{
+            let eff=a.scoreRate;
+            if(eff>=0.85){
+              if(a.confidence==="guess") eff=0.45;
+              else if(a.hintLevel>0) eff=eff*([1,0.85,0.65,0.40][a.hintLevel]||1);
+            }
+            return {r:eff,wt:1+i*0.35};
+          });
+          const tw=w.reduce((x,y)=>x+y.wt,0);
+          pct=Math.round(w.reduce((x,y)=>x+y.r*y.wt,0)/tw*100);
+@@@ END
+
+@@@ RULE 错题调度支持顽固错觉与蒙对拦截
+@@@ FROM
+  function scheduleReview(qid,sid,correct,cause){
+    const s=stateCache||defaultState(); const key=reviewKey(qid,sid), now=Date.now();
+    s.reviews=s.reviews||{};
+    const prev=s.reviews[key];
+    if(correct){
+      // 从未做错 / 已出队：不因一次答对就往错题队列塞记录
+      if(!prev||!prev.active){ delete s.reviews[key]; return; }
+      const stage=(prev.stage||0)+1;
+      if(stage>=D.intervals.length){ delete s.reviews[key]; return; }
+      const strength=Math.min(100,Math.round(25+(prev.strength||0)*0.75+stage*6));
+      const base=D.intervals[Math.min(stage,D.intervals.length-1)]||1;
+      const days=Math.max(1,Math.min(365,Math.round(base*(0.7+strength/180))));
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage,dueAt:now+days*86400000,cause:"",
+        strength,reps:(prev.reps||0)+1,lapses:prev.lapses||0,lastAt:now,intervalDays:days,rating:3,algoVersion:2};
+    }else{
+      const strength=Math.max(0,Math.round((prev&&prev.strength||20)-30));
+      const base=D.intervals[0]||1, days=Math.max(1,Math.min(30,Math.round(base*(0.65+strength/200))));
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage:0,dueAt:now+days*86400000,cause:cause||"未标注",
+        strength,reps:(prev&&prev.reps)||0,lapses:((prev&&prev.lapses)||0)+1,lastAt:now,intervalDays:days,rating:1,algoVersion:2};
+    }
+  }
+@@@ TO
+  function scheduleReview(qid,sid,correct,cause,meta){
+    const s=stateCache||defaultState(); const key=reviewKey(qid,sid), now=Date.now();
+    s.reviews=s.reviews||{};
+    const prev=s.reviews[key];
+    const conf=(meta&&meta.confidence)||"";
+    const hLvl=Math.max(0,Math.min(3,Number(meta&&meta.hintLevel)||0));
+    if(correct){
+      // 蒙对未稳：不直接出队或跳过复习，安排 1 天后巩固
+      if(conf==="guess"){
+        const stg=prev&&prev.active?(prev.stage||0):0;
+        const strength=Math.min(60,Math.max(20,Math.round((prev&&prev.strength||30)+5)));
+        s.reviews[key]={qid,sid:sid||"0",active:true,stage:stg,dueAt:now+86400000,cause:"蒙对未稳",
+          strength,reps:((prev&&prev.reps)||0)+1,lapses:(prev&&prev.lapses)||0,lastAt:now,intervalDays:1,rating:2,algoVersion:2,guessFlag:true,stubborn:false};
+        return;
+      }
+      // 从未做错 / 已出队：不因一次答对就往错题队列塞记录
+      if(!prev||!prev.active){ delete s.reviews[key]; return; }
+      const stepUp=(hLvl>=3)?0:1;
+      const stage=(prev.stage||0)+stepUp;
+      if(stage>=D.intervals.length){ delete s.reviews[key]; return; }
+      const pen=(hLvl===1?0.85:hLvl===2?0.65:hLvl===3?0.4:1);
+      const strength=Math.min(100,Math.round((25+(prev.strength||0)*0.75+stage*6)*pen));
+      const base=D.intervals[Math.min(stage,D.intervals.length-1)]||1;
+      const days=hLvl>=3?1:Math.max(1,Math.min(365,Math.round(base*(0.7+strength/180)*pen)));
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage,dueAt:now+days*86400000,cause:"",
+        strength,reps:(prev.reps||0)+1,lapses:prev.lapses||0,lastAt:now,intervalDays:days,rating:hLvl>=2?2:3,algoVersion:2,stubborn:false,guessFlag:false};
+    }else{
+      const stubborn=(conf==="sure");
+      const strength=Math.max(0,Math.round((prev&&prev.strength||20)-(stubborn?40:30)));
+      const base=D.intervals[0]||1, days=stubborn?1:Math.max(1,Math.min(30,Math.round(base*(0.65+strength/200))));
+      const dueMs=stubborn?(12*3600000):(days*86400000);
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage:0,dueAt:now+dueMs,cause:cause||"未标注",
+        strength,reps:(prev&&prev.reps)||0,lapses:((prev&&prev.lapses)||0)+1,lastAt:now,intervalDays:days,rating:1,algoVersion:2,stubborn:stubborn,guessFlag:false};
+    }
+  }
+@@@ END
+
+@@@ RULE 组卷优先级加权顽固错题
+@@@ FROM
+      const key=reviewKey(q.id,"0"); if(s.reviews[key]&&s.reviews[key].active) sc+=12;
+@@@ TO
+      const key=reviewKey(q.id,"0");
+      if(s.reviews[key]&&s.reviews[key].active){
+        sc+=12;
+        if(s.reviews[key].stubborn) sc+=8;
+      }
+@@@ END
+
+@@@ RULE 答题记录写入把握度与提示等级
+@@@ FROM
+    const aid=(answerState&&answerState.attemptId)||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+    const rec={id:aid,qid:q.id,kps,scoreRate:sr,ms:Math.max(0,Math.min(1800000,Number(answerState&&answerState.ms)||0)),cause:cause||"",ts:Date.now(),schemaVersion:2};
+@@@ TO
+    const aid=(answerState&&answerState.attemptId)||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+    const conf=(answerState&&answerState.confidence)||"";
+    const hLvl=Math.max(0,Math.min(3,Number(answerState&&answerState.hintLevel)||0));
+    const rec={id:aid,qid:q.id,kps,scoreRate:sr,ms:Math.max(0,Math.min(1800000,Number(answerState&&answerState.ms)||0)),cause:cause||"",confidence:conf,hintLevel:hLvl,ts:Date.now(),schemaVersion:2};
+@@@ END
+
+@@@ RULE 暴露v39扩展引擎接口
+@@@ FROM
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,onboarded:false,visionOff:false,visionUrl:"",visionModel:"",visionKey:"",fontScale:1,contrast:false,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:"",autoBackupAt:0,romTipDismissed:false},(stateCache&&stateCache.settings)||{}),
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,commitState,mergeStates,storageHealth,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,setPhotoText,setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,
+    getAiVariants:()=>(stateCache&&stateCache.aiVariants)||[],
+    addAiVariant:q=>{ const s=stateCache||defaultState(); s.aiVariants=s.aiVariants||[];
+      if(!s.aiVariants.some(function(x){return x.id===q.id;})) s.aiVariants.unshift(q);
+      if(s.aiVariants.length>30) s.aiVariants=s.aiVariants.slice(0,30); saveState(); },
+    getAiChats,getAiChat,setAiChat,delAiChat,getAiReports,addAiReport,delAiReport,
+    getPlan:()=>(stateCache&&stateCache.plan)||null,
+    setPlan:async p=>{ const s=await getState(); s.plan=p; return await saveState(); },
+    tier:()=>tier};
+  global.PhysEngine={
+    D,kpMap,kpList,qMap,expMap,formulaByKp,
+    computeMastery,invalidateMastery,getMistakeSummary,getReviewForecast,scheduleReview,reviewKey,
+    filterQuestions,buildQueue,buildMockPaper,buildDiagnostic,buildAdaptive,getStudyStats,similarQuestions,
+    getKp:id=>kpMap.get(id),getQuestion:id=>qMap.get(id),getExp:id=>expMap.get(id),
+    addQuestion:q=>{ if(!q||!q.id||qMap.has(q.id)) return qMap.get(q.id)||null;
+      D.questions.push(q); qMap.set(q.id,q); return q; },
+    getBook:id=>D.books.find(b=>b.id===id),
+    daysUntil:()=>{ const d=new Date(D.meta.examDate+"T09:00:00+08:00"); return Math.max(0,Math.ceil((d.getTime()-Date.now())/86400000)); }
+  };
+@@@ TO
+  /* ---------- 前置知识图谱（覆盖 111 考点）、提分 ROI 与卷面预测 ---------- */
+  const PHYS_PREREQ = {
+    B1U1S1K1:[], B1U1S1KX1:[], B1U1S1KX2:[],
+    B1U1S1K2:["B1U1S1K1","B1U1S1KX1"], B1U1S2K1:["B1U1S1K1","B1U1S1KX2"], B1U1S2K2:["B1U1S2K1","B1U1S1KX2"], B1U1S2K3:["B1U1S2K2","B1U1S1K2"],
+    B1U2S1K1:["B1U1S2K2","B1U1S2K3"], B1U2S2K1:["B1U2S2K2","B1U1S2K3"], B1U2S2K2:["B1U2S2K1"], B1U2SX3K1:["B1U2S2K1"],
+    B1U2SX3K2:["B1U2S2K1","B1U1S2K3"], B1U2SX3K3:["B1U2S2K1"],
+    B1U3S1K1:[], B1U3S1K2:["B1U3S1K1"], B1U3S2K1:["B1U1S1KX2","B1U3S1K1"], B1U3SX3K1:["B1U3S1K1","B1U3S1K2"],
+    B1U3SX3K2:["B1U3S2K1"], B1U3SX3K3:["B1U3S1K2","B1U3SX3K1"], B1U3SX3KD1:["B1U3SX3K1","B1U3S2K1"],
+    B1U4S1K1:["B1U3SX3K1","B1U1S2K2"], B1U4S1K2:["B1U4S1K1"], B1U4S2K1:["B1U4S1K1","B1U2S1K1"],
+    B1U4SX3K1:["B1U4S1K1","B1U3S1K1"], B1U4SX3K2:["B1U4S1K1","B1U3S2K1"], B1U4SX3K3:["B1U4S1K1"],
+    B2U1S1K1:["B1U4S1K1","B1U1S2K2"], B2U1SX2K1:["B1U3S2K1","B2U1S1K1"], B2U1SX2K2:["B2U1SX2K1"], B2U1S1K2:["B2U1SX2K1","B1U2S2K2"],
+    B2U2S1K1:["B2U1S1K1","B1U1S2K1"], B2U2SX2KD1:["B2U2S1K1"], B2U2S1K2:["B2U2SX2KD1","B1U4S1K1"],
+    B2U2SX2K1:["B2U2S1K1"], B2U2SX2K2:["B2U2S1K2","B1U4S1K1"], B2U2SX2K3:["B2U2S1K2"],
+    B2U3S1K1:["B2U2S1K2"], B2U3S1K2:["B2U3S1K1"], B2U3S1KD1:["B2U3S1K1"], B2U3SX2K1:["B2U3S1K1"], B2U3SX2K2:["B2U3S1K2"], B2U3SX2K3:["B2U3S1K1","B1U3S1K1"],
+    B2U4S1K1:["B1U3S1K1","B1U1S1KX2"], B2U4S2K1:["B2U4S1K1","B1U4S1K1"], B2U4S2K2:["B2U4S2K1"], B2U4S2KY1:["B2U4S2K2","B1U2S1K1"],
+    B2U4SX3K1:["B2U4S1K1","B1U4S1K1"], B2U4SX3K2:["B2U4S2K1","B1U3S1K2"], B2U4SX3K3:["B2U4S2K2","B2U4SX3K2"],
+    B3U1S1K1:["B1U3SX3KD1"], B3U1SX3K1:["B3U1S1K1"], B3U1S1K2:["B3U1S1K1","B2U4S1K1"], B3U1S2K1:["B3U1S1K2","B2U4S2K1","B2U1S1K2"],
+    B3U1SX3K2:["B3U1S1K1","B3U1SX3K1"], B3U1SX3K3:["B3U1S1K2","B3U1SX3K1"],
+    B3U2S1K1:[], B3U2S1K2:["B3U2S1K1"], B3U2SX2K1:["B3U2S1K2"], B3U2SX2K2:["B3U2S1K1","B3U2SX2K1"], B3U2SX2K3:["B3U2S1K2"],
+    B3U2SX2KZ1:["B3U2S1K2","B3U2SX2K2"], B3U2SX2KZ2:["B3U2S1K1","B3U2SX2K2"], B3U2SX2KZ3:["B3U2S1K1","B3U2SX2K2"],
+    B3U3S1K1:[], B3U3SX2K1:[], B3U3S1K2:["B3U3S1K1","B3U3SX2K1"], B3U3SX2K2:["B3U3S1K1"], B3U3SX2KD1:["B3U3S1K2","B3U3SX2K2"],
+    X1U1S1K1:["B1U1S1KX2","B1U4S1K1"], X1U1S1KD1:["X1U1S1K1","B1U4S1K1"], X1U1S1K2:["X1U1S1KD1","B1U3S2K1"],
+    X1U1SX2K1:["X1U1S1K2"], X1U1SX2K2:["X1U1S1K2","B2U4S2K2"],
+    X1U2S1K1:["B1U3S1K1","B1U4S1K1"], X1U2SX2K1:["X1U2S1K1","B2U4S2K2"], X1U2SX2K2:["X1U2S1K1"], X1U2S1K2:["X1U2S1K1"],
+    X1U3S1K1:["X1U2S1K1"], X1U3S1KY1:["X1U3S1K1"], X1U3S1K2:["X1U3S1KY1"], X1U3SX2K1:["X1U3S1KY1","X1U2SX2K1"], X1U3SX2K2:["X1U3S1K1"],
+    X1U4S1K1:["X1U3S1K1"], X1U4S1K2:["X1U4S1K1","X1U3S1K2"], X1U4SX2K1:["X1U4S1K1"], X1U4SX2K2:["X1U4S1K1"],
+    X2U1S1K1:["B3U3S1K1","B1U3SX3KD1"], X2U1S1K2:["X2U1S1K1","B2U2S1K1","B2U2SX2KD1"], X2U1SX2K1:["X2U1S1K2","B3U1S2K1"], X2U1SX2K2:["X2U1S1K2"],
+    X2U2S1K1:["B3U3SX2KD1","X2U1S1K1"], X2U2SX2K1:["B3U3SX2KD1"], X2U2SX2K2:["X2U2S1K1","B3U2S1K2","B2U4S2K1","B1U4S1K1"], X2U2SX2K3:["X2U2S1K1"],
+    X2U3S1K1:["X2U2S1K1"], X2U3SX2K2:["X2U3S1K1"], X2U3S1KY1:["X2U3S1K1","B3U2S1K2"], X2U3SX2K1:["X2U3S1K1"],
+    X3U1S1K1:[], X3U1S1K2:["X3U1S1K1"], X3U1SX2K1:["X3U1S1K2","X3U1S1K1"], X3U1SX2K2:["X3U1S1K1"],
+    X3U2S1K1:[], X3U2SX2K2:["X3U2S1K1","B3U1S1K1"], X3U2SX2K1:["X3U2SX2K2"],
+    X3U3S1K1:["X3U2S1K1"], X3U3S1KD1:["X3U3S1K1"], X3U3SX2K1:["X3U3S1K1"], X3U3SX2K2:["X3U3SX2K1"],
+    X3U3S1K2:["X3U2SX2K1","B2U4S2K1"], X3U3SX2K3:["X3U3S1K2"]
+  };
+
+  function tracePrerequisites(kpId){
+    const rpt=computeMastery();
+    const visited={}, queue=[kpId], upstream=[], edges=[];
+    visited[kpId]=1;
+    let head=0;
+    while(head<queue.length && upstream.length<10){
+      const cur=queue[head++];
+      const pres=PHYS_PREREQ[cur]||[];
+      for(const pid of pres){
+        const k=kpMap.get(pid); if(!k) continue;
+        edges.push({from:pid,to:cur});
+        if(!visited[pid]){
+          visited[pid]=1;
+          const st=rpt.kpStatus[pid]||{pct:0,status:"new",count:0};
+          upstream.push({id:pid,kp:k,pct:st.pct,status:st.status,count:st.count,weak:(st.count>0&&st.pct<75)||st.status==="weak"});
+          queue.push(pid);
+        }
+      }
+    }
+    const blockers=upstream.filter(u=>u.weak).sort((a,b)=>a.pct-b.pct);
+    const curSt=rpt.kpStatus[kpId]||{pct:0,status:"new"};
+    return {kp:kpMap.get(kpId),status:curSt,upstream,blockers,edges};
+  }
+
+  function computeRoi(){
+    const rpt=computeMastery();
+    const bookW={B1:1.25,B2:1.30,B3:1.15,X1:0.95,X2:1.20,X3:0.80};
+    let totalW=0, earnedW=0;
+    const items=[];
+    for(const k of kpList){
+      const st=rpt.kpStatus[k.id]||{pct:0,status:"new",count:0};
+      const w=(Number(k.f)||3)*(bookW[k.bookId]||1);
+      totalW+=w;
+      const effPct=(st.count>0?st.pct:42); // 未测考点先按基线估 42%，实测后即时反映真实水平
+      earnedW+=w*(effPct/100);
+      const gap=Math.max(0,(90-effPct)/100);
+      const roiRaw=gap*w;
+      items.push({id:k.id,kp:k,pct:st.pct,tested:st.count>0,status:st.status,w,roiRaw});
+    }
+    const scale=totalW?(100/totalW):1;
+    const predictedScore=Math.max(0,Math.min(100,Math.round(earnedW*scale)));
+    items.forEach(it=>{
+      it.roiPts=Math.round(it.roiRaw*scale*10)/10;
+      const tr=tracePrerequisites(it.id);
+      it.blockers=tr.blockers.slice(0,2);
+    });
+    // 已测薄弱点优先排最前，其次未测高考频考点
+    items.sort((a,b)=>{
+      const pa=(a.tested&&a.pct<85)?1:0, pb=(b.tested&&b.pct<85)?1:0;
+      if(pa!==pb) return pb-pa;
+      return b.roiPts-a.roiPts;
+    });
+    const top3Gain=items.slice(0,3).reduce((s,x)=>s+x.roiPts,0);
+    const projectedScore=Math.min(100,Math.round(predictedScore+top3Gain));
+    return {predictedScore,projectedScore,topGain:Math.round(top3Gain*10)/10,list:items};
+  }
+
+  /* ---------- 错误选项对应具体物理误区映射 ---------- */
+  const PHYS_MISCONCEPTIONS={
+    S001:{A:{m:"误把 B 物体重力直接当成绳子拉力或算错整体质量",c:"方法不会"},B:{m:"未用整体法求加速度 a=(m_B g-m_A g sin30°)/(m_A+m_B)",c:"公式记错"},D:{m:"认为连接体匀速或直接套用单物斜面加速度",c:"条件遗漏"}},
+    S002:{A:{m:"误以为落地速度等于竖直速度，漏了水平分速度合成",c:"条件遗漏"},C:{m:"把落地时间算成 1 s 或直接把初速度当水平射程",c:"计算错误"},D:{m:"把水平速度和竖直速度直接代数相加而非矢量合成",c:"概念不清"}},
+    S003:{A:{m:"把向心力公式写成 mv²/R 后方向搞反，误做 mg+mv²/R",c:"单位/方向"},C:{m:"认为最高点压力永远等于汽车重力 mg（忽略向心加速度）",c:"概念不清"},D:{m:"错误把向心力加上重力当成桥面支持力",c:"概念不清"}},
+    S004:{A:{m:"误以为物块一放上去就以传送带速度匀速运动",c:"概念不清"},B:{m:"只算了匀速阶段或全程按匀加速算到右端",c:"条件遗漏"},D:{m:"算错匀加速阶段位移或摩擦加速度 μg",c:"计算错误"}},
+    S005:{B:{m:"滑片移动后只看部分电阻，忽略总电流与内阻分压关系",c:"方法不会"},A:{m:"把闭合电路外电压变化方向搞反（总电阻变大时路端电压应增大）",c:"概念不清"},C:{m:"混淆串并联动态分析口诀「串反并同」",c:"公式记错"},D:{m:"误以为外电阻增大时路端电压也随电流一起减小",c:"概念不清"}},
+    S007:{B:{m:"记错特殊角正弦值 sin30°=1/2",c:"计算错误"},C:{m:"误以为折射角等于入射角",c:"概念不清"},D:{m:"未应用折射定律 n=sin i ÷ sin r",c:"公式记错"}},
+    S009:{B:{m:"计算碰撞损失动能时直接用末动能代替 ΔE_k",c:"公式记错"},C:{m:"忽略静止小球 B 的质量，导致共同速度算成 2 m/s",c:"条件遗漏"},D:{m:"动量守恒代错总质量",c:"计算错误"}},
+    S011:{A:{m:"算 v-t 图像面积时只算了中间矩形部分或算错三角形面积",c:"计算错误"},C:{m:"把梯形面积误当成矩形算",c:"公式记错"},D:{m:"v-t 图像纵坐标看错或时间段叠加错误",c:"审题失误"}},
+    S012:{B:{m:"未通过临界共速时刻检验两车位移关系，误以为追不上",c:"方法不会"},C:{m:"算到相撞后仍继续用公式得出第二个无意义时间解",c:"条件遗漏"},D:{m:"忘记 B 车减速时 A 车也在匀速前进",c:"条件遗漏"}},
+    S013:{B:{m:"经典陷阱！物块静止时受静摩擦力（f=F=4 N），不能套用滑动摩擦力公式 μN！",c:"概念不清"},C:{m:"摩擦力方向判断与相对运动趋势相反搞反了",c:"单位/方向"},D:{m:"认为物体静止就没有摩擦力",c:"概念不清"}},
+    S014:{B:{m:"认为体重计示数永远等于重力（忽视加速下降时的失重）",c:"概念不清"},C:{m:"把加速下降的失重和加速上升的超重搞反了",c:"单位/方向"},D:{m:"代错加速度 a=2 m/s² 的方向正负",c:"计算错误"}},
+    S016:{B:{m:"直接把两个互相垂直的分力做代数相加（矢量合成遵循平行四边形定则）",c:"概念不清"},C:{m:"直接做了相减（忽略夹角 90°）",c:"概念不清"},D:{m:"勾股定理计算错误",c:"计算错误"}},
+    S018:{B:{m:"把最低点与最高点速度关系弄混",c:"公式记错"},C:{m:"常见误区！把「轻杆模型最高点临界 v=0」误用到「无支撑圆轨道/绳模型（临界 mg=mv²/R）」！",c:"概念不清"},D:{m:"漏开根号或代入 R=0.4 m 算错",c:"计算错误"}},
+    S023:{B:{m:"只看距离对称取中点，没注意电荷量是 +q 和 +4q 不相等",c:"审题失误"},C:{m:"在同种电荷外侧放点电荷时，两个库仑力方向相同，不可能平衡！",c:"单位/方向"},D:{m:"平衡点应靠近电荷量较小的 +q，而非 +4q",c:"概念不清"}},
+    S024:{B:{m:"关键易错！带负电粒子所受电场力与场强方向相反，向右移时电场力做负功，电势能应增大！",c:"单位/方向"},C:{m:"认为垂直等势面移动或忽略电荷正负号",c:"条件遗漏"},D:{m:"匀强电场中粒子直线运动电场力方向不变，不会先增后减",c:"概念不清"}},
+    S025:{B:{m:"混淆「接电源（U 不变）」和「断开电源（Q 不变）」两种模型",c:"条件遗漏"},C:{m:"未注意到间距 d 变大时 E=U÷d 减小且电容 C 减小",c:"公式记错"},D:{m:"把「断开电源时 E 不变」误套到接电源情形",c:"条件遗漏"}},
+    S029:{B:{m:"把 r=mv/(qB) 与 T=2πm/(qB) 中是否含速度 v 记反了",c:"公式记错"},C:{m:"误以为速度加倍后周期 T 也跟着变大",c:"概念不清"},D:{m:"把半径 r 与速度 v 误认为平方关系",c:"公式记错"}},
+    S030:{B:{m:"楞次定律「增反减同」方向判断失误，或右手螺旋定则拇指方向搞反",c:"单位/方向"},C:{m:"磁铁一直在靠近，磁通量持续增加，方向不会反转",c:"概念不清"},D:{m:"穿过线圈的磁通量发生了变化，必然产生感应电流",c:"概念不清"}},
+    S033:{B:{m:"注意过了 T/4 后物块到达右侧最大位移处，回复力和加速度指向平衡位置即向左！",c:"单位/方向"},C:{m:"把「经过平衡位置时加速度为零」当成了 T/4 后最大位移处",c:"审题失误"},D:{m:"混淆瞬时状态方向与过程变化",c:"概念不清"}},
+    S036:{B:{m:"动量是矢量！反弹后末速度为 -6 m/s，Δv=-6-8=-14 m/s，不能用 8-6=2 计算！",c:"单位/方向"},C:{m:"冲力和平均作用力方向与动量变化量方向一致，应向左（与初速度相反）",c:"单位/方向"},D:{m:"动量变化量计算错误",c:"计算错误"}},
+    R001:{A:{m:"误以为三力夹角 60° 时分力等于合力（120° 才是 F=F₁）",c:"公式记错"},B:{m:"忽略了两拉力夹角 60°，直接算成了 F₁+F₂",c:"概念不清"},C:{m:"矢量合成三角函数代错",c:"计算错误"}},
+    R006:{B:{m:"平抛击中同时自由下落物体是经典「猴子与猎人」问题，竖直方向自由落体同步",c:"概念不清"},A:{m:"水平方向匀速运动，时间严格等于 L÷v",c:"公式记错"},C:{m:"忽略两者竖直方向同时做自由落体运动，高度差始终保持不变",c:"概念不清"},D:{m:"误以为重力只让子弹往下掉、没注意积木也在同时自由下落",c:"条件遗漏"}},
+    R013:{B:{m:"拉力 T=mg/cosθ，电流增大时 θ 增大，拉力也会增大",c:"公式记错"},C:{m:"这里磁场方向始终垂直悬线切线方向，安培力垂直悬线，平衡条件是 F_安 = mg sinθ（不是 tanθ）！",c:"方法不会"}},
+    R018:{A:{m:"注意题目给的是向下和向上匀速，联立方程消去未知数后最大推力不是简单的 Mg+kv₂²",c:"条件遗漏"},D:{m:"未按最大推力合成矢量最大值检验加速度",c:"计算错误"}},
+    R021:{A:{m:"斜壁上的静摩擦力平衡的是重力沿斜壁方向的分力 G cosθ，不是全部重力 G！",c:"单位/方向"},B:{m:"垂直壁面方向还受到重力垂直分力 G sinθ，所以 F_N = F - G sinθ",c:"条件遗漏"},D:{m:"混淆了支持力与摩擦力的正交分解方向",c:"公式记错"}},
+    R022:{A:{m:"仅受重力作用，加速度恒为 g 竖直向下，v-t 图应为倾斜直线而非曲线",c:"概念不清"},B:{m:"加速度恒定不变，v-t 斜率不变",c:"概念不清"},C:{m:"题目规定竖直向上为正方向，重力加速度向下故应位于时间轴下方",c:"审题失误"}},
+    R024:{B:{m:"理想变压器不改变交流电频率！ω=100π rad/s 对应频率仍为 50 Hz",c:"概念不清"},C:{m:"副线圈电压升为 440 V，由 P=U₂I₂ 得输出电流为 20 A（而非 10 A）",c:"计算错误"},D:{m:"同时搞错了副线圈电流与变压器不改频率两条规律",c:"概念不清"}}
+  };
+
+  function getMisconception(q,picked){
+    if(!q||!picked) return null;
+    const p=Array.isArray(picked)?picked:[picked];
+    const map=PHYS_MISCONCEPTIONS[q.id];
+    if(map){
+      for(const L of p){
+        if(map[L]) return map[L];
+      }
+    }
+    // 智能兜底：根据题目知识点与常见误区给出针对性提示
+    const k0=(q.k&&q.k[0])||"";
+    if(q.misconceptions){
+      for(const L of p) if(q.misconceptions[L]) return q.misconceptions[L];
+    }
+    if(/^B1U3/.test(k0)) return {m:"注意受力分析先重力、二弹力、三摩擦力，区分静摩擦与滑动摩擦及方向正负",c:"概念不清"};
+    if(/^B1U4/.test(k0)) return {m:"请检查研究对象（整体/隔离）是否选对，加速度与合外力正方向是否统一",c:"方法不会"};
+    if(/^B2U1|^B2U2/.test(k0)) return {m:"注意运动合成独立性或圆周运动向心力的来源（不可多画虚拟的「向心力」）",c:"概念不清"};
+    if(/^B2U4/.test(k0)) return {m:"用动能定理或能量守恒时，请检查是否漏掉摩擦力或内能做的功",c:"条件遗漏"};
+    if(/^B3U1|^B3U2/.test(k0)) return {m:"请留意电荷正负号对电势能/电场力方向的影响，或闭合电路外阻与内压联动",c:"单位/方向"};
+    if(/^X1U1/.test(k0)) return {m:"动量矢量务必先规定正方向，且注意区分系统是否合外力为零或弹性/非弹性碰撞",c:"单位/方向"};
+    if(/^X2U1|^X2U2/.test(k0)) return {m:"磁感线方向、左右手定则区分以及回路总电阻/动量能量结合需再核对",c:"公式记错"};
+    if(/^X3/.test(k0)) return {m:"核反应/光电效应/能级跃迁/气体状态方程请检查单位换算与守恒条件",c:"条件遗漏"};
+    return {m:"选错选项 "+p.join("")+"，建议对照解析核对适用条件、方向正负与公式变形",c:"审题失误"};
+  }
+
+  /* ---------- 三级渐进提示 ---------- */
+  const PHYS_HINTS={
+    S001:["把物块 A 和 B 看作一个整体求共同加速度 a，再用隔离法求绳子拉力。","沿连接方向合外力：m_B g - m_A g sin30° = (m_A + m_B) a。","注意 A 在光滑斜面上受的是 m_A g sin30°，不是 m_A g，也不要漏掉整体总质量 5 kg。"],
+    S004:["先判断物块加速到与传送带同速需要多少位移，再对比传送带总长 L。","加速度 a = μg = 2 m/s²；加速到 2 m/s 的时间 t₁ = 1 s，位移 x₁ = 1 m。","x₁ < 3 m，说明物块未到右端就已共速，后半段 2 m 做匀速运动，摩擦力变为零！"],
+    S013:["先判断物块在拉力 F=4 N 作用下会不会滑动，必须先算最大静摩擦力！","最大静摩擦力近似等于 μN = μmg = 0.3×2×10 = 6 N。","因为拉力 4 N < 6 N，物块静止，受到的是静摩擦力，大小等于拉力 4 N，切忌直接用 6 N！"],
+    S018:["无支撑光滑圆轨道内侧最高点的临界条件是什么？","临界时轨道对小球弹力 N=0，重力完全提供向心力：mg = m v² ÷ R。","解得临界速度 v = √(gR) = √(10×0.4) = 2 m/s；不要把轻杆模型的 v=0 混进来！"],
+    S024:["先看负电荷受到的电场力方向与场强 E 的方向是相同还是相反。","负电荷受力 F=qE 与场强方向相反（向左），而粒子向右从 A 移到 B。","电场力与位移反向，电场力做负功，电势能必然增大！"],
+    S036:["动量定理 I = Δp = m(v₂ - v₁)，必须先规定正方向并代入正负号！","取初速度方向为正，则 v₁ = +8 m/s，反弹后 v₂ = -6 m/s！","F·Δt = 0.5×(-6 - 8) = -7 N·s，故平均作用力大小 70 N，方向与初速度相反。"]
+  };
+
+  function getHints(q){
+    if(!q) return ["读清已知物理量与待求量","列出对应物理规律方程","代入数据并检验单位与方向"];
+    if(Array.isArray(q.hints) && q.hints.length>=3) return q.hints;
+    if(PHYS_HINTS[q.id]) return PHYS_HINTS[q.id];
+    const kps=(q.k||[]).map(id=>kpMap.get(id)).filter(Boolean);
+    const kpNames=kps.map(k=>k.t).join("、")||"核心物理规律";
+    const fms=(q.k||[]).flatMap(id=>formulaByKp.get(id)||[]).slice(0,2);
+    const fmStr=fms.length?fms.map(f=>f.n+"（"+f.e+"）").join("；"):"根据研究对象受力或过程列守恒/动力学方程";
+    const expPlain=String(q.exp||"").replace(/\s+/g," ").trim();
+    const cut=expPlain?expPlain.slice(0,Math.min(72,Math.max(36,Math.floor(expPlain.length*0.45))))+"…":"注意矢量正负号、适用条件及隐含临界条件。";
+    return [
+      "本题核心考查「"+kpNames+"」，先明确研究对象与初末状态（或过程分段）。",
+      "关键公式与规律："+fmStr,
+      "突破口提示："+cut
+    ];
+  }
+
+  /* ---------- 题单分享码（离线编码/解码 PHYSQ1:） ---------- */
+  function shareChecksum(str){
+    let h=2166136261>>>0;
+    for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+    return h.toString(16).padStart(8,"0");
+  }
+  function encodeShareSet(title,qids){
+    const clean=(qids||[]).filter(id=>typeof id==="string"&&id.length<=48).slice(0,60);
+    const payload={v:1,t:String(title||"物理题单").slice(0,40),q:clean};
+    const json=JSON.stringify(payload);
+    const sum=shareChecksum(json);
+    const body=btoa(unescape(encodeURIComponent(json))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    return "PHYSQ1:"+sum+":"+body;
+  }
+  function decodeShareSet(code){
+    const raw=String(code||"").trim();
+    if(raw.indexOf("PHYSQ1:")!==0) return null;
+    const parts=raw.split(":");
+    if(parts.length!==3) return null;
+    try{
+      let b64=parts[2].replace(/-/g,"+").replace(/_/g,"/");
+      while(b64.length%4) b64+="=";
+      const json=decodeURIComponent(escape(atob(b64)));
+      if(shareChecksum(json)!==parts[1]) return null;
+      const obj=JSON.parse(json);
+      if(!obj||obj.v!==1||!Array.isArray(obj.q)) return null;
+      return {title:String(obj.t||"分享题单").slice(0,40),qids:obj.q.filter(id=>typeof id==="string")};
+    }catch(_){ return null; }
+  }
+
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,onboarded:false,visionOff:false,visionUrl:"",visionModel:"",visionKey:"",fontScale:1,contrast:false,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:"",autoBackupAt:0,romTipDismissed:false},(stateCache&&stateCache.settings)||{}),
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,commitState,mergeStates,storageHealth,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,setPhotoText,setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,
+    getAiVariants:()=>(stateCache&&stateCache.aiVariants)||[],
+    addAiVariant:q=>{ const s=stateCache||defaultState(); s.aiVariants=s.aiVariants||[];
+      if(!s.aiVariants.some(function(x){return x.id===q.id;})) s.aiVariants.unshift(q);
+      if(s.aiVariants.length>30) s.aiVariants=s.aiVariants.slice(0,30); saveState(); },
+    updateAiVariant:(id,patch)=>{ const s=stateCache||defaultState(); const x=(s.aiVariants||[]).find(v=>v.id===id);
+      if(x){ Object.assign(x,patch); saveState(); } },
+    addLabLog:rec=>{ const s=stateCache||defaultState(); s.labHistory=s.labHistory||[];
+      s.labHistory.unshift(Object.assign({id:"lab_"+Date.now(),ts:Date.now()},rec));
+      if(s.labHistory.length>60) s.labHistory=s.labHistory.slice(0,60); saveState(); },
+    getLabLogs:()=>(stateCache&&stateCache.labHistory)||[],
+    recordFbd:(id,score)=>{ const s=stateCache||defaultState(); s.fbdDone=s.fbdDone||{};
+      const prev=s.fbdDone[id]; s.fbdDone[id]={score:Math.max(prev?prev.score:0,score),ts:Date.now()}; saveState(); },
+    recordFlaw:(id,ok)=>{ const s=stateCache||defaultState(); s.flawDone=s.flawDone||{};
+      s.flawDone[id]={ok:!!ok,ts:Date.now()}; saveState(); },
+    getAiChats,getAiChat,setAiChat,delAiChat,getAiReports,addAiReport,delAiReport,
+    getPlan:()=>(stateCache&&stateCache.plan)||null,
+    setPlan:async p=>{ const s=await getState(); s.plan=p; return await saveState(); },
+    tier:()=>tier};
+  global.PhysEngine={
+    D,kpMap,kpList,qMap,expMap,formulaByKp,
+    computeMastery,invalidateMastery,getMistakeSummary,getReviewForecast,scheduleReview,reviewKey,
+    filterQuestions,buildQueue,buildMockPaper,buildDiagnostic,buildAdaptive,getStudyStats,similarQuestions,
+    tracePrerequisites,computeRoi,getMisconception,getHints,encodeShareSet,decodeShareSet,PHYS_PREREQ,
+    getKp:id=>kpMap.get(id),getQuestion:id=>qMap.get(id),getExp:id=>expMap.get(id),
+    addQuestion:q=>{ if(!q||!q.id||qMap.has(q.id)) return qMap.get(q.id)||null;
+      D.questions.push(q); qMap.set(q.id,q); return q; },
+    getBook:id=>D.books.find(b=>b.id===id),
+    daysUntil:()=>{ const d=new Date(D.meta.examDate+"T09:00:00+08:00"); return Math.max(0,Math.ceil((d.getTime()-Date.now())/86400000)); }
+  };
+@@@ END

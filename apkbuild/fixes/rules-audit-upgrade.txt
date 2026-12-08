@@ -1,0 +1,947 @@
+@@@ RULE 图片白名单拒绝可承载脚本的 SVG
+@@@ FROM
+  const safeImg = u => /^data:image\/(jpeg|png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(String(u==null?"":u)) ? String(u) : "";
+@@@ TO
+  const safeImg = u => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u==null?"":u)) ? String(u) : "";
+@@@ END
+
+@@@ RULE 存储写入串行化并保存调用时快照
+@@@ FROM
+  let stateCache=null;
+  async function getState(){ if(stateCache) return stateCache; const s=await kvGet(KEY_STATE); stateCache = s&&s.attempts ? migrateState(s) : defaultState(); return stateCache; }
+  async function saveState(){ if(!stateCache) return "mem"; return await kvSet(KEY_STATE,stateCache); }
+  async function getSettings(){ const s=await getState(); return Object.assign({theme:"auto",eqMask:true,dailyGoal:20},s.settings||{}); }
+  async function setSetting(k,v){ const s=await getState(); s.settings=s.settings||{}; s.settings[k]=v; return await saveState(); }
+@@@ TO
+  let stateCache=null, writeChain=Promise.resolve(), lastPersistTier="idb", lastPersistError="";
+  async function getState(){ if(stateCache) return stateCache; const s=await kvGet(KEY_STATE); stateCache = s&&s.attempts ? migrateState(s) : defaultState(); return stateCache; }
+  function enqueueWrite(snap){
+    writeChain=writeChain.catch(()=>{}).then(async()=>{
+      try{ lastPersistTier=await kvSet(KEY_STATE,snap); lastPersistError=""; }
+      catch(e){ lastPersistTier="mem"; lastPersistError=String(e&&e.message||e); throw e; }
+      return lastPersistTier;
+    });
+    return writeChain;
+  }
+  function saveState(){
+    if(!stateCache) return Promise.resolve("mem");
+    // 每一次保存都冻结调用时的快照，并按顺序落盘，避免快速连续操作被异步 IndexedDB 写乱序覆盖。
+    let snap; try{ snap=JSON.parse(JSON.stringify(stateCache)); }catch(_){ snap=stateCache; }
+    return enqueueWrite(snap);
+  }
+  async function commitState(next){
+    const migrated=migrateState(next);
+    await enqueueWrite(JSON.parse(JSON.stringify(migrated)));
+    stateCache=migrated; invalidateMastery(); return true;
+  }
+  function storageHealth(){ return {tier:lastPersistTier,error:lastPersistError}; }
+  async function getSettings(){ const s=await getState(); return Object.assign({theme:"auto",eqMask:true,dailyGoal:20},s.settings||{}); }
+  async function setSetting(k,v){
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey"].indexOf(k)<0) return "mem";
+    const s=await getState(); s.settings=s.settings||{}; s.settings[k]=v; return await saveState();
+  }
+@@@ END
+
+@@@ RULE IndexedDB 打开增加超时与阻塞处理
+@@@ FROM
+        const r=indexedDB.open(DB_NAME,1);
+        r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
+        r.onsuccess=()=>{db=r.result;res(db);};
+        r.onerror=()=>rej(r.error||new Error("idb err"));
+@@@ TO
+        const r=indexedDB.open(DB_NAME,1); let done=false;
+        const timer=setTimeout(()=>{ if(!done){ done=true; rej(new Error("idb open timeout")); } },2500);
+        r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
+        r.onsuccess=()=>{ if(done) return; done=true; clearTimeout(timer); db=r.result;
+          db.onversionchange=()=>{ try{ db.close(); }catch(_){} db=null; }; res(db); };
+        r.onerror=()=>{ if(done) return; done=true; clearTimeout(timer); rej(r.error||new Error("idb err")); };
+        r.onblocked=()=>{ if(done) return; done=true; clearTimeout(timer); rej(new Error("idb blocked")); };
+@@@ END
+
+@@@ RULE 状态迁移拒绝原型污染并清洗闪卡
+@@@ FROM
+    const s=Object.assign({},d,raw);
+@@@ TO
+    const s=Object.assign({},d);
+    for(const key of Object.keys(d)) if(Object.prototype.hasOwnProperty.call(raw,key)) s[key]=raw[key];
+@@@ END
+
+@@@ RULE 复习记录使用无原型对象并校验键名
+@@@ FROM
+    const rv={}; const srcRev=(raw.reviews&&typeof raw.reviews==="object"&&!Array.isArray(raw.reviews))?raw.reviews:{};
+    for(const k of Object.keys(srcRev).slice(0,2000)){
+      const r=srcRev[k]; if(!r||typeof r!=="object") continue;
+      rv[String(k).slice(0,80)]={qid:safeId(r.qid),sid:safeId(r.sid)||"0",active:!!r.active,
+        stage:Math.max(0,Math.min(4,Number(r.stage)||0)),dueAt:Number(r.dueAt)||Date.now(),
+        cause:String(r.cause||"").slice(0,60)};
+    }
+@@@ TO
+    const rv=Object.create(null); const srcRev=(raw.reviews&&typeof raw.reviews==="object"&&!Array.isArray(raw.reviews))?raw.reviews:{};
+    for(const k of Object.keys(srcRev).slice(0,2000)){
+      if(!/^[A-Za-z0-9_-]{1,48}::[A-Za-z0-9_-]{1,48}$/.test(k)) continue;
+      const r=srcRev[k]; if(!r||typeof r!=="object") continue;
+      const rqid=safeId(r.qid); if(!rqid||rqid!==k.split("::")[0]||!qMap.has(rqid)) continue;
+      rv[k]={qid:rqid,sid:safeId(r.sid)||"0",active:!!r.active,
+        stage:Math.max(0,Math.min(4,Number(r.stage)||0)),dueAt:Number(r.dueAt)||Date.now(),
+        cause:String(r.cause||"").slice(0,60),strength:Math.max(0,Math.min(100,Number(r.strength)||0)),
+        reps:Math.max(0,Math.min(10000,Number(r.reps)||0)),lapses:Math.max(0,Math.min(10000,Number(r.lapses)||0)),
+        lastAt:Number(r.lastAt)||0,intervalDays:Math.max(1,Math.min(365,Number(r.intervalDays)||1)),
+        rating:Math.max(1,Math.min(4,Number(r.rating)||1)),algoVersion:2};
+    }
+@@@ END
+
+@@@ RULE 闪卡与笔记迁移清洗
+@@@ FROM
+    s.flashcards=(raw.flashcards&&typeof raw.flashcards==="object"&&!Array.isArray(raw.flashcards))?raw.flashcards:{};
+    const srcNotes=(raw.notes&&typeof raw.notes==="object"&&!Array.isArray(raw.notes))?raw.notes:{};
+    s.notes={}; for(const nk of Object.keys(srcNotes).slice(0,500)){ if(safeId(nk)&&qMap.get(nk)) s.notes[nk]=String(srcNotes[nk]||"").slice(0,1000); }
+@@@ TO
+    s.flashcards=Object.create(null);
+    const srcCards=(raw.flashcards&&typeof raw.flashcards==="object"&&!Array.isArray(raw.flashcards))?raw.flashcards:{};
+    for(const ck of Object.keys(srcCards).slice(0,500)){
+      if(!safeId(ck)) continue; const c=srcCards[ck];
+      if(c&&typeof c==="object"&&!Array.isArray(c)) s.flashcards[ck]={seen:Math.max(0,Number(c.seen)||0),correct:Math.max(0,Number(c.correct)||0),dueAt:Number(c.dueAt)||0};
+    }
+    const srcNotes=(raw.notes&&typeof raw.notes==="object"&&!Array.isArray(raw.notes))?raw.notes:{};
+    s.notes=Object.create(null); for(const nk of Object.keys(srcNotes).slice(0,500)){ if(safeId(nk)&&qMap.get(nk)) s.notes[nk]=String(srcNotes[nk]||"").slice(0,1000); }
+@@@ END
+
+@@@ RULE 增加可合并恢复与存储健康接口
+@@@ FROM
+  function replaceState(ns){
+    if(!ns||typeof ns!=="object"||!Array.isArray(ns.attempts)) return false;
+    stateCache=migrateState(ns); invalidateMastery(); saveState(); return true;
+  }
+@@@ TO
+  function replaceState(ns){
+    if(!ns||typeof ns!=="object"||!Array.isArray(ns.attempts)) return false;
+    stateCache=migrateState(ns); invalidateMastery(); saveState(); return true;
+  }
+  function mergeStates(currentRaw,incomingRaw){
+    const cur=migrateState(currentRaw||{}), inc=migrateState(incomingRaw||{}), out=migrateState(currentRaw||{});
+    const attempts=new Map(); inc.attempts.concat(cur.attempts).forEach(a=>attempts.set(a.id,a));
+    out.attempts=Array.from(attempts.values()).sort((a,b)=>a.ts-b.ts).slice(-3000);
+    out.reviews=Object.create(null);
+    const reviews=Object.assign({},inc.reviews||{},cur.reviews||{});
+    for(const k of Object.keys(reviews)){ const a=inc.reviews&&inc.reviews[k], b=cur.reviews&&cur.reviews[k];
+      out.reviews[k]=(b&&(b.lastAt||b.dueAt)>=(a&&(a.lastAt||a.dueAt)||0))?b:a; }
+    out.bookmarks=Array.from(new Set((inc.bookmarks||[]).concat(cur.bookmarks||[]))).filter(id=>qMap.get(id)).slice(0,500);
+    out.weakKps=Array.from(new Set((inc.weakKps||[]).concat(cur.weakKps||[]))).filter(id=>kpMap.has(id)).slice(0,300);
+    out.notes=Object.assign(Object.create(null),inc.notes||{},cur.notes||{});
+    out.flashcards=Object.assign(Object.create(null),inc.flashcards||{},cur.flashcards||{});
+    const photos=new Map(); (inc.photoMistakes||[]).concat(cur.photoMistakes||[]).forEach(p=>{ if(!photos.has(p.id)) photos.set(p.id,p); });
+    out.photoMistakes=Array.from(photos.values()).slice(0,120);
+    out.settings=Object.assign({},inc.settings||{},cur.settings||{});
+    out.createdAt=Math.min(Number(cur.createdAt)||Date.now(),Number(inc.createdAt)||Date.now());
+    out.lastBackupAt=Math.max(Number(cur.lastBackupAt)||0,Number(inc.lastBackupAt)||0);
+    return migrateState(out);
+  }
+@@@ END
+
+@@@ RULE 间隔复习升级为记忆强度自适应调度
+@@@ FROM
+  function scheduleReview(qid,sid,correct,cause){
+    const s=stateCache||defaultState(); const key=reviewKey(qid,sid);
+    s.reviews=s.reviews||{};
+    const prev=s.reviews[key];
+    if(correct){
+      // 从未做错 / 已出队：不因一次答对就往错题队列塞记录
+      if(!prev||!prev.active){ delete s.reviews[key]; return; }
+      const stage=(prev.stage||0)+1;
+      if(stage>=D.intervals.length){ delete s.reviews[key]; return; } // 走完全部间隔才真正出队
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage,dueAt:Date.now()+D.intervals[stage]*86400000,cause:""};
+    }else{
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage:0,dueAt:Date.now()+D.intervals[0]*86400000,cause:cause||"未标注"};
+    }
+  }
+@@@ TO
+  function scheduleReview(qid,sid,correct,cause){
+    const s=stateCache||defaultState(); const key=reviewKey(qid,sid), now=Date.now();
+    s.reviews=s.reviews||{};
+    const prev=s.reviews[key];
+    if(correct){
+      // 从未做错 / 已出队：不因一次答对就往错题队列塞记录
+      if(!prev||!prev.active){ delete s.reviews[key]; return; }
+      const stage=(prev.stage||0)+1;
+      if(stage>=D.intervals.length){ delete s.reviews[key]; return; }
+      const strength=Math.min(100,Math.round(25+(prev.strength||0)*0.75+stage*6));
+      const base=D.intervals[Math.min(stage,D.intervals.length-1)]||1;
+      const days=Math.max(1,Math.min(365,Math.round(base*(0.7+strength/180))));
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage,dueAt:now+days*86400000,cause:"",
+        strength,reps:(prev.reps||0)+1,lapses:prev.lapses||0,lastAt:now,intervalDays:days,rating:3,algoVersion:2};
+    }else{
+      const strength=Math.max(0,Math.round((prev&&prev.strength||20)-30));
+      const base=D.intervals[0]||1, days=Math.max(1,Math.min(30,Math.round(base*(0.65+strength/200))));
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage:0,dueAt:now+days*86400000,cause:cause||"未标注",
+        strength,reps:(prev&&prev.reps)||0,lapses:((prev&&prev.lapses)||0)+1,lastAt:now,intervalDays:days,rating:1,algoVersion:2};
+    }
+  }
+  function getReviewForecast(){
+    const s=stateCache||defaultState(), now=Date.now(), day=86400000;
+    const f={today:0,tomorrow:0,week:0,month:0,later:0,avgStrength:0,active:0};
+    for(const r of Object.values(s.reviews||{})){
+      if(!r||!r.active) continue; f.active++;
+      f.avgStrength+=Math.max(0,Math.min(100,Number(r.strength)||0));
+      const d=Number(r.dueAt)||now;
+      if(d<=now+day) f.today++; else if(d<=now+2*day) f.tomorrow++; else if(d<=now+7*day) f.week++; else if(d<=now+30*day) f.month++; else f.later++;
+    }
+    f.avgStrength=f.active?Math.round(f.avgStrength/f.active):0;
+    return f;
+  }
+@@@ END
+
+@@@ RULE 导出复习预测引擎
+@@@ FROM
+    computeMastery,invalidateMastery,getMistakeSummary,scheduleReview,reviewKey,
+@@@ TO
+    computeMastery,invalidateMastery,getMistakeSummary,getReviewForecast,scheduleReview,reviewKey,
+@@@ END
+
+@@@ RULE 作答记录按尝试 ID 幂等更新
+@@@ FROM
+  function recordAttempt(q,answerState,correct,cause,rate){
+    const s=stateCache||defaultState();
+    const kps=(q.k||[]).slice();
+    // 主观题传实际自评得分率，不再把 0.6 分粗暴记成 0 或 1，避免污染掌握度
+    const sr=(typeof rate==="number")?Math.max(0,Math.min(1,rate)):(correct?1:0);
+    s.attempts.push({id:"a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),qid:q.id,kps,
+      scoreRate:sr,cause:cause||"",ts:Date.now()});
+    if(s.attempts.length>3000) s.attempts=s.attempts.slice(-3000);
+    invalidateMastery();
+    return saveState();
+  }
+@@@ TO
+  function recordAttempt(q,answerState,correct,cause,rate){
+    const s=stateCache||defaultState();
+    const kps=(q.k||[]).slice();
+    // 主观题传实际自评得分率，不再把 0.6 分粗暴记成 0 或 1，避免污染掌握度
+    const sr=(typeof rate==="number")?Math.max(0,Math.min(1,rate)):(correct?1:0);
+    const aid=(answerState&&answerState.attemptId)||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+    const rec={id:aid,qid:q.id,kps,scoreRate:sr,cause:cause||"",ts:Date.now(),schemaVersion:2};
+    const old=s.attempts.find(a=>a.id===aid);
+    if(old) Object.assign(old,rec); else s.attempts.push(rec);
+    if(s.attempts.length>3000) s.attempts=s.attempts.slice(-3000);
+    invalidateMastery();
+    return saveState();
+  }
+@@@ END
+
+@@@ RULE 新增练习草稿持久化助手
+@@@ FROM
+  /* ==================== 答题会话 ==================== */
+  function startSession(qs,title,exam){
+@@@ TO
+  /* ==================== 答题会话 ==================== */
+  const DRAFT_KEY="phys_session_draft_v1";
+  function persistSessionDraft(){
+    const ss=UI.session; if(!ss) return;
+    try{
+      const d={v:1,title:ss.title||"专项练习",exam:!!ss.exam,startTime:ss.startTime||Date.now(),idx:ss.idx||0,
+        qids:ss.qs.map(q=>q.id),answers:ss.answers||{}};
+      const raw=JSON.stringify(d);
+      try{ localStorage.setItem(DRAFT_KEY,raw); }catch(_){ sessionStorage.setItem(DRAFT_KEY,raw); }
+    }catch(_){}
+  }
+  function clearSessionDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(_){} try{ sessionStorage.removeItem(DRAFT_KEY); }catch(_){} }
+  function readSessionDraft(){
+    let raw=null; try{ raw=localStorage.getItem(DRAFT_KEY)||sessionStorage.getItem(DRAFT_KEY); }catch(_){}
+    if(!raw) return null;
+    try{
+      const d=JSON.parse(raw);
+      if(!d||d.v!==1||!Array.isArray(d.qids)||!d.qids.length||d.qids.length>200) return null;
+      const qs=d.qids.map(id=>E.getQuestion(id)).filter(q=>q&&!q.needsFig);
+      if(qs.length!==d.qids.length) return null;
+      const answers={};
+      for(const q of qs){
+        const a=d.answers&&d.answers[q.id]; if(!a||typeof a!=="object") continue;
+        const clean={};
+        if(typeof a.picked==="string"&&/^[A-G]$/.test(a.picked)) clean.picked=a.picked;
+        if(Array.isArray(a.picked)) clean.picked=a.picked.filter(x=>/^[A-G]$/.test(x)).slice(0,7);
+        if(typeof a.myAnswer==="string") clean.myAnswer=a.myAnswer.slice(0,4000);
+        if(typeof a.cause==="string") clean.cause=a.cause.slice(0,60);
+        if(typeof a.rate==="number") clean.rate=Math.max(0,Math.min(1,a.rate));
+        clean.done=!!a.done; clean.revealed=!!a.revealed; clean.correct=!!a.correct;
+        answers[q.id]=clean;
+      }
+      return {qs,title:String(d.title||"专项练习").slice(0,80),exam:!!d.exam,startTime:Number(d.startTime)||Date.now(),
+        idx:Math.max(0,Math.min(qs.length-1,Number(d.idx)||0)),answers,finished:false};
+    }catch(_){ return null; }
+  }
+  function startSession(qs,title,exam){
+@@@ END
+
+@@@ RULE 启动练习时写入草稿
+@@@ FROM
+    UI.session={qs,idx:0,answers:{},title:title||"专项练习",startTime:Date.now(),exam:!!exam,finished:false};
+    renderView("push-in");
+@@@ TO
+    UI.session={qs,idx:0,answers:{},title:title||"专项练习",startTime:Date.now(),exam:!!exam,finished:false};
+    UI.draft=null; persistSessionDraft(); renderView("push-in");
+@@@ END
+
+@@@ RULE 首页展示未完成练习恢复入口
+@@@ FROM
+      <div class="card" style="border-color:var(--primary)">
+        <div class="card-title"><span>🎯 今日学习目标</span><span class="tag ${g.done?"ok":"pri"}">${g.done?"已达标":"进行中"}</span></div>
+@@@ TO
+      ${UI.draft?`<div class="card" style="border-color:var(--accent);background:var(--accent-soft)">
+        <div class="card-title"><span>↩️ 发现未完成练习</span><span class="tag warn">草稿已保存</span></div>
+        <div style="font-size:13.5px;font-weight:700">${esc(UI.draft.title)} · ${UI.draft.idx+1}/${UI.draft.qs.length} 题</div>
+        <div class="mini-note" style="margin:5px 0 10px">上次作答与已填写的解答都已保留，可从中断处继续。</div>
+        <div class="btn-row"><button class="btn primary" onclick="App.resumeSession()">继续练习</button><button class="btn ghost" onclick="App.discardDraft()">放弃草稿</button></div>
+      </div>`:""}
+      <div class="card" style="border-color:var(--primary)">
+        <div class="card-title"><span>🎯 今日学习目标</span><span class="tag ${g.done?"ok":"pri"}">${g.done?"已达标":"进行中"}</span></div>
+@@@ END
+
+@@@ RULE 完成练习时清理草稿
+@@@ FROM
+    UI.session=null; UI.tab="me"; renderView("view-fade");
+    UI.sheet={type:"result",rec:rec}; renderSheet();
+@@@ TO
+    UI.session=null; UI.draft=null; clearSessionDraft(); UI.tab="me"; renderView("view-fade");
+    UI.sheet={type:"result",rec:rec}; renderSheet();
+@@@ END
+
+@@@ RULE 考试交卷时清理草稿
+@@@ FROM
+      UI.session=null; UI.tab="me"; renderView("view-fade");
+      UI.sheet={type:"result",rec:rec}; renderSheet();
+@@@ TO
+      UI.session=null; UI.draft=null; clearSessionDraft(); UI.tab="me"; renderView("view-fade");
+      UI.sheet={type:"result",rec:rec}; renderSheet();
+@@@ END
+
+@@@ RULE 作答选择后自动保存草稿
+@@@ FROM
+      } else ss.answers[q.id]={...a,picked:L};
+      renderView("none");
+@@@ TO
+      } else ss.answers[q.id]={...a,picked:L};
+      persistSessionDraft(); renderView("none");
+@@@ END
+
+@@@ RULE 主观题输入后自动保存草稿
+@@@ FROM
+      ss.answers[q.id]=Object.assign({},ss.answers[q.id],{myAnswer:String(v||"").slice(0,4000)});
+    },
+@@@ TO
+      ss.answers[q.id]=Object.assign({},ss.answers[q.id],{myAnswer:String(v||"").slice(0,4000)});
+      persistSessionDraft();
+    },
+@@@ END
+
+@@@ RULE 主观题自评后自动保存草稿
+@@@ FROM
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范");
+      renderView("none"); toast("已记录自评 "+Math.round(r*100)+"%");
+@@@ TO
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范");
+      persistSessionDraft(); renderView("none"); toast("已记录自评 "+Math.round(r*100)+"%");
+@@@ END
+
+@@@ RULE 错因选择后自动保存草稿
+@@@ FROM
+      S.updateLastCause(q.id,c);
+      renderView("none"); toast("已记录错因："+c);
+@@@ TO
+      S.updateLastCause(q.id,c);
+      persistSessionDraft(); renderView("none"); toast("已记录错因："+c);
+@@@ END
+
+@@@ RULE 翻页与跳题后自动保存草稿
+@@@ FROM
+      ss.idx++; renderView("slide-next");
+    },
+    prevQ(){ const ss=UI.session; if(!ss||ss.idx<=0)return; ss.idx--; renderView("slide-prev"); },
+@@@ TO
+      ss.idx++; persistSessionDraft(); renderView("slide-next");
+    },
+    prevQ(){ const ss=UI.session; if(!ss||ss.idx<=0)return; ss.idx--; persistSessionDraft(); renderView("slide-prev"); },
+@@@ END
+
+@@@ RULE 答题卡跳题后自动保存草稿
+@@@ FROM
+      ss.idx=n; UI.sheet=null; renderSheet(); renderView("slide-next");
+@@@ TO
+      ss.idx=n; persistSessionDraft(); UI.sheet=null; renderSheet(); renderView("slide-next");
+@@@ END
+
+@@@ RULE 退出与切换页面保留草稿并更新提示
+@@@ FROM
+      if(UI.session){ if(confirm("退出当前练习？进度将不保存。")){ UI.session=null; renderView('pop-back'); } return done('handled'); }
+@@@ TO
+      if(UI.session){ if(confirm("退出当前练习？作答草稿会保留，可从首页继续。")){ UI.session=null; UI.draft=readSessionDraft(); renderView('pop-back'); } return done('handled'); }
+@@@ END
+
+@@@ RULE 切换标签保留练习草稿
+@@@ FROM
+      if(UI.session){ if(!confirm("退出当前练习？进度将不保存。")) return; UI.session=null; }
+@@@ TO
+      if(UI.session){ if(!confirm("退出当前练习？作答草稿会保留，可从首页继续。")) return; UI.session=null; UI.draft=readSessionDraft(); }
+@@@ END
+
+@@@ RULE 退出练习按钮保留草稿
+@@@ FROM
+    exitSession(){ if(!confirm("退出当前练习？"))return; UI.session=null; renderView("pop-back"); },
+@@@ TO
+    exitSession(){ if(!confirm("退出当前练习？作答草稿会保留，可从首页继续。"))return; UI.session=null; UI.draft=readSessionDraft(); renderView("pop-back"); },
+@@@ END
+
+@@@ RULE 初始化读取未完成练习草稿
+@@@ FROM
+    await applyTheme();
+    UI.ready=true;
+    renderView("view-fade");
+@@@ TO
+    await applyTheme();
+    UI.draft=readSessionDraft();
+    UI.ready=true;
+    renderView("view-fade");
+@@@ END
+
+@@@ RULE 增加继续练习与放弃草稿控制器
+@@@ FROM
+    startSingle(id){ const q=E.getQuestion(id); if(!q){ toast("题目不存在"); return; } if(q.needsFig){ toast("本题依赖原卷配图，题库暂未收录，已跳过"); return; } startSession([q],"单题精练"); },
+@@@ TO
+    resumeSession(){
+      const d=readSessionDraft(); if(!d){ UI.draft=null; toast("练习草稿已过期或失效"); renderView("none"); return; }
+      UI.session=d; UI.draft=null; UI.tab="home"; renderView("push-in"); toast("已恢复未完成练习");
+    },
+    discardDraft(){
+      if(!confirm("放弃这份未完成练习草稿？已提交的学习记录不会受影响。")) return;
+      clearSessionDraft(); UI.draft=null; renderView("none"); toast("已放弃练习草稿");
+    },
+    startSingle(id){ const q=E.getQuestion(id); if(!q){ toast("题目不存在"); return; } if(q.needsFig){ toast("本题依赖原卷配图，题库暂未收录，已跳过"); return; } startSession([q],"单题精练"); },
+@@@ END
+
+@@@ RULE 状态结构加入版本号
+@@@ FROM
+    return { attempts:[], reviews:{}, bookmarks:[], flashcards:{}, notes:{}, settings:{}, photoMistakes:[], weakKps:[], lastStudy:null, lastBackupAt:0, createdAt:Date.now() };
+@@@ TO
+    return { schemaVersion:2, attempts:[], reviews:{}, bookmarks:[], flashcards:{}, notes:{}, settings:{}, photoMistakes:[], weakKps:[], lastStudy:null, lastBackupAt:0, createdAt:Date.now() };
+@@@ END
+
+@@@ RULE 迁移输出统一 schemaVersion
+@@@ FROM
+    s.weakKps=(Array.isArray(raw.weakKps)?raw.weakKps:[]).filter(x=>typeof x==="string"&&safeId(x)).slice(0,300);
+    s.lastStudy=raw.lastStudy||null; s.lastBackupAt=Number(raw.lastBackupAt)||0; s.createdAt=Number(raw.createdAt)||Date.now();
+@@@ TO
+    s.weakKps=(Array.isArray(raw.weakKps)?raw.weakKps:[]).filter(x=>typeof x==="string"&&safeId(x)).slice(0,300);
+    s.schemaVersion=2; s.lastStudy=raw.lastStudy||null; s.lastBackupAt=Number(raw.lastBackupAt)||0; s.createdAt=Number(raw.createdAt)||Date.now();
+@@@ END
+
+@@@ RULE 导出原子恢复合并与存储健康接口
+@@@ FROM
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,tier:()=>tier};
+@@@ TO
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,commitState,mergeStates,storageHealth,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,tier:()=>tier};
+@@@ END
+
+@@@ RULE 视图支持保持滚动位置并显示存储告警
+@@@ FROM
+  function renderView(anim){
+    if(!UI.ready) return;
+    renderTopbar(); renderTabbar();
+    const body=document.getElementById("view-body"); if(!body) return;
+    let html="";
+@@@ TO
+  function renderView(anim,keepScroll){
+    if(!UI.ready) return;
+    const scrollY=window.scrollY||0;
+    renderTopbar(); renderTabbar();
+    const body=document.getElementById("view-body"); if(!body) return;
+    let html="";
+    if(S.tier&&S.tier()==="mem") html='<div class="card" style="border-color:var(--err);background:var(--err-soft)"><b>⚠️ 本机存储当前不可用</b><div class="mini-note">新变化可能仅保存在内存，请立即导出备份，并检查浏览器存储权限。</div></div>'+html;
+@@@ END
+
+@@@ RULE 非翻页渲染保持滚动位置
+@@@ FROM
+    try{ window.scrollTo(0,0); }catch(_){}
+  }
+@@@ TO
+    try{ window.scrollTo(0,keepScroll?scrollY:0); }catch(_){}
+  }
+@@@ END
+
+@@@ RULE 客观题提交使用幂等尝试 ID 并保持滚动
+@@@ FROM
+      ss.answers[q.id]={...a,done:true,correct};
+      // 立即记录到学习数据：答对进掌握度，答错进错题复习队列
+      S.recordAttempt(q,ss.answers[q.id],correct,"");
+      E.scheduleReview(q.id,"0",correct,"");
+      renderView("none");
+@@@ TO
+      const attemptId=a.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+      ss.answers[q.id]={...a,attemptId,done:true,correct};
+      // 立即记录到学习数据：答对进掌握度，答错进错题复习队列；attemptId 防止重复提交重复计数
+      S.recordAttempt(q,ss.answers[q.id],correct,"");
+      E.scheduleReview(q.id,"0",correct,"");
+      persistSessionDraft(); renderView("none",true);
+@@@ END
+
+@@@ RULE 主观题自评使用幂等尝试 ID 并保持滚动
+@@@ FROM
+      const a=Object.assign({},ss.answers[q.id],{rate:r,done:true,correct:r>=0.85});
+      ss.answers[q.id]=a;
+      S.recordAttempt(q,a,r>=0.85,r>=0.85?"":"表述不规范或过程不完整",r);
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范");
+      persistSessionDraft(); renderView("none"); toast("已记录自评 "+Math.round(r*100)+"%");
+@@@ TO
+      const prev=ss.answers[q.id]||{};
+      const a=Object.assign({},prev,{attemptId:prev.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6)),rate:r,done:true,correct:r>=0.85});
+      ss.answers[q.id]=a;
+      S.recordAttempt(q,a,r>=0.85,r>=0.85?"":"表述不规范或过程不完整",r);
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范");
+      persistSessionDraft(); renderView("none",true); toast("已记录自评 "+Math.round(r*100)+"%");
+@@@ END
+
+@@@ RULE 答题状态更新保持滚动位置
+@@@ FROM
+      persistSessionDraft(); renderView("none");
+    },
+    submitAnswer(){
+@@@ TO
+      persistSessionDraft(); renderView("none",true);
+    },
+    submitAnswer(){
+@@@ END
+
+@@@ RULE 错因更新保持滚动位置
+@@@ FROM
+      persistSessionDraft(); renderView("none"); toast("已记录错因："+c);
+@@@ TO
+      persistSessionDraft(); renderView("none",true); toast("已记录错因："+c);
+@@@ END
+
+@@@ RULE 普通结算不把未自评主观题记为错题
+@@@ FROM
+    let correctN=0; const details=[], wrongIds=[], weakSet={};
+    for(const q of ss.qs){
+      const a=ss.answers[q.id]||{};
+      const correct=!!a.correct;
+      if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+      details.push({id:q.id,correct:correct,rate:a.rate,cause:a.cause||""});
+    }
+    const total=ss.qs.length, score=total?Math.round(correctN/total*100):0;
+@@@ TO
+    let correctN=0,gradedN=0; const details=[], wrongIds=[], weakSet={}, pendingIds=[];
+    for(const q of ss.qs){
+      const a=ss.answers[q.id]||{};
+      const essay=q.type==="experiment"||q.type==="calculation";
+      if(essay&&typeof a.rate!=="number"){ pendingIds.push(q.id); details.push({id:q.id,pending:true}); continue; }
+      gradedN++; const correct=!!a.correct;
+      if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+      details.push({id:q.id,correct:correct,rate:a.rate,cause:a.cause||""});
+    }
+    const total=ss.qs.length, score=gradedN?Math.round(correctN/gradedN*100):0;
+@@@ END
+
+@@@ RULE 普通结算记录待自评题目
+@@@ FROM
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,correct:correctN,score,seconds,
+      details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+@@@ TO
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,
+      details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+@@@ END
+
+@@@ RULE 考试交卷不把未自评主观题记为错题
+@@@ FROM
+      let correctN=0; const details=[], wrongIds=[], weakSet={};
+      for(const q of ss.qs){
+        const a=ss.answers[q.id]||{};
+        let correct=false, rate;
+        if(isEssayQ(q)){ rate=(typeof a.rate==="number")?a.rate:0; correct=rate>=0.85; }
+        else {
+@@@ TO
+      let correctN=0,gradedN=0; const details=[], wrongIds=[], weakSet={}, pendingIds=[];
+      for(const q of ss.qs){
+        const a=ss.answers[q.id]||{};
+        let correct=false, rate;
+        if(isEssayQ(q)){
+          if(typeof a.rate!=="number"){ pendingIds.push(q.id); details.push({id:q.id,pending:true}); continue; }
+          rate=a.rate; correct=rate>=0.85;
+        } else {
+@@@ END
+
+@@@ RULE 考试交卷仅统计已评题目并记录待自评
+@@@ FROM
+        const cause=correct?"":(isEssayQ(q)?"表述不规范或过程不完整":"未作答或答错");
+        S.recordAttempt(q,a,correct,cause,isEssayQ(q)?rate:undefined);
+        E.scheduleReview(q.id,"0",correct,correct?"":cause);
+        if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+        details.push({id:q.id,correct:correct,rate:rate,cause:cause});
+      }
+      const total=ss.qs.length, score=total?Math.round(correctN/total*100):0;
+@@@ TO
+        gradedN++; const cause=correct?"":(isEssayQ(q)?"表述不规范或过程不完整":"未作答或答错");
+        S.recordAttempt(q,a,correct,cause,isEssayQ(q)?rate:undefined);
+        E.scheduleReview(q.id,"0",correct,correct?"":cause);
+        if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+        details.push({id:q.id,correct:correct,rate:rate,cause:cause});
+      }
+      const total=ss.qs.length, score=gradedN?Math.round(correctN/gradedN*100):0;
+@@@ END
+
+@@@ RULE 考试结算记录待自评题目
+@@@ FROM
+      const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,correct:correctN,score,seconds,
+        details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+@@@ TO
+      const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,
+        details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+@@@ END
+
+@@@ RULE 结算页显示待自评数量
+@@@ FROM
+          <div class="mini-note">答对 ${rec.correct||0} / ${rec.total||0} 题 · 用时 ${Math.max(1,Math.round((rec.seconds||0)/60))} 分钟 · ${new Date(rec.ts||Date.now()).toLocaleString("zh-CN")}</div>
+@@@ TO
+          <div class="mini-note">答对 ${rec.correct||0} / ${rec.graded||rec.total||0} 题${(rec.pendingIds||[]).length?" · "+(rec.pendingIds||[]).length+" 题主观题待自评":""} · 用时 ${Math.max(1,Math.round((rec.seconds||0)/60))} 分钟 · ${new Date(rec.ts||Date.now()).toLocaleString("zh-CN")}</div>
+@@@ END
+
+@@@ RULE 逐题回顾显示待自评状态
+@@@ FROM
+        return `<div class="result-item"><div class="mk ${d.correct?"ok":"no"}">${d.correct?"✓":"✕"}</div>
+@@@ TO
+        if(d.pending) return `<div class="result-item"><div class="mk">…</div><div class="tx"><div>${esc(t.slice(0,52))}${t.length>52?"…":""}</div><div class="sub">主观题待自评，未计入成绩与错题</div></div></div>`;
+        return `<div class="result-item"><div class="mk ${d.correct?"ok":"no"}">${d.correct?"✓":"✕"}</div>
+@@@ END
+
+@@@ RULE 增加原生文件保存回调桥
+@@@ FROM
+  const streamAi=(msgs,done,seed)=>global.PhysAI.stream(msgs,done,seed);
+@@@ TO
+  const __fileCb=Object.create(null); let __fileSeq=0;
+  global.__nativeFileCallback=function(id,ok,msg){
+    const k=String(id), fn=__fileCb[k]; if(!fn) return; delete __fileCb[k]; fn(!!ok,String(msg||""));
+  };
+  function nativeSaveFile(name,content){
+    return new Promise((resolve,reject)=>{
+      if(!global.PhysNative||!global.PhysNative.saveFile){ reject(new Error("原生保存不可用")); return; }
+      const id=++__fileSeq, key=String(id);
+      const timer=setTimeout(()=>{ if(__fileCb[key]){ delete __fileCb[key]; reject(new Error("保存超时")); } },15000);
+      __fileCb[key]=(ok,msg)=>{ clearTimeout(timer); ok?resolve(msg):reject(new Error(msg||"保存失败")); };
+      try{ global.PhysNative.saveFile(name,content,key); }catch(e){ clearTimeout(timer); delete __fileCb[key]; reject(e); }
+    });
+  }
+  const streamAi=(msgs,done,seed)=>global.PhysAI.stream(msgs,done,seed);
+@@@ END
+
+@@@ RULE 备份支持可选照片原图
+@@@ FROM
+    sanitizeForExport(){
+      const s=S.getStateSync?S.getStateSync():null;
+      const safe=JSON.parse(JSON.stringify(s||{}));
+      if(safe.settings){ delete safe.settings.aiKey; delete safe.settings.aiUrl; delete safe.settings.aiModel; }
+      if(Array.isArray(safe.photoMistakes)) safe.photoMistakes.forEach(p=>{ delete p.img; });
+      return safe;
+    },
+@@@ TO
+    sanitizeForExport(includePhotos){
+      const s=S.getStateSync?S.getStateSync():null;
+      const safe=JSON.parse(JSON.stringify(s||{}));
+      if(safe.settings){ delete safe.settings.aiKey; delete safe.settings.aiUrl; delete safe.settings.aiModel; }
+      if(!includePhotos&&Array.isArray(safe.photoMistakes)) safe.photoMistakes.forEach(p=>{ delete p.img; });
+      return safe;
+    },
+@@@ END
+
+@@@ RULE 文件导出等待原生真实保存结果
+@@@ FROM
+    doExport(){
+      const safe=App.sanitizeForExport();
+      const data=JSON.stringify({v:2,app:"phys-workbench",ts:Date.now(),state:safe},null,2);
+      // APK 内 file:// 页面无法触发 blob: 下载，改走原生桥写入应用文档目录
+      if(global.PhysNative&&global.PhysNative.saveFile){
+        global.PhysNative.saveFile("物理工作台备份_"+new Date().toISOString().slice(0,10)+".json",data);
+        toast("备份已保存到应用文档目录"); return;
+      }
+@@@ TO
+    async doExport(includePhotos){
+      const safe=App.sanitizeForExport(!!includePhotos);
+      const data=JSON.stringify({v:2,app:"phys-workbench",ts:Date.now(),state:safe},null,2);
+      const stamp=new Date().toISOString().replace(/[:.]/g,"-").slice(0,19);
+      const name="物理工作台备份_"+(includePhotos?"完整_":"精简_")+stamp+".json";
+      // APK 内 file:// 页面无法触发 blob: 下载，改走原生桥写入应用文档目录
+      if(global.PhysNative&&global.PhysNative.saveFile){
+        try{ const path=await nativeSaveFile(name,data); toast("备份已保存："+(path||name)); }
+        catch(e){ toast("保存失败："+e.message); }
+        return;
+      }
+@@@ END
+
+@@@ RULE 浏览器导出使用带时间戳文件名
+@@@ FROM
+      a.download="物理工作台备份_"+new Date().toISOString().slice(0,10)+".json";
+@@@ TO
+      a.download=name;
+@@@ END
+
+@@@ RULE 备份弹层增加完整备份入口
+@@@ FROM
+        <button class="btn primary" style="width:100%;margin:10px 0" onclick="App.doExport()">下载备份文件（JSON）</button>
+        <button class="btn" style="width:100%;margin-bottom:10px" onclick="App.doCopyBackup()">复制备份码（可粘贴到微信收藏）</button>
+        <div class="mini-note">备份不含照片原图与 API Key；学习记录仅保存在你自己的文件中。</div></div>`;
+@@@ TO
+        <button class="btn primary" style="width:100%;margin:10px 0" onclick="App.doExport(false)">下载精简备份（推荐）</button>
+        <button class="btn" style="width:100%;margin-bottom:10px" onclick="App.doExport(true)">下载完整备份（含照片原图）</button>
+        <button class="btn" style="width:100%;margin-bottom:10px" onclick="App.doCopyBackup()">复制精简备份码</button>
+        <div class="mini-note">两种备份都不含 API Key。完整备份含拍照错题原图，体积较大；导入上限 32MB。</div></div>`;
+@@@ END
+
+@@@ RULE 导入上限提升以支持完整备份
+@@@ FROM
+      if(f.size>8*1024*1024){ toast("备份文件过大（上限 8MB）"); e.target.value=""; return; }
+@@@ TO
+      if(f.size>32*1024*1024){ toast("备份文件过大（上限 32MB）"); e.target.value=""; return; }
+@@@ END
+
+@@@ RULE 导入先预览再选择合并或覆盖
+@@@ FROM
+          if(!S.replaceState(d.state)){ toast("备份内容无效，未做修改"); return; }
+          toast("恢复成功："+S.getStateSync().attempts.length+" 条记录（照片原图需另行保存）");
+          App.closeSheet(); renderView("none");
+@@@ TO
+          App.previewImport(d.state);
+@@@ END
+
+@@@ RULE 备份码导入先预览再选择合并或覆盖
+@@@ FROM
+        if(!S.replaceState(st)){ toast("备份内容无效，未做修改"); return; }
+        toast("恢复成功"); App.closeSheet(); renderView("none");
+@@@ TO
+        App.previewImport(st);
+@@@ END
+
+@@@ RULE 增加导入预览与安全备份控制器
+@@@ FROM
+    importBackup(){ UI.sheet={type:"import"}; renderSheet(); },
+@@@ TO
+    importBackup(){ UI.sheet={type:"import"}; renderSheet(); },
+    previewImport(st){
+      if(!st||typeof st!=="object"||!Array.isArray(st.attempts)){ toast("备份内容无效，未做修改"); return; }
+      UI.importCandidate=st; UI.sheet={type:"importpreview"}; renderSheet();
+    },
+    async confirmImport(mode){
+      const incoming=UI.importCandidate; if(!incoming){ toast("没有待导入的备份"); return; }
+      try{
+        await S.kvSet("phys_pre_import_backup_v1",{ts:Date.now(),state:App.sanitizeForExport(false)});
+        UI.safetyBackupAt=Date.now();
+        const next=mode==="merge"?S.mergeStates(S.getStateSync()||S.defaultState(),incoming):incoming;
+        await S.commitState(next);
+        UI.importCandidate=null; UI.sheet=null; renderSheet(); renderView("none");
+        toast(mode==="merge"?"已合并恢复，原数据已保留":"已覆盖恢复；可在设置中撤销本次导入");
+      }catch(e){ toast("恢复失败，原数据未修改："+e.message); }
+    },
+    async restoreSafetyBackup(){
+      const b=await S.kvGet("phys_pre_import_backup_v1");
+      if(!b||!b.state){ toast("没有可撤销的导入记录"); return; }
+      if(!confirm("撤销最近一次导入，恢复到导入前的精简数据？（照片原图不包含在安全快照中）")) return;
+      try{ await S.commitState(b.state); UI.safetyBackupAt=0; await S.kvSet("phys_pre_import_backup_v1",null); renderView("none"); toast("已恢复到导入前状态"); }
+      catch(e){ toast("撤销失败："+e.message); }
+    },
+@@@ END
+
+@@@ RULE 导入预览弹层
+@@@ FROM
+    } else if(sh.type==="import"){
+      title="📥 恢复备份";
+@@@ TO
+    } else if(sh.type==="importpreview"){
+      const p=S.migrateState(UI.importCandidate||{});
+      title="🔎 备份预览";
+      body=`<div style="font-size:13.5px;line-height:1.8">
+        <div class="kv"><span class="k">做题记录</span><span class="v">${p.attempts.length} 条</span></div>
+        <div class="kv"><span class="k">错题复习</span><span class="v">${Object.keys(p.reviews).length} 题</span></div>
+        <div class="kv"><span class="k">拍照错题</span><span class="v">${p.photoMistakes.length} 题</span></div>
+        <div class="kv"><span class="k">收藏 / 笔记</span><span class="v">${p.bookmarks.length} / ${Object.keys(p.notes).length}</span></div>
+        <div class="note-box" style="margin-top:12px">导入前会自动保存一份可撤销的精简安全快照。合并保留当前数据，覆盖会替换当前学习数据。</div>
+        <div class="btn-row" style="margin-top:12px"><button class="btn primary" onclick="App.confirmImport('merge')">合并到当前数据</button><button class="btn err" onclick="App.confirmImport('replace')">覆盖当前数据</button><button class="btn ghost" onclick="App.closeSheet()">取消</button></div>
+      </div>`;
+    } else if(sh.type==="import"){
+      title="📥 恢复备份";
+@@@ END
+
+@@@ RULE 设置页显示导入撤销入口
+@@@ FROM
+        <div class="mini-note">备份包含做题记录、错题与进度；拍照错题保留文字与 AI 整理结果，但不含照片原图（体积较大）。API Key 不会写入备份。</div>
+@@@ TO
+        <div class="mini-note">精简备份包含做题记录、错题与进度，不含照片原图；完整备份可勾选照片。API Key 不会写入备份。</div>
+        ${UI.safetyBackupAt?`<button class="btn ghost" style="width:100%;margin-top:10px" onclick="App.restoreSafetyBackup()">↶ 撤销最近一次导入（${new Date(UI.safetyBackupAt).toLocaleString("zh-CN")}）</button>`:""}
+@@@ END
+
+@@@ RULE 初始化读取导入安全快照时间
+@@@ FROM
+    UI.draft=readSessionDraft();
+    UI.ready=true;
+@@@ TO
+    UI.draft=readSessionDraft();
+    try{ const sb=await S.kvGet("phys_pre_import_backup_v1"); UI.safetyBackupAt=sb&&sb.ts?sb.ts:0; }catch(_){ UI.safetyBackupAt=0; }
+    UI.ready=true;
+@@@ END
+
+@@@ RULE 错题本显示记忆强度与到期预测
+@@@ FROM
+  function renderMistakes(){
+    const mis=E.getMistakeSummary();
+    const all=mis.all;
+@@@ TO
+  function renderMistakes(){
+    const mis=E.getMistakeSummary(), forecast=E.getReviewForecast();
+    const all=mis.all;
+@@@ END
+
+@@@ RULE 错题本加入复习预测卡
+@@@ FROM
+    return renderPhotoMistakes()+causeHtml+`<div class="card" style="background:var(--err-soft);border-color:var(--err)">
+@@@ TO
+    return renderPhotoMistakes()+causeHtml+`<div class="card" style="border-color:var(--primary);background:var(--primary-soft)">
+        <div class="card-title"><span>🧠 记忆强度与复习预测</span><span class="tag pri">平均强度 ${forecast.avgStrength}%</span></div>
+        <div class="stat-row"><div class="stat-chip"><b>${forecast.today}</b><span>今天到期</span></div><div class="stat-chip"><b>${forecast.tomorrow}</b><span>明天</span></div><div class="stat-chip"><b>${forecast.week}</b><span>未来 7 天</span></div><div class="stat-chip"><b>${forecast.month}</b><span>未来 30 天</span></div></div>
+        <div class="mini-note">答对会提升记忆强度并延长间隔，答错会降低强度并重新安排复习；已掌握的题目会自动出队。</div>
+      </div>`+`<div class="card" style="background:var(--err-soft);border-color:var(--err)">
+@@@ END
+
+@@@ RULE 错题复习说明改为自适应调度
+@@@ FROM
+          <div><b style="font-size:15px">📕 错题复习队列</b><div class="mini-note">按艾宾浩斯间隔 ${D.intervals.join("/")} 天复习</div></div>
+@@@ TO
+          <div><b style="font-size:15px">📕 错题复习队列</b><div class="mini-note">根据记忆强度自适应安排复习间隔</div></div>
+@@@ END
+
+@@@ RULE 使用指南更新复习说明
+@@@ FROM
+        <p>5️⃣ <b>我的</b>：热力图看掌握度，按 1/3/7/15/30 天复习错题。</p>
+@@@ TO
+        <p>5️⃣ <b>我的</b>：热力图看掌握度，按记忆强度自适应复习错题；未完成练习会保留草稿。</p>
+@@@ END
+
+@@@ RULE 增加键盘焦点与读屏辅助样式
+@@@ FROM
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@@@ TO
+button:focus-visible,[role="button"]:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@@@ END
+
+@@@ RULE 底部导航补充当前状态语义
+@@@ FROM
+      `<button class="tab-item ${UI.tab===id?"on":""}" data-tab="${id}" onclick="App.switchTab('${id}')"><span class="ico">${ico}</span><span>${name}</span></button>`
+@@@ TO
+      `<button class="tab-item ${UI.tab===id?"on":""}" data-tab="${id}" aria-current="${UI.tab===id?"page":"false"}" onclick="App.switchTab('${id}')"><span class="ico" aria-hidden="true">${ico}</span><span>${name}</span></button>`
+@@@ END
+
+@@@ RULE Toast 增加读屏播报
+@@@ FROM
+    el.innerHTML=`<div class="toast">${esc(msg)}</div>`;
+@@@ TO
+    el.innerHTML=`<div class="toast" role="status" aria-live="polite">${esc(msg)}</div>`;
+@@@ END
+
+@@@ RULE 题目选项支持键盘操作
+@@@ FROM
+      return `<div class="opt-item ${cls}" onclick="App.pick('${L}')"><span class="letter">${L}</span><span>${rmt(o)}</span></div>`;
+@@@ TO
+      return `<div class="opt-item ${cls}" role="button" tabindex="0" aria-pressed="${sel}" onclick="App.pick('${L}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.pick('${L}')}"><span class="letter">${L}</span><span>${rmt(o)}</span></div>`;
+@@@ END
+
+@@@ RULE 弹层打开时记住焦点并在关闭后恢复
+@@@ FROM
+  function renderSheet(){
+    const slot=document.getElementById("sheet-slot"); if(!slot) return;
+    if(!UI.sheet){
+      slot.innerHTML="";
+      if(document.body&&document.body.classList) document.body.classList.remove("sheet-open");
+      return;
+    }
+@@@ TO
+  function renderSheet(){
+    const slot=document.getElementById("sheet-slot"); if(!slot) return;
+    const wasOpen=!!UI.__sheetWasOpen, open=!!UI.sheet;
+    if(open&&!wasOpen) UI.sheetReturnFocus=document.activeElement;
+    UI.__sheetWasOpen=open;
+    if(!open){
+      slot.innerHTML="";
+      if(document.body&&document.body.classList) document.body.classList.remove("sheet-open");
+      try{ if(UI.sheetReturnFocus&&UI.sheetReturnFocus.focus) UI.sheetReturnFocus.focus(); }catch(_){}
+      UI.sheetReturnFocus=null; return;
+    }
+@@@ END
+
+@@@ RULE 弹层加入对话框语义并自动聚焦关闭按钮
+@@@ FROM
+      <div class="sheet-panel${["aiexplain","kptutor","aireport","deepreview"].includes(sh.type)?" tall":""}"><div class="sheet-grab"></div>
+        <div class="sheet-header"><span>${title}</span><button class="icon-btn" onclick="App.closeSheet()" style="min-height:32px;min-width:32px">✕</button></div>
+        <div class="sheet-content">${body}</div>${footer?`<div class="sheet-footer">${footer}</div>`:""}</div>`;
+    if(sh.type==="photoadd"&&UI.scan&&UI.scan.img&&UI.scan.quad) mountScanStage();
+@@@ TO
+      <div class="sheet-panel${["aiexplain","kptutor","aireport","deepreview"].includes(sh.type)?" tall":""}" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-grab"></div>
+        <div class="sheet-header"><span id="sheet-title">${title}</span><button id="sheet-close" class="icon-btn" aria-label="关闭弹层" onclick="App.closeSheet()" style="min-height:40px;min-width:40px">✕</button></div>
+        <div class="sheet-content">${body}</div>${footer?`<div class="sheet-footer">${footer}</div>`:""}</div>`;
+    if(!wasOpen){ const btn=document.getElementById("sheet-close"); if(btn&&btn.focus) setTimeout(()=>btn.focus(),0); }
+    if(sh.type==="photoadd"&&UI.scan&&UI.scan.img&&UI.scan.quad) mountScanStage();
+@@@ END
+
+@@@ RULE 弹层支持 Escape 与 Tab 焦点循环
+@@@ FROM
+  // 全局错误兜底：任何渲染异常都给出可读提示，避免白屏
+  window.addEventListener("error",function(e){
+@@@ TO
+  document.addEventListener("keydown",function(e){
+    if(!UI.sheet) return;
+    if(e.key==="Escape"){ e.preventDefault(); App.closeSheet(); return; }
+    if(e.key!=="Tab") return;
+    const panel=document.querySelector(".sheet-panel"); if(!panel) return;
+    const items=panel.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
+    if(!items||!items.length) return;
+    const first=items[0], last=items[items.length-1];
+    if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
+  });
+  // 全局错误兜底：任何渲染异常都给出可读提示，避免白屏
+  window.addEventListener("error",function(e){
+@@@ END
+
+@@@ RULE 拍照请求增加序列号防止旧图覆盖新弹层
+@@@ FROM
+    openPhotoAdd(){ UI.photoData=null; UI.scan=null; UI.sheet={type:"photoadd"}; renderSheet(); },
+@@@ TO
+    openPhotoAdd(){ UI.photoReqSeq=(UI.photoReqSeq||0)+1; UI.photoData=null; UI.scan=null; UI.sheet={type:"photoadd"}; renderSheet(); },
+@@@ END
+
+@@@ RULE 图片处理完成前校验弹层序列
+@@@ FROM
+      const f=e.target.files&&e.target.files[0]; if(!f) return;
+      toast("正在识别纸张边框…");
+      S.compressImage(f,1600,0.85).then(d=>global.PhysScan.load(d).then(img=>({raw:d,img}))).then(o=>{
+        const r=global.PhysScan.detect(o.img);
+@@@ TO
+      const f=e.target.files&&e.target.files[0]; if(!f) return;
+      const seq=(UI.photoReqSeq||0)+1; UI.photoReqSeq=seq;
+      toast("正在识别纸张边框…");
+      S.compressImage(f,1600,0.85).then(d=>global.PhysScan.load(d).then(img=>({raw:d,img}))).then(o=>{
+        if(seq!==UI.photoReqSeq||!UI.sheet||UI.sheet.type!=="photoadd") return;
+        const r=global.PhysScan.detect(o.img);
+@@@ END
+
+@@@ RULE 关闭拍照弹层使未完成请求失效
+@@@ FROM
+    closeSheet(){ UI.sheet=null; if(global.PhysAI&&global.PhysAI.cancel) global.PhysAI.cancel(); renderSheet(); },
+@@@ TO
+    closeSheet(){ if(UI.sheet&&UI.sheet.type==="photoadd") UI.photoReqSeq=(UI.photoReqSeq||0)+1; UI.sheet=null; if(global.PhysAI&&global.PhysAI.cancel) global.PhysAI.cancel(); renderSheet(); },
+@@@ END
+
+@@@ RULE 拖动扫描四角时不在主线程反复重算
+@@@ FROM
+      if(UI.scan.timer) clearTimeout(UI.scan.timer);
+      UI.scan.timer=setTimeout(()=>{ if(global.App&&App.applyScan) App.applyScan(); },160);
+    });
+    const end=()=>{ idx=-1; };
+@@@ TO
+      if(UI.scan.timer) clearTimeout(UI.scan.timer);
+      UI.scan.timer=null;
+    });
+    const end=()=>{ if(idx>=0&&UI.scan){ idx=-1; UI.scan.timer=setTimeout(()=>{ if(global.App&&App.applyScan) App.applyScan(); },120); return; } idx=-1; };
+@@@ END

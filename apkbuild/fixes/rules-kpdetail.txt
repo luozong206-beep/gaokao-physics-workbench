@@ -1,0 +1,41 @@
+@@@ RULE KD01-point-group-helper
+@@@ FROM
+  function renderKp(){
+@@@ TO
+  /* 把「【概念】【公式】【易错】…」标签解析成分组，让讲解结构清晰 */
+  function renderPointGroups(p){
+    const order=["概念","原理","公式","条件","模型","方法","辨析","易错","例题","实验"];
+    const groups={};
+    (p||[]).forEach(raw=>{
+      const s=String(raw==null?"":raw);
+      const m=/^【([^】]{1,8})】/.exec(s);
+      const tag=m?m[1]:"要点";
+      const text=(m?s.slice(m[0].length):s).trim();
+      if(!text) return;
+      if(!groups[tag]) groups[tag]=[];
+      if(groups[tag].indexOf(text)<0) groups[tag].push(text);
+    });
+    const keys=Object.keys(groups).sort((a,b)=>{
+      const ia=order.indexOf(a), ib=order.indexOf(b);
+      return (ia<0?99:ia)-(ib<0?99:ib);
+    });
+    return keys.map(tag=>`<div class="exp-label" style="margin-top:11px">${esc(tag)}</div>`+
+      groups[tag].map((t,i)=>`<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px;line-height:1.72">
+        <b style="color:var(--primary);flex-shrink:0">${i+1}</b><span>${rmt(t)}</span></div>`).join("")
+    ).join("");
+  }
+  function renderKp(){
+@@@ END
+@@@ RULE KD02-kp-grouped
+@@@ FROM
+        ${k.p.map((p,i)=>`<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px;line-height:1.7">
+          <b style="color:var(--primary);flex-shrink:0">${i+1}</b><span>${rmt(p)}</span></div>`).join("")}
+@@@ TO
+        ${renderPointGroups(k.p)}
+@@@ END
+@@@ RULE KD03-deepreview-grouped
+@@@ FROM
+        ${k.p.map((p,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px;line-height:1.75"><b style="color:var(--primary)">${i+1}.</b> ${rmt(p)}</div>`).join("")}
+@@@ TO
+        ${renderPointGroups(k.p)}
+@@@ END

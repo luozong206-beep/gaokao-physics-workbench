@@ -1,0 +1,696 @@
+@@@ RULE v46-striptex-frac
+@@@ FROM
+  const stripTex = s => String(s==null?"":s).replace(/\\[A-Za-z]+/g,"").replace(/[{}]/g,"").replace(/[$^_\\]/g,"");
+@@@ TO
+  const stripTex = s => String(s==null?"":s).replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g,"$1/$2").replace(/÷/g,"/").replace(/\\[A-Za-z]+/g,"").replace(/[{}]/g,"").replace(/[$^_\\]/g,"");
+@@@ END
+
+@@@ RULE v46-katex-utrig
+@@@ FROM
+  const U_SUB={"₀":"0","₁":"1","₂":"2","₃":"3","₄":"4","₅":"5","₆":"6","₇":"7","₈":"8","₉":"9","₊":"+","₋":"-","ₓ":"x","ₙ":"n"};
+  const U_FRAC={"½":["1","2"],"⅓":["1","3"],"⅔":["2","3"],"¼":["1","4"],"¾":["3","4"],"⅕":["1","5"],"⅖":["2","5"],"⅗":["3","5"],"⅘":["4","5"],"⅙":["1","6"],"⅚":["5","6"],"⅛":["1","8"],"⅜":["3","8"],"⅝":["5","8"],"⅞":["7","8"]};
+  const U_GREEK={"Δ":"\\Delta ","Φ":"\\Phi ","Ω":"\\Omega ","α":"\\alpha ","β":"\\beta ","γ":"\\gamma ","ε":"\\varepsilon ","η":"\\eta ","θ":"\\theta ","λ":"\\lambda ","μ":"\\mu ","ν":"\\nu ","π":"\\pi ","ρ":"\\rho ","σ":"\\sigma ","τ":"\\tau ","φ":"\\varphi ","ω":"\\omega "};
+  const U_TRIG=/[√∛∜½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ₀₁₂₃₄₅₆₇₈₉₊₋ₓₙ]/;
+@@@ TO
+  const U_SUB={"₀":"0","₁":"1","₂":"2","₃":"3","₄":"4","₅":"5","₆":"6","₇":"7","₈":"8","₉":"9","₊":"+","₋":"-","ₓ":"x","ₙ":"n","ₘ":"m"};
+  const U_FRAC={"½":["1","2"],"⅓":["1","3"],"⅔":["2","3"],"¼":["1","4"],"¾":["3","4"],"⅕":["1","5"],"⅖":["2","5"],"⅗":["3","5"],"⅘":["4","5"],"⅙":["1","6"],"⅚":["5","6"],"⅛":["1","8"],"⅜":["3","8"],"⅝":["5","8"],"⅞":["7","8"]};
+  const U_GREEK={"Δ":"\\Delta ","Φ":"\\Phi ","Ω":"\\Omega ","α":"\\alpha ","β":"\\beta ","γ":"\\gamma ","ε":"\\varepsilon ","η":"\\eta ","θ":"\\theta ","λ":"\\lambda ","μ":"\\mu ","ν":"\\nu ","π":"\\pi ","ρ":"\\rho ","σ":"\\sigma ","τ":"\\tau ","φ":"\\varphi ","ω":"\\omega "};
+  const U_TRIG=/[÷√∛∜½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ₀₁₂₃₄₅₆₇₈₉₊₋ₓₙₘ]/;
+@@@ END
+
+@@@ RULE v46-katex-sub-m
+@@@ FROM
+    s=s.replace(/[₀-₉₊₋ₓₙ]+/g,run=>"_{"+[...run].map(c=>U_SUB[c]||"").join("")+"}");
+@@@ TO
+    s=s.replace(/[₀-₉₊₋ₓₙₘ]+/g,run=>"_{"+[...run].map(c=>U_SUB[c]||"").join("")+"}");
+@@@ END
+
+@@@ RULE v46-katex-units-and-cjksub
+@@@ FROM
+    s=s.replace(/((?:\d|[⁰¹²³⁴⁵⁶⁷⁸⁹])\s*)(kg\/m³|g\/cm³|km\/s|m\/s²|m\/s|kg·m\/s|N·m|N\/kg|rad\/s|eV|Pa|Hz|Wb|km|cm³|m³|cm²|m²|cm|mm|kg|m|s²|s|N|J|W|V|A|Ω)(?![A-Za-z\u4e00-\u9fa5])/g,(_,pre,u)=>{
+      const cu=u.replace(/·/g,"\\cdot ").replace(/Ω/g,"\\Omega ").replace(/²/g,"^{2}").replace(/³/g,"^{3}");
+      const su=cu.replace(/([A-Za-z]+)\^\{([0-9]+)\}$/,"\\mathrm{$1}^{$2}");
+      return pre+"\\,"+(su===cu?"\\mathrm{"+cu+"}":su);
+    });
+    // 物理常见中文下标（V_气1、F合、P出）与 Ek₁、Ep、Em、Ig、Rg、R_total
+    s=s.replace(/([A-Za-z])_([\u4e00-\u9fa5]+)([₀-₉0-9]*)/g,(_,v,sub,num)=>{
+      const numNorm=num?[...num].map(c=>U_SUB[c]||c).join(""):"";
+      return v+"_{\\text{"+sub+"}"+numNorm+"}";
+    });
+    s=s.replace(/(^|[^A-Za-z\\])([A-Za-z])(合|外|内|出|入|损|机|总|拉|浮|压|船|水|气|相对|其他|max|min)([₀-₉0-9]*)(?![A-Za-z\u4e00-\u9fa5])/g,(_,pre,v,sub,num)=>{
+@@@ TO
+    s=s.replace(/((?:\d|[⁰¹²³⁴⁵⁶⁷⁸⁹])\s*)(kg\/m³|g\/cm³|km\/s|m\/s²|m\/s|kg·m\/s|N·m|N\/kg|rad\/s|eV|Pa|Hz|Wb|km|cm³|m³|cm²|m²|cm|mm|kg|m|s²|s|N|J|W|V|A|Ω)(?![A-Za-z\u4e00-\u9fa5₀-₉_])/g,(_,pre,u)=>{
+      const cu=u.replace(/·/g,"\\cdot ").replace(/Ω/g,"\\Omega ").replace(/²/g,"^{2}").replace(/³/g,"^{3}");
+      const su=cu.replace(/([A-Za-z]+)\^\{([0-9]+)\}$/,"\\mathrm{$1}^{$2}");
+      return pre+"\\,"+(su===cu?"\\mathrm{"+cu+"}":su);
+    });
+    // 物理常见中文下标（V_气1、F合、P出）与 Ek₁、Ep、Em、Ig、Rg、R_total
+    s=s.replace(/([A-Za-z])_([\u4e00-\u9fa5]+)([₀-₉0-9]*)/g,(_,v,sub,num)=>{
+      const numNorm=num?[...num].map(c=>U_SUB[c]||c).join(""):"";
+      return v+"_{\\text{"+sub+"}"+numNorm+"}";
+    });
+    s=s.replace(/(^|[^A-Za-z\\])([A-Za-z])(合|外|内|出|入|损|机|总|拉|浮|压|船|水|气|相对|其他|甲|乙|丙|丁|行|地|带|停|牵|阻|安|热|光|max|min)([₀-₉0-9]*)(?![A-Za-z\u4e00-\u9fa5])/g,(_,pre,v,sub,num)=>{
+@@@ END
+
+@@@ RULE v46-katex-div-to-frac
+@@@ FROM
+    // 运算符与希腊字母
+    s=s.replace(/×/g,"\\times ").replace(/·/g,"\\cdot ").replace(/÷/g,"\\div ");
+    s=s.replace(/≤/g,"\\le ").replace(/≥/g,"\\ge ").replace(/≠/g,"\\neq ").replace(/≈/g,"\\approx ").replace(/∝/g,"\\propto ").replace(/→/g,"\\rightarrow ").replace(/←/g,"\\leftarrow ");
+    s=s.replace(/[ΔΦΩαβγζηθλμνπρστυφωε]/g,c=>U_GREEK[c]||c);
+    s=s.replace(/′/g,"'").replace(/−/g,"-").replace(/°/g,"^\\circ ");
+    return s;
+  }
+@@@ TO
+    // 运算符与希腊字母（÷ 与 \div 统一转为竖式分式 \frac{...}{...}）
+    s=s.replace(/×/g,"\\times ").replace(/·/g,"\\cdot ");
+    s=s.replace(/≤/g,"\\le ").replace(/≥/g,"\\ge ").replace(/≠/g,"\\neq ").replace(/≈/g,"\\approx ").replace(/∝/g,"\\propto ").replace(/→/g,"\\rightarrow ").replace(/←/g,"\\leftarrow ");
+    s=s.replace(/[ΔΦΩαβγζηθλμνπρστυφωε]/g,c=>U_GREEK[c]||c);
+    s=s.replace(/′/g,"'").replace(/−/g,"-").replace(/°/g,"^\\circ ");
+    s=convertDivToFrac(s);
+    return s;
+  }
+
+  function stripOuterParen(t){
+    t=t.trim();
+    if(t.length>=2&&t[0]==="("&&t[t.length-1]===")"){
+      let d=0;
+      for(let i=0;i<t.length;i++){
+        if(t[i]==="(") d++;
+        else if(t[i]===")"){
+          d--;
+          if(d===0) return i===t.length-1?t.slice(1,-1).trim():t;
+        }
+      }
+    }
+    return t;
+  }
+  const FRAC_SEP_CMDS=new Set(["le","ge","neq","ne","approx","propto","rightarrow","leftarrow","to","implies","Rightarrow","Leftrightarrow"]);
+  function convertDivToFrac(s){
+    s=s.replace(/\\div(?![A-Za-z])/g,"÷");
+    let guard=0;
+    while(s.indexOf("÷")>=0&&guard++<40){
+      const idx=s.indexOf("÷");
+      let p=idx-1,b=0,pr=0,br=0;
+      while(p>=0){
+        const ch=s[p];
+        if(ch==="}"){ b++; p--; continue; }
+        if(ch==="{"){ if(b>0){ b--; p--; continue; } break; }
+        if(ch===")"){ pr++; p--; continue; }
+        if(ch==="("){ if(pr>0){ pr--; p--; continue; } break; }
+        if(ch==="]"){ br++; p--; continue; }
+        if(ch==="["){ if(br>0){ br--; p--; continue; } break; }
+        if(b===0&&pr===0&&br===0){
+          if((ch===","||ch===";")&&p>0&&s[p-1]==="\\"){ p-=2; continue; }
+          if(/[=<>+,;:|!~\r\n，。、；：（？！]|-(?!\})/.test(ch)) break;
+          const subLeft=s.slice(0,p+1);
+          if(/\\(?:le|ge|neq|ne|approx|propto|rightarrow|leftarrow|to|implies|Rightarrow|Leftrightarrow)\s*$/.test(subLeft)) break;
+          if(/(?:^|[^_^])\\text\{[^{}]*\}\s*$/.test(subLeft)) break;
+        }
+        p--;
+      }
+      let leftStart=p+1;
+      while(leftStart<idx&&s[leftStart]===" ") leftStart++;
+      const numRaw=s.slice(leftStart,idx);
+
+      let q=idx+1;
+      while(q<s.length&&s[q]===" ") q++;
+      b=0; pr=0; br=0;
+      while(q<s.length){
+        const ch=s[q];
+        if(ch==="{"){ b++; q++; continue; }
+        if(ch==="}"){ if(b>0){ b--; q++; continue; } break; }
+        if(ch==="("){ pr++; q++; continue; }
+        if(ch===")"){ if(pr>0){ pr--; q++; continue; } break; }
+        if(ch==="["){ br++; q++; continue; }
+        if(ch==="]"){ if(br>0){ br--; q++; continue; } break; }
+        if(b===0&&pr===0&&br===0){
+          if(/[=<>+,;:|÷~\r\n，。、；：）？！]|-(?!\})/.test(ch)) break;
+          if(ch==="\\"){
+            if(s[q+1]===","||s[q+1]===";"){
+              if(/^\\[,;]\s*\\mathrm\{eV\}/.test(s.slice(q))) break;
+              q+=2; continue;
+            }
+            const cm=/^\\([A-Za-z]+)/.exec(s.slice(q));
+            if(cm){
+              const cmd=cm[1];
+              if(FRAC_SEP_CMDS.has(cmd)||cmd==="cdot") break;
+              if(cmd==="times"){
+                const beforeTrim=s.slice(idx+1,q).trim();
+                const afterTimes=s.slice(q+6);
+                if(/[0-9]$/.test(beforeTrim)&&/^\s*10(?:\^|\s|$)/.test(afterTimes)){ q+=6; continue; }
+                break;
+              }
+              if((cmd==="mathrm"||cmd==="text")&&q>0&&s[q-1]===" "){
+                const prevBeforeSp=s.slice(idx+1,q-1).trim();
+                if(!/[0-9]$/.test(prevBeforeSp)) break;
+              }
+              q+=1+cmd.length;
+              continue;
+            }
+          }
+          if(ch===" "){
+            const prevSlice=s.slice(idx+1,q);
+            const nextSlice=s.slice(q+1);
+            if(/\\(?:arcsin|arccos|arctan|sin|cos|tan|cot|times|Delta|Phi|Omega|alpha|beta|gamma|delta|theta|lambda|mu|nu|pi|rho|sigma|tau|phi|varphi|omega|sqrt)\s*$/.test(prevSlice)&&
+               /^\s*[A-Za-z0-9(\[{ΔΦΩα-ω\\]/.test(nextSlice)){ q++; continue; }
+            if(/[0-9]$/.test(prevSlice)&&/^(?:\\,\s*)?\\mathrm\{(?:kg|g|m|s|cm|mm|km|N|J|W|V|A|Ω|Pa|Hz|Wb|rad)/.test(nextSlice)){ q++; continue; }
+            break;
+          }
+        }
+        q++;
+      }
+      let rightEnd=q;
+      while(rightEnd>idx+1&&s[rightEnd-1]===" ") rightEnd--;
+      const denRaw=s.slice(idx+1,rightEnd);
+      const num=stripOuterParen(numRaw), den=stripOuterParen(denRaw);
+      if(!num||!den){
+        s=s.slice(0,idx)+"\\div "+s.slice(idx+1);
+      }else{
+        s=s.slice(0,leftStart)+"\\frac{"+num+"}{"+den+"}"+s.slice(rightEnd);
+      }
+    }
+    return s;
+  }
+@@@ END
+
+@@@ RULE v46-extract-naked-div
+@@@ FROM
+  function isRightMathChar(c){
+    return /[A-Za-z0-9_^=+\-−*/÷×·().|<>≤≥≈∝:'′°ΔΦΩα-ω₀-₉₊₋ₙₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞√∛∜]/.test(c);
+  }
+  function isLeftMathChar(c){
+    return /[A-Za-z0-9_^{}=+\-−*/÷×·().|<>≤≥≈∝'′ΔΦΩα-ω₀-₉₊₋ₙₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ½⅓⅔¼¾√]/.test(c);
+  }
+@@@ TO
+  function isRightMathChar(c){
+    return /[A-Za-z0-9_^=+\-−*/÷×·().|<>≤≥≈∝:'′°ΔΦΩα-ω₀-₉₊₋ₙₘₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞√∛∜]/.test(c);
+  }
+  function isLeftMathChar(c){
+    return /[A-Za-z0-9_^{}=+\-−*/÷×·().|<>≤≥≈∝'′°ΔΦΩα-ω₀-₉₊₋ₙₘₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ½⅓⅔¼¾√]/.test(c);
+  }
+@@@ END
+
+@@@ RULE v46-extract-anchor-div
+@@@ FROM
+      else if(s[i]==="_"&&/[\u4e00-\u9fa5]/.test(s[i+1]||"")) anchorHit=true;
+      else if(/[A-Za-z0-9α-ω]/.test(s[i])&&((s[i+1]==="_"&&(s[i+2]==="{"||/[A-Za-z0-9\u4e00-\u9fa5]/.test(s[i+2]||"")))||(s[i+1]==="^"&&(s[i+2]==="{"||s[i+2]==="("||/[A-Za-z0-9]/.test(s[i+2]||""))))) anchorHit=true;
+      if(!anchorHit){ out+=s[i]; i++; continue; }
+@@@ TO
+      else if(s[i]==="_"&&/[\u4e00-\u9fa5]/.test(s[i+1]||"")) anchorHit=true;
+      else if(/[A-Za-z0-9α-ω]/.test(s[i])&&((s[i+1]==="_"&&(s[i+2]==="{"||/[A-Za-z0-9\u4e00-\u9fa5]/.test(s[i+2]||"")))||(s[i+1]==="^"&&(s[i+2]==="{"||s[i+2]==="("||/[A-Za-z0-9]/.test(s[i+2]||""))))) anchorHit=true;
+      else if(s[i]==="÷") anchorHit=true;
+      if(!anchorHit){ out+=s[i]; i++; continue; }
+@@@ END
+
+@@@ RULE v46-extract-left-cjk-space
+@@@ FROM
+        if(isLeftMathChar(c)){ leftCut--; continue; }
+        if(c===" "&&leftCut>=2&&isLeftMathChar(out[leftCut-2])){ leftCut--; continue; }
+@@@ TO
+        if(isLeftMathChar(c)){ leftCut--; continue; }
+        if(c===" "&&leftCut>=2&&(isLeftMathChar(out[leftCut-2])||(/[A-Za-z]/.test(out[leftCut-3]||"")&&isChineseChar(out[leftCut-2])))){ leftCut--; continue; }
+@@@ END
+
+@@@ RULE v46-extract-right-trig-and-cjk
+@@@ FROM
+              (lastCmd&&CMD_ARG_FOLLOW.has(lastCmd)&&/^[A-Za-z0-9(\[{ΔΦΩα-ω]/.test(next))){ j++; continue; }
+          break;
+        }
+        if(isChineseChar(ch)&&/[A-Za-z]/.test(s[j-1]||"")&&/^[=+\-−×·÷]/.test(s.slice(j+1))){ j++; continue; }
+@@@ TO
+              (/[=+\-−÷×·<>≤≥≈∝]/.test(s[j-1]||"")&&/^[A-Za-z0-9(\[{√½⅓⅔¼¾⅕⅖⅗⅘ΔΦΩ\u0391-\u03c9]/.test(next))||
+              ((lastCmd&&CMD_ARG_FOLLOW.has(lastCmd)||/(?:arcsin|arccos|arctan|sin|cos|tan|cot)$/.test(s.slice(i,j)))&&/^[A-Za-z0-9(\[{ΔΦΩα-ω]/.test(next))){ j++; continue; }
+          break;
+        }
+        if(isChineseChar(ch)&&/[A-Za-z]/.test(s[j-1]||"")&&/^(?:[=+\-−×·÷⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉\)\],;，。、；：↑↓→⇒\s]|$)/.test(s.slice(j+1))&&"合外内出入损机总拉浮压船水气甲乙丙丁行地带停牵阻安热光".indexOf(ch)>=0){ j++; continue; }
+@@@ END
+
+@@@ RULE v46-kp-01
+@@@ FROM
+"a=Δv÷Δt，是速度变化快慢的量度，方向与 Δv 相同，与 v 方向无必然联系。"
+@@@ TO
+"\\(a=\\frac{\\Delta v}{\\Delta t}\\)，是速度变化快慢的量度，方向与 \\(\\Delta v\\) 相同，与 \\(v\\) 方向无必然联系。"
+@@@ END
+
+@@@ RULE v46-kp-02
+@@@ FROM
+"v 大、Δv 大与 a 大互不必然：a 看的是 Δv÷Δt。"
+@@@ TO
+"\\(v\\) 大、\\(\\Delta v\\) 大与 \\(a\\) 大互不必然：\\(a\\) 看的是 \\(\\frac{\\Delta v}{\\Delta t}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-03
+@@@ FROM
+"逐差法：a=[(x4+x5+x6)-(x1+x2+x3)]÷(9T²)，充分利用数据、减小误差。"
+@@@ TO
+"逐差法：\\(a=\\frac{(x_4+x_5+x_6)-(x_1+x_2+x_3)}{9T^2}\\)，充分利用数据、减小误差。"
+@@@ END
+
+@@@ RULE v46-kp-04
+@@@ FROM
+"中间时刻瞬时速度 vₙ=(xₙ+xₙ₊₁)÷(2T)。"
+@@@ TO
+"中间时刻瞬时速度 \\(v_n=\\frac{x_n+x_{n+1}}{2T}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-05
+@@@ FROM
+"推论：中间时刻速度 = 平均速度 =(v₀+v)÷2；连续相等时间位移差 Δx=aT²。"
+@@@ TO
+"推论：中间时刻速度 = 平均速度 = \\(\\frac{v_0+v}{2}\\)；连续相等时间位移差 \\(\\Delta x=aT^2\\)。"
+@@@ END
+
+@@@ RULE v46-kp-06
+@@@ FROM
+"刹车问题先求停止时间 t₀=v₀÷a，若题给时间大于 t₀，位移只能算到停止为止。"
+@@@ TO
+"刹车问题先求停止时间 \\(t_0=\\frac{v_0}{a}\\)，若题给时间大于 \\(t_0\\)，位移只能算到停止为止。"
+@@@ END
+
+@@@ RULE v46-kp-07
+@@@ FROM
+"a-F 图像过原点直线；a-1÷M 图像为过原点直线。"
+@@@ TO
+"\\(a\\text{–}F\\) 图像过原点直线；\\(a\\text{–}\\frac{1}{M}\\) 图像为过原点直线。"
+@@@ END
+
+@@@ RULE v46-kp-08
+@@@ FROM
+"光滑连接体 a=F÷(m₁+m₂)，内力按质量分配。"
+@@@ TO
+"光滑连接体 \\(a=\\frac{F}{m_1+m_2}\\)，内力按质量分配。"
+@@@ END
+
+@@@ RULE v46-kp-09
+@@@ FROM
+"飞行时间 t=√(2h÷g)，只由高度决定；水平射程 x=v₀√(2h÷g)。"
+@@@ TO
+"飞行时间 \\(t=\\sqrt{\\frac{2h}{g}}\\)，只由高度决定；水平射程 \\(x=v_0\\sqrt{\\frac{2h}{g}}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-10
+@@@ FROM
+"任意时刻速度偏转角 tanθ=vy÷vx=gt÷v₀；位移偏转角 tanα=gt÷(2v₀)，tanθ=2tanα。"
+@@@ TO
+"任意时刻速度偏转角 \\(\\tan\\theta=\\frac{v_y}{v_x}=\\frac{gt}{v_0}\\)；位移偏转角 \\(\\tan\\alpha=\\frac{gt}{2v_0}\\)，\\(\\tan\\theta=2\\tan\\alpha\\)。"
+@@@ END
+
+@@@ RULE v46-kp-11
+@@@ FROM
+"最短时间：船头垂直河岸，t=d÷v船，此时下游位移 x=v水·t。"
+@@@ TO
+"最短时间：船头垂直河岸，\\(t=\\frac{d}{v_{\\text{船}}}\\)，此时下游位移 \\(x=v_{\\text{水}} t\\)。"
+@@@ END
+
+@@@ RULE v46-kp-12
+@@@ FROM
+"最短位移：若 v船>v水，可垂直渡河，位移为 d，船头偏向上游；若 v船<v水，最小位移为 d·v水÷v船。"
+@@@ TO
+"最短位移：若 \\(v_{\\text{船}}>v_{\\text{水}}\\)，可垂直渡河，位移为 \\(d\\)，船头偏向上游；若 \\(v_{\\text{船}}<v_{\\text{水}}\\)，最小位移为 \\(\\frac{d\\,v_{\\text{水}}}{v_{\\text{船}}}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-13
+@@@ FROM
+"v=2πr÷T=2πrn，ω=2π÷T=2πn，v=ωr。"
+@@@ TO
+"\\(v=\\frac{2\\pi r}{T}=2\\pi r n\\)，\\(\\omega=\\frac{2\\pi}{T}=2\\pi n\\)，\\(v=\\omega r\\)。"
+@@@ END
+
+@@@ RULE v46-kp-14
+@@@ FROM
+"向心加速度 a=v²÷r=ω²r=4π²r÷T²，方向指向圆心；匀速圆周运动是变加速运动（a 方向变）。"
+@@@ TO
+"向心加速度 \\(a=\\frac{v^2}{r}=\\omega^2 r=\\frac{4\\pi^2 r}{T^2}\\)，方向指向圆心；匀速圆周运动是变加速运动（\\(a\\) 方向变）。"
+@@@ END
+
+@@@ RULE v46-kp-15
+@@@ FROM
+"汽车过拱桥顶：mg-N=mv²÷r，v 越大 N 越小，v=√(gr) 时完全失重。"
+@@@ TO
+"汽车过拱桥顶：\\(mg-N=\\frac{mv^2}{r}\\)，\\(v\\) 越大 \\(N\\) 越小，\\(v=\\sqrt{gr}\\) 时完全失重。"
+@@@ END
+
+@@@ RULE v46-kp-16
+@@@ FROM
+"最低点：N-mg=mv²÷R，支持力大于重力，处于超重状态。"
+@@@ TO
+"最低点：\\(N-mg=\\frac{mv^2}{R}\\)，支持力大于重力，处于超重状态。"
+@@@ END
+
+@@@ RULE v46-kp-17
+@@@ FROM
+"F=Gm₁m²÷r²，适用于质点或质量均匀分布的球体（r 为球心距）。"
+@@@ TO
+"\\(F=\\frac{Gm_1 m_2}{r^2}\\)，适用于质点或质量均匀分布的球体（\\(r\\) 为球心距）。"
+@@@ END
+
+@@@ RULE v46-kp-18
+@@@ FROM
+"中心天体质量 M=gR²÷G（黄金代换 GM=gR²），或由卫星 T、r 得 M=4π²r³÷(GT²)。"
+@@@ TO
+"中心天体质量 \\(M=\\frac{gR^2}{G}\\)（黄金代换 \\(GM=gR^2\\)），或由卫星 \\(T\\)、\\(r\\) 得 \\(M=\\frac{4\\pi^2 r^3}{GT^2}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-19
+@@@ FROM
+"天体表面重力加速度 g=GM÷R²；随高度增大而减小。"
+@@@ TO
+"天体表面重力加速度 \\(g=\\frac{GM}{R^2}\\)；随高度增大而减小。"
+@@@ END
+
+@@@ RULE v46-kp-20
+@@@ FROM
+"万有引力提供向心力：GMm÷r²=mv²÷r=mω²r=m4π²r÷T²=ma。"
+@@@ TO
+"万有引力提供向心力：\\(\\frac{GMm}{r^2}=\\frac{mv^2}{r}=m\\omega^2 r=\\frac{m4\\pi^2 r}{T^2}=ma\\)。"
+@@@ END
+
+@@@ RULE v46-kp-21
+@@@ FROM
+"万有引力提供各自向心力：Gm₁m₂÷L²=m₁ω²r₁=m₂ω²r₂，且 r₁+r₂=L。"
+@@@ TO
+"万有引力提供各自向心力：\\(\\frac{Gm_1 m_2}{L^2}=m_1\\omega^2 r_1=m_2\\omega^2 r_2\\)，且 \\(r_1+r_2=L\\)。"
+@@@ END
+
+@@@ RULE v46-kp-22
+@@@ FROM
+"忽略地球自转时，可近似认为 mg=GMm÷R²。"
+@@@ TO
+"忽略地球自转时，可近似认为 \\(mg=\\frac{GMm}{R^2}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-23
+@@@ FROM
+"功率 P=W÷t=Fvcosα；额定功率与实际问题中 P=Fv 的应用（汽车启动）。"
+@@@ TO
+"功率 \\(P=\\frac{W}{t}=Fv\\cos\\alpha\\)；额定功率与实际问题中 \\(P=Fv\\) 的应用（汽车启动）。"
+@@@ END
+
+@@@ RULE v46-kp-24
+@@@ FROM
+"恒定功率启动：P=Fv，v 增大则 F 减小，a 减小，最终匀速时 F=f，v_max=P÷f。"
+@@@ TO
+"恒定功率启动：\\(P=Fv\\)，\\(v\\) 增大则 \\(F\\) 减小，\\(a\\) 减小，最终匀速时 \\(F=f\\)，\\(v_{\\max}=\\frac{P}{f}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-25
+@@@ FROM
+"F=kQ₁Q₂÷r²（真空、点电荷）；E=F÷q=kQ÷r²，方向与正电荷受力方向相同。"
+@@@ TO
+"\\(F=\\frac{kQ_1 Q_2}{r^2}\\)（真空、点电荷）；\\(E=\\frac{F}{q}=\\frac{kQ}{r^2}\\)，方向与正电荷受力方向相同。"
+@@@ END
+
+@@@ RULE v46-kp-26
+@@@ FROM
+"【公式】库仑定律 F=k\\frac{Q_{1}Q_{2}}{r^{2}}（真空中点电荷），k=9.0×10⁹ N·m²÷C²。"
+@@@ TO
+"【公式】库仑定律 \\(F=k\\frac{Q_1 Q_2}{r^2}\\)（真空中点电荷），\\(k=9.0\\times 10^9\\,\\frac{\\mathrm{N\\cdot m^2}}{\\mathrm{C^2}}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-27
+@@@ FROM
+"Ep=qφ，φ=Ep÷q；U_AB=φ_A-φ_B=W_AB÷q；W_AB=qU_AB。"
+@@@ TO
+"\\(E_p=q\\varphi\\)，\\(\\varphi=\\frac{E_p}{q}\\)；\\(U_{AB}=\\varphi_A-\\varphi_B=\\frac{W_{AB}}{q}\\)；\\(W_{AB}=qU_{AB}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-28
+@@@ FROM
+"等势面与电场线垂直；电容 C=Q÷U，平行板 C=εrS÷(4πkd)。"
+@@@ TO
+"等势面与电场线垂直；电容 \\(C=\\frac{Q}{U}\\)，平行板 \\(C=\\frac{\\varepsilon_r S}{4\\pi kd}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-29
+@@@ FROM
+"偏转（类平抛）：a=qU÷(md)，t=L÷v₀，y=(qUL²)÷(2mdv₀²)，偏转角 tanφ=(qUL)÷(mdv₀²)。"
+@@@ TO
+"偏转（类平抛）：\\(a=\\frac{qU}{md}\\)，\\(t=\\frac{L}{v_0}\\)，\\(y=\\frac{qUL^2}{2mdv_0^2}\\)，偏转角 \\(\\tan\\varphi=\\frac{qUL}{mdv_0^2}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-30
+@@@ FROM
+"C=εrS÷(4πkd)，改变 d、S、εr 会引起 C、Q、U、E 的连锁变化。"
+@@@ TO
+"\\(C=\\frac{\\varepsilon_r S}{4\\pi kd}\\)，改变 \\(d\\)、\\(S\\)、\\(\\varepsilon_r\\) 会引起 \\(C\\)、\\(Q\\)、\\(U\\)、\\(E\\) 的连锁变化。"
+@@@ END
+
+@@@ RULE v46-kp-31
+@@@ FROM
+"平行板间匀强电场 E=U÷d，插入电介质会改变电容与场强。"
+@@@ TO
+"平行板间匀强电场 \\(E=\\frac{U}{d}\\)，插入电介质会改变电容与场强。"
+@@@ END
+
+@@@ RULE v46-kp-32
+@@@ FROM
+"I=U÷R；R=ρL÷S；金属电阻随温度升高而增大。"
+@@@ TO
+"\\(I=\\frac{U}{R}\\)；\\(R=\\rho\\frac{L}{S}\\)；金属电阻随温度升高而增大。"
+@@@ END
+
+@@@ RULE v46-kp-33
+@@@ FROM
+"I=E÷(R+r)，E=U外+U内=IR+Ir；路端电压 U=E-Ir，随外电阻增大而增大。"
+@@@ TO
+"\\(I=\\frac{E}{R+r}\\)，\\(E=U_{\\text{外}}+U_{\\text{内}}=IR+Ir\\)；路端电压 \\(U=E-Ir\\)，随外电阻增大而增大。"
+@@@ END
+
+@@@ RULE v46-kp-34
+@@@ FROM
+"电源输出功率 P出=EI-I²r，R=r 时最大（Pmax=E²÷4r），效率 η=R÷(R+r)。"
+@@@ TO
+"电源输出功率 \\(P_{\\text{出}}=EI-I^2 r\\)，\\(R=r\\) 时最大（\\(P_{\\max}=\\frac{E^2}{4r}\\)），效率 \\(\\eta=\\frac{R}{R+r}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-35
+@@@ FROM
+"电流表改装为电压表：串联分压电阻 R=U÷Ig-Rg；改装为电流表：并联分流电阻。"
+@@@ TO
+"电流表改装为电压表：串联分压电阻 \\(R=\\frac{U}{I_g}-R_g\\)；改装为电流表：并联分流电阻。"
+@@@ END
+
+@@@ RULE v46-kp-36
+@@@ FROM
+"纯电阻电路：W=Q=UIt=I²Rt=U²t÷R。"
+@@@ TO
+"纯电阻电路：\\(W=Q=UIt=I^2 Rt=\\frac{U^2 t}{R}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-37
+@@@ FROM
+"B=F÷(IL)（导线与磁场垂直）；磁感线闭合，外部 N→S、内部 S→N。"
+@@@ TO
+"\\(B=\\frac{F}{IL}\\)（导线与磁场垂直）；磁感线闭合，外部 \\(\\mathrm{N}\\to\\mathrm{S}\\)、内部 \\(\\mathrm{S}\\to\\mathrm{N}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-38
+@@@ FROM
+"【公式】磁感应强度 B=\\frac{F}{IL}（导线与磁场垂直），单位 T，1 T=1 N÷(A·m)。"
+@@@ TO
+"【公式】磁感应强度 \\(B=\\frac{F}{IL}\\)（导线与磁场垂直），单位 \\(\\mathrm{T}\\)，\\(1\\,\\mathrm{T}=1\\,\\frac{\\mathrm{N}}{\\mathrm{A\\cdot m}}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-39
+@@@ FROM
+"回复力 F=-kx，加速度 a=-kx÷m，方向始终指向平衡位置。"
+@@@ TO
+"回复力 \\(F=-kx\\)，加速度 \\(a=-\\frac{kx}{m}\\)，方向始终指向平衡位置。"
+@@@ END
+
+@@@ RULE v46-kp-40
+@@@ FROM
+"x=Asin(ωt+φ)，A 振幅、T 周期、ω=2π÷T；简谐运动图像为正弦曲线。"
+@@@ TO
+"\\(x=A\\sin(\\omega t+\\varphi)\\)，\\(A\\) 振幅、\\(T\\) 周期、\\(\\omega=\\frac{2\\pi}{T}\\)；简谐运动图像为正弦曲线。"
+@@@ END
+
+@@@ RULE v46-kp-41
+@@@ FROM
+"单摆 T=2π√(L÷g)，与振幅、摆球质量无关（小角度）；摆长 L=悬点到球心距离。"
+@@@ TO
+"单摆 \\(T=2\\pi\\sqrt{\\frac{L}{g}}\\)，与振幅、摆球质量无关（小角度）；摆长 \\(L=\\)悬点到球心距离。"
+@@@ END
+
+@@@ RULE v46-kp-42
+@@@ FROM
+"弹簧振子周期 T=2π√(m÷k)，与振幅无关（等时性）。"
+@@@ TO
+"弹簧振子周期 \\(T=2\\pi\\sqrt{\\frac{m}{k}}\\)，与振幅无关（等时性）。"
+@@@ END
+
+@@@ RULE v46-kp-43
+@@@ FROM
+"v=λ÷T=λf；波速由介质决定，频率由波源决定。"
+@@@ TO
+"\\(v=\\frac{\\lambda}{T}=\\lambda f\\)；波速由介质决定，频率由波源决定。"
+@@@ END
+
+@@@ RULE v46-kp-44
+@@@ FROM
+"干涉条件：频率相同的相干波；加强点 Δr=nλ，减弱点 Δr=(2n+1)λ÷2。"
+@@@ TO
+"干涉条件：频率相同的相干波；加强点 \\(\\Delta r=n\\lambda\\)，减弱点 \\(\\Delta r=\\frac{(2n+1)\\lambda}{2}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-45
+@@@ FROM
+"经过 Δt=Δx÷v，波形沿传播方向平移 Δx。"
+@@@ TO
+"经过 \\(\\Delta t=\\frac{\\Delta x}{v}\\)，波形沿传播方向平移 \\(\\Delta x\\)。"
+@@@ END
+
+@@@ RULE v46-kp-46
+@@@ FROM
+"n=sin i÷sin r=c÷v；折射率大的介质为光密介质，光在其中速度小。"
+@@@ TO
+"\\(n=\\frac{\\sin i}{\\sin r}=\\frac{c}{v}\\)；折射率大的介质为光密介质，光在其中速度小。"
+@@@ END
+
+@@@ RULE v46-kp-47
+@@@ FROM
+"全反射条件：从光密到光疏，入射角≥临界角 C，sinC=1÷n。"
+@@@ TO
+"全反射条件：从光密到光疏，入射角 \\(\\ge\\) 临界角 \\(C\\)，\\(\\sin C=\\frac{1}{n}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-48
+@@@ FROM
+"双缝干涉条纹间距 Δx=Lλ÷d；增透膜利用薄膜干涉相消。"
+@@@ TO
+"双缝干涉条纹间距 \\(\\Delta x=\\frac{L\\lambda}{d}\\)；增透膜利用薄膜干涉相消。"
+@@@ END
+
+@@@ RULE v46-kp-49
+@@@ FROM
+"垂直射入：匀速圆周运动，R=mv÷(qB)，T=2πm÷(qB)（与速度无关）。"
+@@@ TO
+"垂直射入：匀速圆周运动，\\(R=\\frac{mv}{qB}\\)，\\(T=\\frac{2\\pi m}{qB}\\)（与速度无关）。"
+@@@ END
+
+@@@ RULE v46-kp-50
+@@@ FROM
+"速度选择器：v=E÷B；质谱仪、回旋加速器原理（D 形盒最大速度由半径决定）。"
+@@@ TO
+"速度选择器：\\(v=\\frac{E}{B}\\)；质谱仪、回旋加速器原理（D 形盒最大速度由半径决定）。"
+@@@ END
+
+@@@ RULE v46-kp-51
+@@@ FROM
+"质谱仪：经速度选择器后进入磁场，半径 R=mv÷(qB)，比荷不同轨道半径不同。"
+@@@ TO
+"质谱仪：经速度选择器后进入磁场，半径 \\(R=\\frac{mv}{qB}\\)，比荷不同轨道半径不同。"
+@@@ END
+
+@@@ RULE v46-kp-52
+@@@ FROM
+"定半径：R=mv÷(qB)，结合几何关系求弦长、偏转角。"
+@@@ TO
+"定半径：\\(R=\\frac{mv}{qB}\\)，结合几何关系求弦长、偏转角。"
+@@@ END
+
+@@@ RULE v46-kp-53
+@@@ FROM
+"注意临界相切、恰好穿出等几何约束；粒子在磁场中运动时间 t=θT÷(2π)。"
+@@@ TO
+"注意临界相切、恰好穿出等几何约束；粒子在磁场中运动时间 \\(t=\\frac{\\theta T}{2\\pi}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-54
+@@@ FROM
+"E=nΔΦ÷Δt；导体切割 E=BLvsinθ（L 为有效长度）。"
+@@@ TO
+"\\(E=n\\frac{\\Delta\\Phi}{\\Delta t}\\)；导体切割 \\(E=BLv\\sin\\theta\\)（\\(L\\) 为有效长度）。"
+@@@ END
+
+@@@ RULE v46-kp-55
+@@@ FROM
+"e=Emsinωt，Em=NBSω；有效值 E=Em÷√2（正弦式），U=Um÷√2，I=Im÷√2。"
+@@@ TO
+"\\(e=E_m\\sin\\omega t\\)，\\(E_m=NBS\\omega\\)；有效值 \\(E=\\frac{E_m}{\\sqrt{2}}\\)（正弦式），\\(U=\\frac{U_m}{\\sqrt{2}}\\)，\\(I=\\frac{I_m}{\\sqrt{2}}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-56
+@@@ FROM
+"变压器 U₁÷U₂=n₁÷n₂，I₁÷I₂=n₂÷n₁，P₁=P₂（理想）；只能改变交流电。"
+@@@ TO
+"变压器 \\(\\frac{U_1}{U_2}=\\frac{n_1}{n_2}\\)，\\(\\frac{I_1}{I_2}=\\frac{n_2}{n_1}\\)，\\(P_1=P_2\\)（理想）；只能改变交流电。"
+@@@ END
+
+@@@ RULE v46-kp-57
+@@@ FROM
+"有效值根据电流热效应定义，正弦式 E=Em÷√2，非正弦不能用此关系。"
+@@@ TO
+"有效值根据电流热效应定义，正弦式 \\(E=\\frac{E_m}{\\sqrt{2}}\\)，非正弦不能用此关系。"
+@@@ END
+
+@@@ RULE v46-kp-58
+@@@ FROM
+"玻意耳定律：等温变化 pV=常量；查理定律：等容变化 p÷T=常量；盖-吕萨克定律：等压变化 V÷T=常量。"
+@@@ TO
+"玻意耳定律：等温变化 \\(pV=\\)常量；查理定律：等容变化 \\(\\frac{p}{T}=\\)常量；盖-吕萨克定律：等压变化 \\(\\frac{V}{T}=\\)常量。"
+@@@ END
+
+@@@ RULE v46-kp-59
+@@@ FROM
+"一定质量理想气体状态方程 pV÷T=常量（T 为热力学温度，T=t+273）。"
+@@@ TO
+"一定质量理想气体状态方程 \\(\\frac{pV}{T}=\\)常量（\\(T\\) 为热力学温度，\\(T=t+273\\)）。"
+@@@ END
+
+@@@ RULE v46-kp-60
+@@@ FROM
+"氢原子能级 En=-13.6÷n² eV；光谱是线状谱，可用于光谱分析。"
+@@@ TO
+"氢原子能级 \\(E_n=-\\frac{13.6}{n^2}\\,\\mathrm{eV}\\)；光谱是线状谱，可用于光谱分析。"
+@@@ END
+
+@@@ RULE v46-kp-61
+@@@ FROM
+"能级 En=-13.6÷n² eV，n 越大能量越高（越接近 0）。"
+@@@ TO
+"能级 \\(E_n=-\\frac{13.6}{n^2}\\,\\mathrm{eV}\\)，\\(n\\) 越大能量越高（越接近 0）。"
+@@@ END
+
+@@@ RULE v46-kp-62
+@@@ FROM
+"半衰期 N=N₀(½)^(t÷T)，由原子核自身决定，与外界条件无关（统计规律）。"
+@@@ TO
+"半衰期 \\(N=N_0\\left(\\frac{1}{2}\\right)^{\\frac{t}{T}}\\)，由原子核自身决定，与外界条件无关（统计规律）。"
+@@@ END
+
+@@@ RULE v46-kp-63
+@@@ FROM
+"光电效应：Ek=hν-W₀，存在截止频率 ν₀=W₀÷h；瞬时性、与光强无关的是最大初动能。"
+@@@ TO
+"光电效应：\\(E_k=h\\nu-W_0\\)，存在截止频率 \\(\\nu_0=\\frac{W_0}{h}\\)；瞬时性、与光强无关的是最大初动能。"
+@@@ END
+
+@@@ RULE v46-kp-64
+@@@ FROM
+"光子能量 E=hν、动量 p=h÷λ；光既显波动性又显粒子性。"
+@@@ TO
+"光子能量 \\(E=h\\nu\\)、动量 \\(p=\\frac{h}{\\lambda}\\)；光既显波动性又显粒子性。"
+@@@ END
+
+@@@ RULE v46-kp-65
+@@@ FROM
+"德布罗意波长 λ=h÷p；不确定关系 ΔxΔp≥h÷4π。"
+@@@ TO
+"德布罗意波长 \\(\\lambda=\\frac{h}{p}\\)；不确定关系 \\(\\Delta x\\Delta p\\ge\\frac{h}{4\\pi}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-66
+@@@ FROM
+"德布罗意认为实物粒子也具有波动性，λ=h÷p。"
+@@@ TO
+"德布罗意认为实物粒子也具有波动性，\\(\\lambda=\\frac{h}{p}\\)。"
+@@@ END
+
+@@@ RULE v46-kp-67
+@@@ FROM
+"不确定关系 ΔxΔp≥h÷4π，不能同时精确确定位置和动量。"
+@@@ TO
+"不确定关系 \\(\\Delta x\\Delta p\\ge\\frac{h}{4\\pi}\\)，不能同时精确确定位置和动量。"
+@@@ END

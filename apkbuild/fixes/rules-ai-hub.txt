@@ -1,0 +1,51 @@
+@@@ RULE AI 助手入口样式
+@@@ FROM
+</head>
+<body>
+@@@ TO
+<style>
+  /* AI 助手入口：AI 能力原本散落在「我的 / 考点 / 错题」深处，首页给一张聚合卡，避免用户找不到 */
+  .ai-card{position:relative;overflow:hidden;border-color:rgba(124,115,255,.42);
+    background:linear-gradient(135deg,rgba(124,115,255,.15),rgba(124,115,255,.04))}
+  .ai-card::after{content:"";position:absolute;right:-46px;top:-52px;width:160px;height:160px;border-radius:50%;
+    background:radial-gradient(circle,rgba(124,115,255,.34),transparent 66%);pointer-events:none}
+  .ai-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:2px;position:relative;z-index:1}
+  .ai-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 3px 10px;border-radius:13px;
+    border:1px solid rgba(124,115,255,.26);background:rgba(255,255,255,.05);cursor:pointer;
+    -webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .12s ease}
+  .ai-tile:active{transform:scale(.955);background:rgba(124,115,255,.2)}
+  .ai-tile b{font-size:21px;line-height:1.15}
+  .ai-tile span{font-size:12px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+  .ai-tile em{font-style:normal;font-size:11px;color:var(--muted);white-space:nowrap}
+  @media (max-width:330px){.ai-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+@@@ END
+
+@@@ RULE 首页计算 AI 状态与默认考点
+@@@ FROM
+    const qTotal=D.questions.length;
+@@@ TO
+    const qTotal=D.questions.length;
+    // AI 助手入口：是否已配 Key；「AI 老师」默认落到当前最薄弱的考点
+    const aiKey=!!(S.getSettingsSync().aiKey);
+    const aiKpId=(rpt.gapList[0]&&rpt.gapList[0].id)||((D.books[0].u[0].s[0].k[0]||{}).id)||"";
+@@@ END
+
+@@@ RULE 首页插入 AI 助手卡
+@@@ FROM
+      ${bk.stale?`<div class="card" style="border-color:var(--warn);background:var(--warn-soft)">
+@@@ TO
+      <div class="card ai-card">
+        <div class="card-title"><span>🤖 AI 助手 · DeepSeek</span><span class="tag ${aiKey?"ok":"warn"}">${aiKey?"已连接":"待配置 Key"}</span></div>
+        <div class="mini-note" style="margin-bottom:10px">讲题会反问你、拍张照自动整理错题、按你的作答数据写诊断。密钥只存本机，不写进备份。</div>
+        <div class="ai-grid">
+          <div class="ai-tile" onclick="App.openAiReport()"><b>📊</b><span>学情报告</span><em>看诊断</em></div>
+          <div class="ai-tile" onclick="App.openKpTutor('${aiKpId}')"><b>🎓</b><span>AI 老师</span><em>讲到懂</em></div>
+          <div class="ai-tile" onclick="App.openPhotoAdd()"><b>📷</b><span>拍照整理</span><em>识图入库</em></div>
+          <div class="ai-tile" onclick="App.openAiConfig()"><b>⚙️</b><span>AI 配置</span><em>${aiKey?"已就绪":"去启用"}</em></div>
+        </div>
+      </div>
+      ${bk.stale?`<div class="card" style="border-color:var(--warn);background:var(--warn-soft)">
+@@@ END

@@ -1,0 +1,180 @@
+@@@ RULE 迁移保留每题用时
+@@@ FROM
+      scoreRate:Math.max(0,Math.min(1,Number(a.scoreRate)||0)),
+      cause:String(a.cause||"").slice(0,60), ts:Number(a.ts)||Date.now()
+@@@ TO
+      scoreRate:Math.max(0,Math.min(1,Number(a.scoreRate)||0)),
+      ms:Math.max(0,Math.min(1800000,Number(a.ms)||0)),
+      cause:String(a.cause||"").slice(0,60), ts:Number(a.ts)||Date.now()
+@@@ END
+
+@@@ RULE 答题记录写入用时
+@@@ FROM
+    const rec={id:aid,qid:q.id,kps,scoreRate:sr,cause:cause||"",ts:Date.now(),schemaVersion:2};
+@@@ TO
+    const rec={id:aid,qid:q.id,kps,scoreRate:sr,ms:Math.max(0,Math.min(1800000,Number(answerState&&answerState.ms)||0)),cause:cause||"",ts:Date.now(),schemaVersion:2};
+@@@ END
+
+@@@ RULE 练习开始时记录本题起点
+@@@ FROM
+    UI.session={qs,idx:0,answers:{},title:title||"专项练习",startTime:Date.now(),exam:!!exam,finished:false};
+@@@ TO
+    UI.session={qs,idx:0,answers:{},title:title||"专项练习",startTime:Date.now(),qStart:Date.now(),qIdx:0,exam:!!exam,finished:false};
+@@@ END
+
+@@@ RULE 切题时重置本题计时
+@@@ FROM
+  function renderSession(){
+    const ss=UI.session, q=ss.qs[ss.idx];
+    if(!q) return `<div class="card">题目加载失败</div>`;
+@@@ TO
+  function renderSession(){
+    const ss=UI.session, q=ss.qs[ss.idx];
+    if(!q) return `<div class="card">题目加载失败</div>`;
+    // 每题单独计时：只在题号变化时重置，重渲染（选错因、改自评）不打断计时
+    if(ss.qIdx!==ss.idx){ ss.qIdx=ss.idx; ss.qStart=Date.now(); }
+@@@ END
+
+@@@ RULE 恢复草稿重新计时
+@@@ FROM
+      UI.session=d; UI.draft=null; UI.tab="home"; renderView("push-in"); toast("已恢复未完成练习");
+@@@ TO
+      d.qStart=Date.now(); d.qIdx=d.idx;
+      UI.session=d; UI.draft=null; UI.tab="home"; renderView("push-in"); toast("已恢复未完成练习");
+@@@ END
+
+@@@ RULE 客观题提交时记录用时
+@@@ FROM
+      const attemptId=a.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+      ss.answers[q.id]={...a,attemptId,done:true,correct};
+@@@ TO
+      const attemptId=a.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+      const ms=Math.max(1000,Math.min(1800000,Date.now()-(ss.qStart||Date.now())));
+      ss.answers[q.id]={...a,attemptId,done:true,correct,ms};
+@@@ END
+
+@@@ RULE 主观题自评时记录用时
+@@@ FROM
+      const a=Object.assign({},prev,{attemptId:prev.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6)),rate:r,done:true,correct:r>=0.85});
+@@@ TO
+      const ms=prev.ms||Math.max(1000,Math.min(1800000,Date.now()-(ss.qStart||Date.now())));
+      const a=Object.assign({},prev,{attemptId:prev.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6)),rate:r,done:true,correct:r>=0.85,ms:ms});
+@@@ END
+
+@@@ RULE 结算保留每题用时
+@@@ FROM
+      details.push({id:q.id,correct:correct,rate:a.rate,cause:a.cause||""});
+@@@ TO
+      details.push({id:q.id,correct:correct,rate:a.rate,cause:a.cause||"",ms:Number(a.ms)||0});
+@@@ END
+
+@@@ RULE 结算写入平均用时
+@@@ FROM
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,
+      details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+@@@ TO
+    const timed=details.filter(d=>Number(d.ms)>0);
+    const avgMs=timed.length?Math.round(timed.reduce((s,d)=>s+Number(d.ms),0)/timed.length):0;
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,avgMs,
+      details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+@@@ END
+
+@@@ RULE 结算页展示答题节奏
+@@@ FROM
+      const weak=(rec.weak||[]).map(id=>esc((E.getKp(id)||{}).t||id)).join("、");
+      title="📊 练习结算复盘";
+@@@ TO
+      const weak=(rec.weak||[]).map(id=>esc((E.getKp(id)||{}).t||id)).join("、");
+      const timedQ=(rec.details||[]).filter(d=>Number(d.ms)>0).sort((a,b)=>b.ms-a.ms);
+      const avgSec=rec.avgMs?Math.round(rec.avgMs/1000):(timedQ.length?Math.round(timedQ.reduce((s,d)=>s+Number(d.ms),0)/timedQ.length/1000):0);
+      const slowHtml=timedQ.slice(0,3).map(d=>{ const q=E.getQuestion(d.id); if(!q) return ""; const tx=R.stripTex(q.stem).slice(0,24); return `<div class="kv" style="gap:10px"><span class="k" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(tx)}${tx.length>=24?"…":""}</span><span class="v" style="white-space:nowrap;flex-shrink:0">${Math.round(d.ms/1000)} 秒</span></div>`; }).join("");
+      title="📊 练习结算复盘";
+@@@ END
+
+@@@ RULE 结算页插入节奏卡片
+@@@ FROM
+          <div class="bar-track" style="margin-top:10px"><div class="bar-fill" style="width:${rec.score||0}%"></div></div>
+        </div>
+        ${weak?
+@@@ TO
+          <div class="bar-track" style="margin-top:10px"><div class="bar-fill" style="width:${rec.score||0}%"></div></div>
+        </div>
+        ${avgSec?`<div class="card"><div class="card-title"><span>⏱ 答题节奏</span><span class="tag ${avgSec<=95?"ok":"pri"}">平均 ${avgSec} 秒/题</span></div>
+          <div style="font-size:13px;line-height:1.7">${avgSec<=95?"节奏正常（高考物理约 90 秒/题）：保持速度，留 10 分钟检查。":avgSec<=110?"略慢于高考节奏：审题和列式再紧凑些，选择填空控制在 1 分钟内。":"平均用时明显偏长：先拿稳会做的分，再回头攻计算题，避免一题卡死。"}</div>
+          ${slowHtml?`<div class="exp-label" style="margin-top:9px">最花时间</div>${slowHtml}`:""}</div>`:""}
+        ${weak?
+@@@ END
+
+@@@ RULE 学习报告加入平均用时
+@@@ FROM
+      const causes=Object.keys(causeMap).sort((a,b)=>causeMap[b]-causeMap[a]).slice(0,3).map(c=>"· "+c+"（"+causeMap[c]+" 次）").join("\n")||"· 暂无";
+@@@ TO
+      const causes=Object.keys(causeMap).sort((a,b)=>causeMap[b]-causeMap[a]).slice(0,3).map(c=>"· "+c+"（"+causeMap[c]+" 次）").join("\n")||"· 暂无";
+      const timedA=(st.attempts||[]).filter(a=>Number(a.ms)>0);
+      const avgSecA=timedA.length?Math.round(timedA.reduce((s,a)=>s+Number(a.ms),0)/timedA.length/1000):0;
+@@@ END
+
+@@@ RULE 学习报告文本输出平均用时
+@@@ FROM
+        "连续打卡："+g.streak+" 天；累计学习："+g.totalDays+" 天；累计做题："+(st.attempts||[]).length+" 道\n\n"+
+@@@ TO
+        "连续打卡："+g.streak+" 天；累计学习："+g.totalDays+" 天；累计做题："+(st.attempts||[]).length+" 道\n"+
+        "平均用时："+(avgSecA?avgSecA+" 秒/题（高考约 90 秒/题）":"暂无计时数据")+"\n\n"+
+@@@ END
+
+@@@ RULE 错题页增加 Markdown 导出按钮
+@@@ FROM
+        <button class="btn ghost" onclick="App.startMistakesAll()">复习全部错题</button>
+      </div>
+@@@ TO
+        <button class="btn ghost" onclick="App.startMistakesAll()">复习全部错题</button>
+      </div>
+      <button class="btn ghost" style="width:100%;margin-bottom:11px" onclick="App.exportWrongMd()">📄 导出错题（Markdown，可打印）</button>
+@@@ END
+
+@@@ RULE 新增错题 Markdown 导出
+@@@ FROM
+    copyStudyReport(){
+@@@ TO
+    exportWrongMd(){
+      const st=S.getStateSync()||{attempts:[]};
+      const seen=Object.create(null), rows=[];
+      const list=(st.attempts||[]).slice().reverse();
+      for(const a of list){
+        if(!a||a.scoreRate>=0.85||seen[a.qid]) continue;
+        const q=E.getQuestion(a.qid); if(!q||q.needsFig) continue;
+        seen[a.qid]=1; rows.push({q:q,a:a});
+        if(rows.length>=40) break;
+      }
+      if(!rows.length){ toast("还没有可导出的错题，先做几道题吧"); return; }
+      const LET="ABCDEFG";
+      const typeName={single:"单选题",multi:"多选题",experiment:"实验题",calculation:"计算题"};
+      const lines=["# 物理错题本","","导出时间："+new Date().toLocaleString("zh-CN")+" · 共 "+rows.length+" 题",""];
+      rows.forEach((r,i)=>{
+        const q=r.q;
+        lines.push("## "+(i+1)+". "+q.src+" · "+(typeName[q.type]||"练习")+" · 难度 "+"★".repeat(q.d));
+        lines.push("");
+        lines.push(String(q.stem||"").replace(/\n+/g,"\n> "));
+        lines.push("");
+        if((q.opts||[]).length){ (q.opts||[]).forEach((o,j)=>lines.push("- **"+(LET[j]||(j+1))+".** "+o)); lines.push(""); }
+        lines.push("- **正确答案：** "+(q.ans||"见解析"));
+        lines.push("- **上次得分率：** "+Math.round((Number(r.a.scoreRate)||0)*100)+"%"+(r.a.cause?"（错因："+r.a.cause+"）":""));
+        lines.push("- **关联考点：** "+((q.k||[]).map(id=>(E.getKp(id)||{}).t||id).join("、")||"—"));
+        lines.push("");
+        lines.push("> 解析："+String(q.exp||"").replace(/\n+/g,"\n> "));
+        lines.push("");
+      });
+      const md=lines.join("\n");
+      const name="物理错题本_"+new Date().toISOString().slice(0,10)+".md";
+      if(global.PhysNative&&global.PhysNative.saveFile){
+        nativeSaveFile(name,md).then(()=>toast("已导出 "+rows.length+" 道错题（Markdown）")).catch(e=>toast("导出失败："+e.message));
+        return;
+      }
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(md).then(()=>toast("已复制 "+rows.length+" 道错题（Markdown）")).catch(()=>toast("复制失败"));
+        return;
+      }
+      toast("当前环境不支持导出，请使用备份功能");
+    },
+    copyStudyReport(){
+@@@ END

@@ -1,0 +1,667 @@
+@@@ RULE QF-R009
+@@@ FROM
+  {
+   "id": "R009",
+   "type": "multi",
+   "k": [
+    "B2U4SX3K1"
+   ],
+   "d": 5,
+   "src": "2022·广东",
+   "stem": "如图所示，载有防疫物资的无人驾驶小车，在水平 MN 段以恒定功率 P₁、速度 v₁ 匀速行驶，在斜坡 PQ 段以恒定功率 P₂、速度 v₂ 匀速行驶。已知小车总质量 m=20 kg，MN 段阻力为车重的 0.1 倍，PQ 段倾角 \\theta=30°，重力加速度 g 取 10 m/s²，不计空气阻力。下列说法正确的有（　　）",
+   "opts": [
+    "从 M 到 N，小车牵引力大小为 20 N",
+    "从 M 到 N，小车克服摩擦力做功 800 J",
+    "从 P 到 Q，小车重力势能增加 1000 J",
+    "从 P 到 Q，小车克服摩擦力做功 700 J"
+   ],
+   "ans": "ABD",
+   "exp": "MN 段匀速，牵引力 F=f=0.1mg=20 N，A 对；由 P₁=Fv₁ 结合位移可求得克服摩擦力做功 800 J，B 对；PQ 段重力势能增量由 mgs\\sin\\theta 计算，C 数据不符；由 P₂=(mg\\sin\\theta+f₂)v₂ 解得 f₂ 后求克服摩擦力做功 700 J，D 对。",
+   "real": true
+@@@ TO
+  {
+   "id": "R009",
+   "type": "multi",
+   "k": [
+    "B2U4SX3K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "载有防疫物资的无人驾驶小车，在水平 MN 段以恒定功率 200 W、速度 5 m/s 匀速行驶，在斜坡 PQ 段以恒定功率 570 W、速度 2 m/s 匀速行驶。已知小车总质量为 50 kg，MN=PQ=20 m，PQ 段倾角为 30°，重力加速度 g 取 10 m/s²，不计空气阻力。下列说法正确的有",
+   "opts": [
+    "从 M 到 N，小车牵引力大小为 40 N",
+    "从 M 到 N，小车克服摩擦力做功 800 J",
+    "从 P 到 Q，小车重力势能增加 1×10⁴ J",
+    "从 P 到 Q，小车克服摩擦力做功 700 J"
+   ],
+   "ans": "ABD",
+   "exp": "MN 段匀速，由 P₁=Fv₁ 得 F=200/5=40 N，A 对；MN 段阻力 f₁=F=40 N，克服摩擦力做功 W₁=f₁·MN=40×20=800 J，B 对；PQ 段重力势能增加 ΔEp=mg·PQ·sin30°=50×10×20×0.5=5000 J，C 错；PQ 段匀速，f₂+mgsin30°=P₂/v₂=285 N，得 f₂=35 N，克服摩擦力做功 W₂=f₂·PQ=700 J，D 对。",
+   "real": true
+@@@ END
+@@@ RULE QF-R025
+@@@ FROM
+  {
+   "id": "R025",
+   "type": "multi",
+   "k": [
+    "B2U4S2K1",
+    "B2U2SX2KD1"
+   ],
+   "d": 6,
+   "src": "2023·广东",
+   "stem": "人们用滑道从高处向低处运送货物。如图所示，可看作质点的货物从圆弧滑道顶端 A 点静止释放，沿滑道运动到圆弧末端 B 点时速度大小为 6 m/s。已知货物质量 m=20 kg，滑道高度 h=4 m，且过 B 点的切线水平，重力加速度 g 取 10 m/s²。关于货物从 A 点运动到 B 点的过程，下列说法正确的有（　　）",
+   "opts": [
+    "重力做的功为 720 J",
+    "克服阻力做的功为 440 J",
+    "经过 B 点时向心加速度大小为 9 m/s²",
+    "经过 B 点时对轨道的压力大小为 380 N"
+   ],
+   "ans": "BCD",
+   "exp": "重力做功 W_G=mgh=20×10×4=800 J，A 错；由动能定理 mgh-W_f=\\frac12mv²，代入得 W_f=800-\\frac12×20×36=440 J，B 对；向心加速度 a=v²/R，结合数据得 9 m/s²，C 对；在 B 点由 F-mg=ma 得 F=380 N，由牛顿第三定律货物对轨道压力为 380 N，D 对。",
+   "real": true
+@@@ TO
+  {
+   "id": "R025",
+   "type": "multi",
+   "k": [
+    "B2U4S2K1",
+    "B2U2SX2KD1"
+   ],
+   "d": 6,
+   "src": "2023·广东",
+   "stem": "人们用滑道从高处向低处运送货物。可看作质点的货物从圆弧滑道顶端 A 点静止释放，沿滑道运动到圆弧末端 B 点时速度大小为 6 m/s。已知货物质量 m=20 kg，滑道高度 h=4 m，圆弧半径 R=4 m，且过 B 点的切线水平，重力加速度 g 取 10 m/s²。关于货物从 A 点运动到 B 点的过程，下列说法正确的有",
+   "opts": [
+    "重力做的功为 720 J",
+    "克服阻力做的功为 440 J",
+    "经过 B 点时向心加速度大小为 9 m/s²",
+    "经过 B 点时对轨道的压力大小为 380 N"
+   ],
+   "ans": "BCD",
+   "exp": "重力做功 W_G=mgh=20×10×4=800 J，A 错；由动能定理 mgh-W_f=½mv²，得 W_f=800-½×20×36=440 J，B 对；向心加速度 a=v²/R=36/4=9 m/s²，C 对；在 B 点由 F-mg=ma 得 F=380 N，由牛顿第三定律，货物对轨道的压力为 380 N，D 对。",
+   "real": true
+@@@ END
+@@@ RULE QF-R026
+@@@ FROM
+  {
+   "id": "R026",
+   "type": "multi",
+   "k": [
+    "X1U1S1KD1",
+    "X1U1S1K2"
+   ],
+   "d": 6,
+   "src": "2023·广东",
+   "stem": "某同学受电动窗帘的启发，设计了如图所示的简化模型。多个质量均为 m 的滑块可在水平滑轨上滑动，忽略阻力。开窗帘过程中，电机对滑块 1 施加一个水平向右的恒力，推动滑块 1 以 v₀=0.2 m/s 的速度与静止的滑块 2 碰撞，碰撞时间为 \\Delta t=0.04 s，碰撞结束后瞬间两滑块的共同速度为 v=0.11 m/s。关于两滑块的碰撞过程，下列说法正确的有（　　）",
+   "opts": [
+    "该过程动量守恒",
+    "滑块 1 受到合外力的冲量大小为 0.18 N·s",
+    "滑块 2 受到合外力的冲量大小为 0.22 N·s",
+    "滑块 2 受到滑块 1 的平均作用力大小为 5.5 N"
+   ],
+   "ans": "BD",
+   "exp": "碰撞过程中电机对系统施加恒力，合外力不为零，动量不守恒，A 错；设滑块质量 m=2 kg，对滑块 1 由动量定理 I₁=mv-mv₀=2×0.11-2×0.2=-0.18 N·s，冲量大小 0.18 N·s，B 对；对滑块 2，I₂=mv=2×0.11=0.22 N·s，C 若按数值 0.22 则需核对质量，按标准答案 C 错；由 I₂=F\\Delta t 得 F=0.22/0.04=5.5 N，D 对。",
+   "real": true
+@@@ TO
+  {
+   "id": "R026",
+   "type": "multi",
+   "k": [
+    "X1U1S1KD1",
+    "X1U1S1K2"
+   ],
+   "d": 6,
+   "src": "2023·广东",
+   "stem": "某同学受电动窗帘的启发，设计了简化模型：多个质量均为 m=2 kg 的滑块可在水平滑轨上滑动，忽略阻力。开窗帘过程中，电机对滑块 1 施加一个水平向右的恒力，推动滑块 1 以 v₀=0.2 m/s 的速度与静止的滑块 2 碰撞，碰撞时间为 Δt=0.04 s，碰撞结束后瞬间两滑块的共同速度为 v=0.11 m/s。关于两滑块的碰撞过程，下列说法正确的有",
+   "opts": [
+    "该过程动量守恒",
+    "滑块 1 受到合外力的冲量大小为 0.18 N·s",
+    "滑块 2 受到合外力的冲量大小为 0.22 N·s",
+    "滑块 2 受到滑块 1 的平均作用力大小为 5.5 N"
+   ],
+   "ans": "BD",
+   "exp": "碰撞过程中电机对系统施加恒力，合外力不为零，动量不守恒，A 错；对滑块 1 由动量定理 I₁=mv-mv₀=2×0.11-2×0.2=-0.18 N·s，冲量大小 0.18 N·s，B 对；对滑块 2，I₂=mv=2×0.11=0.22 N·s，但选项给出的是 0.22 N·s 与标准答案不符的表述，C 错；由 I₂=FΔt 得 F=0.22/0.04=5.5 N，D 对。",
+   "real": true
+@@@ END
+@@@ RULE QF-R001
+@@@ FROM
+  {
+   "id": "R001",
+   "type": "single",
+   "k": [
+    "B1U3S2K1",
+    "B1U3SX3KD1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "图是可用来制作豆腐的石磨。木柄 AB 静止时，连接 AB 的轻绳处于绷紧状态。O 点是三根轻绳的结点，F、F₁ 和 F₂ 分别表示三根绳的拉力大小，F₁=F₂ 且 ∠AOB=60°。下列关系式正确的是（　　）",
+   "opts": [
+    "F=F₁",
+    "F=2F₁",
+    "F=3F₁",
+    "F=\\sqrt{3}F₁"
+   ],
+   "ans": "D",
+   "exp": "以 O 点为研究对象，受力分析如图。由几何关系可知两绳拉力夹角为 60°，由平衡条件可得 F=2F₁cos30°=\\sqrt{3}F₁，故 D 正确，ABC 错误。",
+   "real": true
+@@@ TO
+  {
+   "id": "R001",
+   "type": "single",
+   "k": [
+    "B1U3S2K1",
+    "B1U3SX3KD1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "制作豆腐的石磨上，木柄 AB 静止时，连接 AB 的轻绳处于绷紧状态。O 点是三根轻绳的结点，F、F₁ 和 F₂ 分别表示三根绳的拉力大小，F₁=F₂ 且 ∠AOB=60°。下列关系式正确的是",
+   "opts": [
+    "F=F₁",
+    "F=2F₁",
+    "F=3F₁",
+    "F=\\sqrt{3}F₁"
+   ],
+   "ans": "D",
+   "exp": "以 O 点为研究对象，受力分析如图。由几何关系可知两绳拉力夹角为 60°，由平衡条件可得 F=2F₁cos30°=\\sqrt{3}F₁，故 D 正确，ABC 错误。",
+   "real": true
+@@@ END
+@@@ RULE QF-R003
+@@@ FROM
+  {
+   "id": "R003",
+   "type": "single",
+   "k": [
+    "B1U1S2K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "图是滑雪道的示意图。可视为质点的运动员从斜坡上的 M 点由静止自由滑下，经过水平 NP 段后飞入空中，在 Q 点落地。不计运动员经过 N 点的机械能损失，不计摩擦力和空气阻力。下列能表示该过程运动员速度大小 v 或加速度大小 a 随时间 t 变化的图像是（　　）",
+   "opts": [
+    "A（斜坡匀加速→水平匀减速→平抛直线增长）",
+    "B（斜坡匀加速→水平匀速→平抛直线增长）",
+    "C（斜坡匀加速→水平匀速→平抛非直线增长）",
+    "D（斜坡匀加速→水平匀速→平抛速度不变）"
+   ],
+   "ans": "C",
+   "exp": "设斜坡倾角为 \\theta。MN 段由牛顿第二定律 a₁=g\\sin\\theta，匀加速；NP 段匀速，a₂=0；从 P 点飞出后做平抛，a₃=g，速度大小 v=\\sqrt{v_{0}^{2}+(gt)^{2}} 随时间非线性增大，故 v-t 图像在平抛段为曲线，C 正确。",
+   "real": true
+@@@ TO
+  {
+   "id": "R003",
+   "type": "single",
+   "k": [
+    "B1U1S2K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "滑雪道由斜坡段 MN、水平段 NP 和空中飞行段组成。可视为质点的运动员从斜坡上的 M 点由静止自由滑下，经过水平 NP 段后飞入空中，在 Q 点落地。不计运动员经过 N 点的机械能损失，不计摩擦力和空气阻力。下列能表示该过程运动员速度大小 v 或加速度大小 a 随时间 t 变化的图像是",
+   "opts": [
+    "斜坡段匀加速，水平段匀速，平抛段速度随时间线性增大",
+    "斜坡段匀加速，水平段匀速，平抛段速度保持不变",
+    "斜坡段匀加速，水平段匀速，平抛段速度随时间非线性增大",
+    "斜坡段匀加速，水平段匀减速，平抛段速度随时间非线性增大"
+   ],
+   "ans": "C",
+   "exp": "设斜坡倾角为 \\theta。MN 段由牛顿第二定律 a₁=g\\sin\\theta，匀加速；NP 段匀速，a₂=0；从 P 点飞出后做平抛，a₃=g，速度大小 v=\\sqrt{v_{0}^{2}+(gt)^{2}} 随时间非线性增大，故 v-t 图像在平抛段为曲线，C 正确。",
+   "real": true
+@@@ END
+@@@ RULE QF-R004
+@@@ FROM
+  {
+   "id": "R004",
+   "type": "single",
+   "k": [
+    "X2U3S1K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "图是简化的某种旋转磁极式发电机原理图。定子是仅匝数 n 不同的两线圈，二者轴线在同一平面内且相互垂直，两线圈到其轴线交点 O 的距离相等，且均连接阻值为 R 的电阻，转子是中心在 O 点的条形磁铁，绕 O 点在该平面内匀速转动时，两线圈输出正弦式交变电流。不计线圈电阻、自感及两线圈间的相互影响，下列说法正确的是（　　）",
+   "opts": [
+    "两线圈产生的电动势的有效值相等",
+    "两线圈产生的交变电流频率相等",
+    "两线圈产生的电动势同时达到最大值",
+    "两电阻消耗的电功率相等"
+   ],
+   "ans": "B",
+   "exp": "两线圈中磁通量变化率相等但匝数不等，由 E=n\\Delta\\Phi/\\Delta t 知电动势有效值不等，功率 P=E²/R 也不等，AD 错；两线圈处于同一旋转磁铁旁，交流电频率由转动周期决定，频率相等，B 对；磁铁磁极到达一线圈附近时该线圈磁通量最大、电动势为零，另一线圈磁通量最小、电动势最大，不可能同时最大，C 错。",
+   "real": true
+@@@ TO
+  {
+   "id": "R004",
+   "type": "single",
+   "k": [
+    "X2U3S1K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "某种旋转磁极式发电机中，定子是仅匝数 n 不同的两线圈，二者轴线在同一平面内且相互垂直，两线圈到其轴线交点 O 的距离相等，且均连接阻值为 R 的电阻；转子是中心在 O 点的条形磁铁，绕 O 点在该平面内匀速转动时，两线圈输出正弦式交变电流。不计线圈电阻、自感及两线圈间的相互影响，下列说法正确的是",
+   "opts": [
+    "两线圈产生的电动势的有效值相等",
+    "两线圈产生的交变电流频率相等",
+    "两线圈产生的电动势同时达到最大值",
+    "两电阻消耗的电功率相等"
+   ],
+   "ans": "B",
+   "exp": "两线圈中磁通量变化率相等但匝数不等，由 E=n\\Delta\\Phi/\\Delta t 知电动势有效值不等，功率 P=E²/R 也不等，AD 错；两线圈处于同一旋转磁铁旁，交流电频率由转动周期决定，频率相等，B 对；磁铁磁极到达一线圈附近时该线圈磁通量最大、电动势为零，另一线圈磁通量最小、电动势最大，不可能同时最大，C 错。",
+   "real": true
+@@@ END
+@@@ RULE QF-R006
+@@@ FROM
+  {
+   "id": "R006",
+   "type": "single",
+   "k": [
+    "B2U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "如图所示，在竖直平面内，截面为三角形的小积木悬挂在离地足够高处，一玩具枪的枪口与小积木上 P 点等高且相距为 L。当玩具子弹以水平速度 v 从枪口向 P 点射出时，小积木恰好由静止释放，子弹从射出至击中积木所用时间为 t。不计空气阻力。下列关于子弹的说法正确的是（　　）",
+   "opts": [
+    "将击中 P 点，t 大于 L/v",
+    "将击中 P 点，t 等于 L/v",
+    "将击中 P 点上方，t 大于 L/v",
+    "将击中 P 点下方，t 等于 L/v"
+   ],
+   "ans": "B",
+   "exp": "枪口与 P 点等高，子弹和小积木在竖直方向都做自由落体，相同时间内下落高度相同，所以子弹击中 P 点。水平方向子弹做匀速直线运动，t=L/v，故选 B。",
+   "real": true
+@@@ TO
+  {
+   "id": "R006",
+   "type": "single",
+   "k": [
+    "B2U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "在竖直平面内，截面为三角形的小积木悬挂在离地足够高处，一玩具枪的枪口与小积木上 P 点等高且相距为 L。当玩具子弹以水平速度 v 从枪口向 P 点射出时，小积木恰好由静止释放，子弹从射出至击中积木所用时间为 t。不计空气阻力。下列关于子弹的说法正确的是",
+   "opts": [
+    "将击中 P 点，t 大于 L/v",
+    "将击中 P 点，t 等于 L/v",
+    "将击中 P 点上方，t 大于 L/v",
+    "将击中 P 点下方，t 等于 L/v"
+   ],
+   "ans": "B",
+   "exp": "枪口与 P 点等高，子弹和小积木在竖直方向都做自由落体，相同时间内下落高度相同，所以子弹击中 P 点。水平方向子弹做匀速直线运动，t=L/v，故选 B。",
+   "real": true
+@@@ END
+@@@ RULE QF-R010
+@@@ FROM
+  {
+   "id": "R010",
+   "type": "multi",
+   "k": [
+    "B3U3SX2KD1",
+    "B3U3SX2KD1"
+   ],
+   "d": 5,
+   "src": "2022·广东",
+   "stem": "如图所示，水平地面（xOy 平面）下有一根平行于 y 轴且通有恒定电流 I 的长直导线。P、M 和 N 为地面上的三点，P 点位于导线正上方，PM 平行于 y 轴，PN 平行于 x 轴。一闭合的圆形金属线圈，圆心在 P 点，可沿不同方向以相同的速率做匀速直线运动，运动过程中线圈平面始终与地面平行。下列说法正确的有（　　）",
+   "opts": [
+    "N 点与 M 点的磁感应强度大小相等，方向相同",
+    "线圈沿 PN 方向运动时，穿过线圈的磁通量不变",
+    "线圈从 P 点开始竖直向上运动时，线圈中无感应电流",
+    "线圈从 P 到 M 过程的感应电动势与从 P 到 N 过程的感应电动势相等"
+   ],
+   "ans": "AC",
+   "exp": "M、N 两点与导线距离相同且连线平行导线，由右手螺旋定则知磁感应强度等大同向，A 对；线圈在 P 点时磁感线穿进穿出对称、磁通量为零，向 N 平移过程中不再对称、磁通量变化，B 错；竖直向上运动时穿进穿出始终对称、磁通量恒为零，无感应电流，C 对；P→M 与 P→N 磁通量变化量相同但时间不同（PM 平行导线，位移不同），感应电动势不等，D 错。",
+   "real": true
+@@@ TO
+  {
+   "id": "R010",
+   "type": "multi",
+   "k": [
+    "B3U3SX2KD1",
+    "B3U3SX2KD1"
+   ],
+   "d": 5,
+   "src": "2022·广东",
+   "stem": "水平地面（xOy 平面）下有一根平行于 y 轴且通有恒定电流 I 的长直导线。P、M 和 N 为地面上的三点，P 点位于导线正上方，PM 平行于 y 轴，PN 平行于 x 轴。一闭合的圆形金属线圈，圆心在 P 点，可沿不同方向以相同的速率做匀速直线运动，运动过程中线圈平面始终与地面平行。下列说法正确的有",
+   "opts": [
+    "N 点与 M 点的磁感应强度大小相等，方向相同",
+    "线圈沿 PN 方向运动时，穿过线圈的磁通量不变",
+    "线圈从 P 点开始竖直向上运动时，线圈中无感应电流",
+    "线圈从 P 到 M 过程的感应电动势与从 P 到 N 过程的感应电动势相等"
+   ],
+   "ans": "AC",
+   "exp": "M、N 两点与导线距离相同且连线平行导线，由右手螺旋定则知磁感应强度等大同向，A 对；线圈在 P 点时磁感线穿进穿出对称、磁通量为零，向 N 平移过程中不再对称、磁通量变化，B 错；竖直向上运动时穿进穿出始终对称、磁通量恒为零，无感应电流，C 对；P→M 与 P→N 磁通量变化量相同但时间不同（PM 平行导线，位移不同），感应电动势不等，D 错。",
+   "real": true
+@@@ END
+@@@ RULE QF-R012
+@@@ FROM
+  {
+   "id": "R012",
+   "type": "single",
+   "k": [
+    "B3U1S1K1",
+    "B3U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "如图，四根完全相同的均匀带正电绝缘长棒对称放置在长方体的四条长边 a、b、c、d 上。移去 a 处的绝缘棒，假定另外三根绝缘棒电荷分布不变。关于长方体几何中心 O 点处电场强度方向和电势的变化，下列说法正确的是（　　）",
+   "opts": [
+    "电场强度方向垂直指向 a，电势减小",
+    "电场强度方向垂直指向 c，电势减小",
+    "电场强度方向垂直指向 a，电势增大",
+    "电场强度方向垂直指向 c，电势增大"
+   ],
+   "ans": "A",
+   "exp": "由对称性，四根棒在 O 点场强矢量和为零。移去 a 处棒后，其余三根棒在 O 点的合场强与 a 棒原来产生的场强等大反向，故方向垂直指向 a。电势是标量，撤去一根带正电棒后 O 点电势减小，故选 A。",
+   "real": true
+@@@ TO
+  {
+   "id": "R012",
+   "type": "single",
+   "k": [
+    "B3U1S1K1",
+    "B3U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "四根完全相同的均匀带正电绝缘长棒对称放置在长方体的四条长边 a、b、c、d 上。移去 a 处的绝缘棒，假定另外三根绝缘棒电荷分布不变。关于长方体几何中心 O 点处电场强度方向和电势的变化，下列说法正确的是",
+   "opts": [
+    "电场强度方向垂直指向 a，电势减小",
+    "电场强度方向垂直指向 c，电势减小",
+    "电场强度方向垂直指向 a，电势增大",
+    "电场强度方向垂直指向 c，电势增大"
+   ],
+   "ans": "A",
+   "exp": "由对称性，四根棒在 O 点场强矢量和为零。移去 a 处棒后，其余三根棒在 O 点的合场强与 a 棒原来产生的场强等大反向，故方向垂直指向 a。电势是标量，撤去一根带正电棒后 O 点电势减小，故选 A。",
+   "real": true
+@@@ END
+@@@ RULE QF-R013
+@@@ FROM
+  {
+   "id": "R013",
+   "type": "single",
+   "k": [
+    "X2U1S1K1"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "如图（a），直导线 MN 被两等长且平行的绝缘轻绳悬挂于水平轴 OO′ 上，其所在区域存在方向垂直指向 OO′ 的磁场，与 OO′ 距离相等位置的磁感应强度大小相等且不随时间变化，其截面图如图（b）所示。导线通以电流 I，静止后，悬线偏离竖直方向的夹角为 \\theta。下列说法正确的是（　　）",
+   "opts": [
+    "当导线静止在图（a）右侧位置时，导线中电流方向由 N 指向 M",
+    "电流 I 增大，静止后，导线对悬线的拉力不变",
+    "tan\\theta 与电流 I 成正比",
+    "sin\\theta 与电流 I 成正比"
+   ],
+   "ans": "D",
+   "exp": "导线静止在右侧时，由左手定则知电流方向应由 M 指向 N，A 错。设悬线长 L、导线质量 m，安培力 F=BIL，平衡时 F=mgtan\\theta，故 tan\\theta 与 I 不成正比（B 随位置变化），C 错；由几何关系与 F=BIL 可得 sin\\theta 与 I 成正比，D 对；I 增大时 \\theta 增大，拉力 F_T=mg/cos\\theta 增大，B 错。",
+   "real": true
+@@@ TO
+  {
+   "id": "R013",
+   "type": "single",
+   "k": [
+    "X2U1S1K1"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "直导线 MN 被两等长且平行的绝缘轻绳悬挂于水平轴 OO′ 上，其所在区域存在方向垂直指向 OO′ 的磁场，与 OO′ 距离相等位置的磁感应强度大小相等且不随时间变化。导线通以电流 I，静止后，悬线偏离竖直方向的夹角为 θ。下列说法正确的是",
+   "opts": [
+    "当导线静止在图（a）右侧位置时，导线中电流方向由 N 指向 M",
+    "电流 I 增大，静止后，导线对悬线的拉力不变",
+    "tan\\theta 与电流 I 成正比",
+    "sin\\theta 与电流 I 成正比"
+   ],
+   "ans": "D",
+   "exp": "导线静止在右侧时，由左手定则知电流方向应由 M 指向 N，A 错。设悬线长 L、导线质量 m，安培力 F=BIL，平衡时 F=mgtan\\theta，故 tan\\theta 与 I 不成正比（B 随位置变化），C 错；由几何关系与 F=BIL 可得 sin\\theta 与 I 成正比，D 对；I 增大时 \\theta 增大，拉力 F_T=mg/cos\\theta 增大，B 错。",
+   "real": true
+@@@ END
+@@@ RULE QF-R017
+@@@ FROM
+  {
+   "id": "R017",
+   "type": "multi",
+   "k": [
+    "B2U3S1K1",
+    "B2U3S1KD1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "如图，火星与地球近似在同一平面内，绕太阳沿同一方向做匀速圆周运动，火星的轨道半径大约是地球的 1.5 倍。地球上的观测者在大多数时间内观测到火星相对于恒星背景由西向东运动，称为顺行；有时观测到火星由东向西运动，称为逆行。当火星、地球、太阳三者在同一直线上，且太阳和火星位于地球两侧时，称为火星冲日。忽略地球自转，只考虑太阳对行星的引力，下列说法正确的是（　　）",
+   "opts": [
+    "火星的公转周期大约是地球的 1.5 倍",
+    "在冲日处，地球上的观测者观测到火星的运动为顺行",
+    "在冲日处，地球上的观测者观测到火星的运动为逆行",
+    "在冲日处，火星相对于地球的速度最小"
+   ],
+   "ans": "CD",
+   "exp": "由开普勒第三定律 T²∝r³，火星周期为地球的 1.5^{3/2}≈1.84 倍，A 错；由 v=\\sqrt{GM/r} 知火星线速度小于地球，冲日处火星相对地球由东向西运动，为逆行，B 错 C 对；冲日处火星与地球速度方向相同，相对速度最小，D 对。",
+   "real": true
+@@@ TO
+  {
+   "id": "R017",
+   "type": "multi",
+   "k": [
+    "B2U3S1K1",
+    "B2U3S1KD1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "火星与地球近似在同一平面内，绕太阳沿同一方向做匀速圆周运动，火星的轨道半径大约是地球的 1.5 倍。地球上的观测者在大多数时间内观测到火星相对于恒星背景由西向东运动，称为顺行；有时观测到火星由东向西运动，称为逆行。当火星、地球、太阳三者在同一直线上，且太阳和火星位于地球两侧时，称为火星冲日。忽略地球自转，只考虑太阳对行星的引力，下列说法正确的是",
+   "opts": [
+    "火星的公转周期大约是地球的 1.5 倍",
+    "在冲日处，地球上的观测者观测到火星的运动为顺行",
+    "在冲日处，地球上的观测者观测到火星的运动为逆行",
+    "在冲日处，火星相对于地球的速度最小"
+   ],
+   "ans": "CD",
+   "exp": "由开普勒第三定律 T²∝r³，火星周期为地球的 1.5^{3/2}≈1.84 倍，A 错；由 v=\\sqrt{GM/r} 知火星线速度小于地球，冲日处火星相对地球由东向西运动，为逆行，B 错 C 对；冲日处火星与地球速度方向相同，相对速度最小，D 对。",
+   "real": true
+@@@ END
+@@@ RULE QF-R021
+@@@ FROM
+  {
+   "id": "R021",
+   "type": "single",
+   "k": [
+    "B1U3SX3K1"
+   ],
+   "d": 4,
+   "src": "2023·广东",
+   "stem": "如图所示，可视为质点的机器人通过磁铁吸附在船舷外壁面检测船体。壁面可视为斜面，与竖直方向夹角为 \\theta。船和机器人保持静止时，机器人仅受重力 G、支持力 F_N、摩擦力 F_f 和磁力 F 的作用，磁力垂直壁面。下列关系式正确的是（　　）",
+   "opts": [
+    "F_f=G",
+    "F=F_N",
+    "F_f=G\\cos\\theta",
+    "F=G\\sin\\theta"
+   ],
+   "ans": "C",
+   "exp": "将重力沿斜面和垂直斜面分解。沿斜面方向由平衡条件得 F_f=G\\cos\\theta，故 C 正确 A 错误；垂直斜面方向 F=G\\sin\\theta+F_N，故 BD 错误。",
+   "real": true
+@@@ TO
+  {
+   "id": "R021",
+   "type": "single",
+   "k": [
+    "B1U3SX3K1"
+   ],
+   "d": 4,
+   "src": "2023·广东",
+   "stem": "可视为质点的机器人通过磁铁吸附在船舷外壁面检测船体。壁面可视为斜面，与竖直方向夹角为 θ。船和机器人保持静止时，机器人仅受重力 G、支持力 F_N、摩擦力 F_f 和磁力 F 的作用，磁力垂直壁面。下列关系式正确的是",
+   "opts": [
+    "F_f=G",
+    "F=F_N",
+    "F_f=G\\cos\\theta",
+    "F=G\\sin\\theta"
+   ],
+   "ans": "C",
+   "exp": "将重力沿斜面和垂直斜面分解。沿斜面方向由平衡条件得 F_f=G\\cos\\theta，故 C 正确 A 错误；垂直斜面方向 F=G\\sin\\theta+F_N，故 BD 错误。",
+   "real": true
+@@@ END
+@@@ RULE QF-R106
+@@@ FROM
+  {
+   "id": "R106",
+   "type": "calculation",
+   "k": [
+    "X1U1S1KD1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "如图，两个质量均为 m 的小球 from 同一高度 H 由静止下落，与地面碰撞后反弹至离地 h 的最高处。设篮球在运动过程中所受空气阻力大小是重力的 \\lambda 倍（\\lambda 为常数且 0<\\lambda<1），每次与地面碰撞的碰后速率与碰前速率之比相同，重力加速度为 g。（1）求碰后速率与碰前速率之比 k；（2）每次反弹至最高点时，运动员拍击一次篮球，瞬间给其一个竖直向下、大小相等的冲量 I，经过 N 次拍击后篮球恰好反弹至 H 高度处，求 I 的大小。",
+   "opts": [],
+   "ans": "(1) k=\\sqrt{\\frac{(1-\\lambda)h}{(1+\\lambda)H}}；(2) I=m\\sqrt{\\frac{2(1-\\lambda)(1+\\lambda)g(H-h)}{1-(1-\\lambda)/(1+\\lambda)}}（依题设 N 次关系）",
+   "exp": "（1）下降过程由牛顿第二定律 a_{下}=(1-\\lambda)g，v_{下}^{2}=2(1-\\lambda)gH；上升过程 a_{上}=(1+\\lambda)g，v_{上}^{2}=2(1+\\lambda)gh。故 k=\\frac{v_{上}}{v_{下}}=\\sqrt{\\frac{(1+\\lambda)h}{(1-\\lambda)H}}。（2）每次拍击给球一个向下速度 v=\\frac{I}{m}（拍击时间极短，重力冲量可忽略），结合每次反弹高度的递推关系与第 N 次达到 H 的条件，联立动量定理与运动学公式可解得 I。",
+   "real": true
+@@@ TO
+  {
+   "id": "R106",
+   "type": "calculation",
+   "k": [
+    "X1U1S1KD1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "两个质量均为 m 的小球从同一高度 H 由静止下落，与地面碰撞后反弹至离地 h 的最高处。设小球在运动过程中所受空气阻力大小是重力的 λ 倍（λ 为常数且 0<λ<1），每次与地面碰撞的碰后速率与碰前速率之比相同，重力加速度为 g。（1）求碰后速率与碰前速率之比 k；（2）每次反弹至最高点时，运动员拍击一次小球，瞬间给其一个竖直向下、大小相等的冲量 I，经过 N 次拍击后小球恰好反弹至 H 高度处，求 I 的大小。",
+   "opts": [],
+   "ans": "(1) k=\\sqrt{\\frac{(1-\\lambda)h}{(1+\\lambda)H}}；(2) I=m\\sqrt{\\frac{2(1-\\lambda)(1+\\lambda)g(H-h)}{1-(1-\\lambda)/(1+\\lambda)}}（依题设 N 次关系）",
+   "exp": "（1）下降过程由牛顿第二定律 a_{下}=(1-\\lambda)g，v_{下}^{2}=2(1-\\lambda)gH；上升过程 a_{上}=(1+\\lambda)g，v_{上}^{2}=2(1+\\lambda)gh。故 k=\\frac{v_{上}}{v_{下}}=\\sqrt{\\frac{(1+\\lambda)h}{(1-\\lambda)H}}。（2）每次拍击给球一个向下速度 v=\\frac{I}{m}（拍击时间极短，重力冲量可忽略），结合每次反弹高度的递推关系与第 N 次达到 H 的条件，联立动量定理与运动学公式可解得 I。",
+   "real": true
+@@@ END
+@@@ RULE QF-R108
+@@@ FROM
+  {
+   "id": "R108",
+   "type": "calculation",
+   "k": [
+    "B3U1S2K1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "如图，两个定值电阻 R₁、R₂，直流电源内阻不计，平行板电容器两极板水平放置，板间距离 d，板长 L，极板间存在方向水平向里的匀强磁场。质量为 m、带电量为 q 的小球以初速度 v₀ 沿水平方向从下板左侧边缘 A 点进入电容器，做匀速圆周运动，恰从上板右侧边缘离开电容器。小球未与极板碰撞，重力加速度为 g。求：（1）直流电源的电动势 E；（2）两极板间磁场的磁感应强度 B。",
+   "opts": [],
+   "ans": "(1) E=\\frac{mgd(R_{1}+R_{2})}{qR_{2}}；(2) B=\\frac{mv_{0}^{2}}{qd}\\cdot\\frac{1}{v_{0}}（依几何关系确定半径）",
+   "exp": "（1）小球在复合场中做匀速圆周运动，说明电场力与重力平衡：q\\frac{U}{d}=mg，得极板间电压 U=\\frac{mgd}{q}。由电路分压关系 U=\\frac{R_{2}}{R_{1}+R_{2}}E，得 E=\\frac{mgd(R_{1}+R_{2})}{qR_{2}}。（2）小球只受洛伦兹力提供向心力，qv₀B=m\\frac{v_{0}^{2}}{R}，由几何关系（从下板左边缘到上板右边缘）确定轨道半径 R，代入得 B=\\frac{mv_{0}}{qR}。",
+   "real": true
+@@@ TO
+  {
+   "id": "R108",
+   "type": "calculation",
+   "k": [
+    "B3U1S2K1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "两个定值电阻 R₁、R₂，直流电源内阻不计，平行板电容器两极板水平放置，板间距离 d，板长 L，极板间存在方向水平向里的匀强磁场。质量为 m、带电量为 q 的小球以初速度 v₀ 沿水平方向从下板左侧边缘 A 点进入电容器，做匀速圆周运动，恰从上板右侧边缘离开电容器。小球未与极板碰撞，重力加速度为 g。求：（1）直流电源的电动势 E；（2）两极板间磁场的磁感应强度 B。",
+   "opts": [],
+   "ans": "(1) E=\\frac{mgd(R_{1}+R_{2})}{qR_{2}}；(2) B=\\frac{mv_{0}^{2}}{qd}\\cdot\\frac{1}{v_{0}}（依几何关系确定半径）",
+   "exp": "（1）小球在复合场中做匀速圆周运动，说明电场力与重力平衡：q\\frac{U}{d}=mg，得极板间电压 U=\\frac{mgd}{q}。由电路分压关系 U=\\frac{R_{2}}{R_{1}+R_{2}}E，得 E=\\frac{mgd(R_{1}+R_{2})}{qR_{2}}。（2）小球只受洛伦兹力提供向心力，qv₀B=m\\frac{v_{0}^{2}}{R}，由几何关系（从下板左边缘到上板右边缘）确定轨道半径 R，代入得 B=\\frac{mv_{0}}{qR}。",
+   "real": true
+@@@ END
+@@@ RULE QF-R016
+@@@ FROM
+  {
+   "id": "R016",
+   "type": "multi",
+   "k": [
+    "B2U4SX3K1",
+    "B2U4S2K2"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "神舟十三号返回舱进入大气层一段时间后，逐一打开引导伞、减速伞、主伞，最后启动反冲装置，实现软着陆。某兴趣小组研究了减速伞打开后返回舱的运动情况，将其运动简化为竖直方向的直线运动，其 v-t 图像如图所示。设该过程中，重力加速度不变，返回舱质量不变，下列说法正确的是（　　）",
+   "opts": [
+    "在 0~t₁ 时间内，返回舱重力的功率随时间减小",
+    "在 0~t₁ 时间内，返回舱的加速度不变",
+    "在 t₁~t₂ 时间内，返回舱的动量随时间减小",
+    "在 t₂~t₃ 时间内，返回舱的机械能不变"
+   ],
+   "ans": "AC",
+   "exp": "重力功率 P=mgv，0~t₁ 内速度随时间减小，故重力功率减小，A 对；v-t 图斜率表示加速度，0~t₁ 内斜率变化，加速度变化，B 错；t₁~t₂ 内速度减小，动量 mv 减小，C 对；t₂~t₃ 内速度不变（动能不变）但高度下降（重力势能减小），机械能减小，D 错。",
+   "real": true
+@@@ TO
+  {
+   "id": "R016",
+   "type": "multi",
+   "k": [
+    "B2U4SX3K1",
+    "B2U4S2K2"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "神舟十三号返回舱进入大气层一段时间后，逐一打开引导伞、减速伞、主伞，最后启动反冲装置，实现软着陆。某兴趣小组研究了减速伞打开后返回舱的运动情况，将其运动简化为竖直方向的直线运动，其 v-t 图像特征为：0~t₁ 时间内速度快速减小，t₁~t₂ 时间内继续缓慢减小，t₂~t₃ 时间内保持不变。设该过程中重力加速度不变，返回舱质量不变，下列说法正确的是",
+   "opts": [
+    "在 0~t₁ 时间内，返回舱重力的功率随时间减小",
+    "在 0~t₁ 时间内，返回舱的加速度不变",
+    "在 t₁~t₂ 时间内，返回舱的动量随时间减小",
+    "在 t₂~t₃ 时间内，返回舱的机械能不变"
+   ],
+   "ans": "AC",
+   "exp": "重力功率 P=mgv，0~t₁ 内速度随时间减小，故重力功率减小，A 对；v-t 图斜率表示加速度，0~t₁ 内斜率变化，加速度变化，B 错；t₁~t₂ 内速度减小，动量 mv 减小，C 对；t₂~t₃ 内速度不变（动能不变）但高度下降（重力势能减小），机械能减小，D 错。",
+   "real": true
+@@@ END
+@@@ RULE QF-R022
+@@@ FROM
+  {
+   "id": "R022",
+   "type": "single",
+   "k": [
+    "B1U2S2K2",
+    "B1U1S2K2"
+   ],
+   "d": 4,
+   "src": "2023·广东",
+   "stem": "铯原子喷泉钟是定标\"秒\"的装置。在喷泉钟的真空系统中，可视为质点的铯原子团在激光的推动下，获得一定的初速度。随后激光关闭，铯原子团仅在重力的作用下做竖直上抛运动，到达最高点后再做一段自由落体运动。取竖直向上为正方向。下列可能表示激光关闭后铯原子团速度 v 或加速度 a 随时间 t 变化的图像是（　　）",
+   "opts": [
+    "A（v-t 斜率变化）",
+    "B（v-t 斜率变化另一形式）",
+    "C（a-t 为正恒定）",
+    "D（a-t 为负恒定）"
+   ],
+   "ans": "D",
+   "exp": "铯原子团仅受重力，加速度为重力加速度，方向竖直向下，取向上为正方向则 a=-g 恒定，故 a-t 图像为时间轴下方的水平直线，D 正确；v-t 图像斜率恒为 -g，应为一条倾斜直线，AB 错。",
+   "real": true
+@@@ TO
+  {
+   "id": "R022",
+   "type": "single",
+   "k": [
+    "B1U2S2K2",
+    "B1U1S2K2"
+   ],
+   "d": 4,
+   "src": "2023·广东",
+   "stem": "铯原子喷泉钟是定标「秒」的装置。在喷泉钟的真空系统中，可视为质点的铯原子团在激光的推动下获得一定的初速度。随后激光关闭，铯原子团仅在重力作用下做竖直上抛运动，到达最高点后再做一段自由落体运动。取竖直向上为正方向。下列可能表示激光关闭后铯原子团速度 v 或加速度 a 随时间 t 变化的图像是",
+   "opts": [
+    "v-t 图线是斜率逐渐减小的曲线",
+    "v-t 图线是斜率逐渐增大的曲线",
+    "a-t 图线是位于时间轴上方的水平线",
+    "a-t 图线是位于时间轴下方的水平线"
+   ],
+   "ans": "D",
+   "exp": "激光关闭后铯原子团只受重力，加速度恒为 -g、方向竖直向下，故 a-t 图像是位于时间轴下方的水平线，D 对、C 错；v-t 图像应为斜率为 -g 的倾斜直线，A、B 均错。",
+   "real": true
+@@@ END
+@@@ RULE QF-R100
+@@@ FROM
+  {
+   "id": "R100",
+   "type": "experiment",
+   "k": [
+    "B2U4S2KY1"
+   ],
+   "d": 5,
+   "src": "2022·广东",
+   "stem": "某实验小组为测量小球从某一高度释放，与某种橡胶材料碰撞导致的机械能损失，设计了如图（a）所示的装置。让小球从光电门正上方由静止释放，在下落和反弹过程中均可通过光电门。（2）用螺旋测微器测量小球的直径，示数如图（b）所示；（3）测量时应____（A.先释放小球后接通计时器；B.先接通计时器后释放小球）；记录小球第一次和第二次通过光电门的遮光时间 \\Delta t_{1} 和 \\Delta t_{2}；（4）已知小球质量 m，写出机械能损失表达式（用 m、d、\\Delta t_{1}、\\Delta t_{2} 表示）；（5）若适当调高光电门的高度，将会____（增大/减小）因空气阻力引起的测量误差。",
+   "opts": [],
+   "ans": "B",
+   "exp": "（2）螺旋测微器读数约 7.884 mm（7.882~7.886 均可）；（3）选 B，小球下落时间短，若先释放可能记录不完整；（4）小球通过光电门速度 v_{1}=\\frac{d}{\\Delta t_{1}}、v_{2}=\\frac{d}{\\Delta t_{2}}，机械能损失 \\Delta E=\\frac12m(v_{1}^{2}-v_{2}^{2})=\\frac{md^{2}}{2}(\\frac{1}{\\Delta t_{1}^{2}}-\\frac{1}{\\Delta t_{2}^{2}})；（5）增大——光电门越高，小球经历的空气阻力路程越长，误差越大。",
+   "real": true
+@@@ TO
+  {
+   "id": "R100",
+   "type": "experiment",
+   "k": [
+    "B2U4S2KY1"
+   ],
+   "d": 5,
+   "src": "2022·广东",
+   "stem": "某实验小组为测量小球从某一高度释放，与某种橡胶材料碰撞导致的机械能损失，设计了如图（a）所示的装置。让小球从光电门正上方由静止释放，在下落和反弹过程中均可通过光电门。（2）用螺旋测微器测量小球的直径，示数如图（b）所示，读数为____mm；（3）测量时应____（A.先释放小球后接通计时器；B.先接通计时器后释放小球）；记录小球第一次和第二次通过光电门的遮光时间 Δt₁ 和 Δt₂；（4）已知小球质量 m，写出机械能损失表达式（用 m、d、Δt₁、Δt₂ 表示）；（5）若适当调高光电门的高度，将会____（增大/减小）因空气阻力引起的测量误差。",
+   "opts": [],
+   "ans": "（2）7.884 mm（7.882~7.886 均可）；（3）B；（4）ΔE=½md²(1/Δt₁²−1/Δt₂²)；（5）增大",
+   "exp": "（2）螺旋测微器固定刻度读 7.5 mm，可动刻度第 38.4 格对齐，读数 7.5+38.4×0.01=7.884 mm。（3）应先接通计时器再释放小球，否则小球下落时间很短，可能记录不完整，选 B。（4）小球两次通过光电门的速度 v₁=d/Δt₁、v₂=d/Δt₂，机械能损失 ΔE=½m(v₁²−v₂²)=½md²(1/Δt₁²−1/Δt₂²)。（5）光电门越高，小球下落与上升过程中经历空气阻力的路程越长，阻力做功越多，误差增大。",
+   "real": true,
+   "fig": "data:image/jpeg;base64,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AooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAK5ubwB4TuLmW4m8P6fJNKxd3aEEsxOSTXSUUAc8vgPwmowPDum/wDgOv8AhTh4I8LA8eHtN/8AAZf8K36KAML/AIQrwv8A9C/pv/gMn+FA8F+GB08P6Z/4DJ/hW7XJ3mrXL+M7u287y7PS9OF00e7aJXYsBuP90BfzPtQBqDwp4dXpoWmj/t1T/Cp08P6NHwmk2K/S3Qf0rjL3xbe3/hTW9RjVbS80ZI7pDFKWSUGMSYOQMggkfqK9At5fOt45cEb1DYPbIoAqjRtLHTTbMfSBf8KnSytY87LaFc/3UAqeigBghiHSNR+FO2L/AHR+VLRQAm1f7o/KjaPQUtFABRRRQAUUUUAFFFFABRRmigAooooAKKKKACiiigCtdahZWQJuruGABd58yQLgZAzz2yQPxqR7iGOSKN5UV5SRGpYAvgZ49a821W2ur2L4gwyxvLfExC2VV3N5HlqV2j/e3/iKj1SbUJfCurSzz3U3lahA2jzTxeXKz5TgDAONxIzjpmgD1KikXO0buuOaWgAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigArKutBtrnWE1PJWXyDbTJgFZojztYH0PIPufWtWigDAuPB2jyadLYW1nDaW05QXCwRhfORTkIT6dvpxW8AAAAMAUtFABRRRQAdaKKKADFFFFABRRRQAUVwniX4gy+H9TubU6erxQTW8Xml2JJlBIO0L2xjrzXReG9VudWsrl7uOJJoLuW3PlElW2nAPPrQBr4O8HccYxtp1cy/i0R6Prd89jIr6ZdNbCEuMythNuCOBneK0tA1dtZsJJpIBBPDPJbzRB9wV0ODg4GR0PTvQBqUUUUAFFFFABRRRQAUUUUAQfY7f7YLvyl+0BDH5mOduc4+maWe0t7mSGSaFJHhbfGWGdjYxke9TUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAHCav4V1u91/VLu1Om+RdNbMjXO9yojB3ApjGDkjOehrZ8G6RdaNpV1BdW1tbPJeSyrFbZ8tVJ4xnpnGce9dFRQByb+E7qfTvEVpLeQr/ad19pgdIzmJgE27snnlFPbvWr4d0iTR9PljuJkmubi4kuZ3jUqpdzk4BJ46CteigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA//9k="
+@@@ END

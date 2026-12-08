@@ -1,0 +1,53 @@
+@@@ RULE 主观题要点评分
+@@@ FROM
+          <div class="rate-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip" onclick="App.gradePending('${q.id}',${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+@@@ TO
+          <div class="rate-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip" onclick="App.gradePending('${q.id}',${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+          <div class="mini-note" style="margin-top:8px">或按要点给分（勾选真正做到的步骤，比整体估分更客观）</div>
+          <div class="rubric-chips">${rubricItems(q).map((t,i)=>`<span class="rubric-chip ${(UI.rubric&&UI.rubric[q.id]&&UI.rubric[q.id][i])?"on":""}" role="button" tabindex="0" onclick="App.toggleRubric('${q.id}',${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.toggleRubric('${q.id}',${i})}">${i+1}. ${esc(t)}</span>`).join("")}</div>
+          <button class="btn sm ghost" style="margin-top:6px" onclick="App.applyRubric('${q.id}')">按要点计分</button>
+@@@ END
+
+@@@ RULE 要点评分实现
+@@@ FROM
+    gradePending(qid,rate){
+@@@ TO
+    toggleRubric(qid,i){
+      UI.rubric=UI.rubric||{};
+      const arr=(UI.rubric[qid]||[false,false,false,false]).slice();
+      arr[i]=!arr[i]; UI.rubric[qid]=arr;
+      try{ renderSheet(); }catch(_){}
+    },
+    applyRubric(qid){
+      const arr=(UI.rubric&&UI.rubric[qid])||[];
+      const n=arr.filter(Boolean).length;
+      if(!n){ toast("先勾选真正做到的步骤"); return; }
+      const rate=Math.round(n/arr.length*100)/100;
+      App.gradePending(qid,rate);
+      if(UI.rubric) delete UI.rubric[qid];
+      toast("按要点计分："+n+"/"+arr.length+" → "+Math.round(rate*100)+"%");
+    },
+    gradePending(qid,rate){
+@@@ END
+
+@@@ RULE 要点评分标准与样式
+@@@ FROM
+.q-fig svg{width:100%;max-width:420px;height:auto}
+@@@ TO
+.q-fig svg{width:100%;max-width:420px;height:auto}
+.rubric-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.rubric-chip{font-size:12px;padding:5px 9px;border:1px solid var(--border);border-radius:999px;cursor:pointer;color:var(--muted);background:var(--card-alt)}
+.rubric-chip.on{background:var(--ok-soft);border-color:var(--ok);color:var(--ok);font-weight:700}
+@@@ END
+
+@@@ RULE 要点条目定义
+@@@ FROM
+  function renderSheet(){
+@@@ TO
+  // 通用评分要点：不虚构每题的细则，只给可自检的四个维度
+  function rubricItems(q){
+    if(q&&q.type==="experiment") return ["原理与器材正确","步骤与操作规范","读数与数据处理","结论与误差分析"];
+    return ["写出相关公式","代入数据正确","结果数值正确","单位与方向规范"];
+  }
+  function renderSheet(){
+@@@ END

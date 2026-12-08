@@ -1,0 +1,66 @@
+@@@ RULE 弹层头部按钮统一样式
+@@@ FROM
+.sheet-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 16px 10px;border-bottom:1px solid var(--border);font-weight:750;flex-shrink:0}
+@@@ TO
+.sheet-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 16px 10px;border-bottom:1px solid var(--border);font-weight:750;flex-shrink:0}
+.sheet-header .icon-btn{min-width:40px;min-height:40px;font-size:16px;border-radius:10px}
+.sheet-header .icon-btn:active{background:var(--card-alt)}
+@@@ END
+
+@@@ RULE 主弹层关闭按钮去掉零散内联尺寸
+@@@ FROM
+<button id="sheet-close" class="icon-btn" aria-label="关闭弹层" onclick="App.closeSheet()" style="min-height:40px;min-width:40px">✕</button>
+@@@ TO
+<button id="sheet-close" class="icon-btn" aria-label="关闭弹层" onclick="App.closeSheet()">✕</button>
+@@@ END
+
+@@@ RULE 搜索弹层关闭按钮与其他弹层一致
+@@@ FROM
+<div class="sheet-header"><span>🔍 搜索「${esc(q.trim())}」</span><button class="icon-btn" onclick="App.closeSheet()" style="min-height:32px;min-width:32px">✕</button></div>
+@@@ TO
+<div class="sheet-header"><span>🔍 搜索「${esc(q.trim())}」</span><button class="icon-btn" aria-label="关闭弹层" onclick="App.closeSheet()">✕</button></div>
+@@@ END
+
+@@@ RULE 答题卡关闭文案统一
+@@@ FROM
+          <button class="btn ghost" onclick="App.closeSheet()">继续答题</button>
+@@@ TO
+          <button class="btn ghost" onclick="App.closeSheet()">关闭</button>
+@@@ END
+
+@@@ RULE 笔记弹层关闭文案统一
+@@@ FROM
+        <div class="btn-row" style="margin-top:10px"><button class="btn primary" onclick="App.saveNote('${q.id}')">保存笔记</button><button class="btn ghost" onclick="App.closeSheet()">取消</button></div>
+@@@ TO
+        <div class="btn-row" style="margin-top:10px"><button class="btn primary" onclick="App.saveNote('${q.id}')">保存笔记</button><button class="btn ghost" onclick="App.closeSheet()">关闭</button></div>
+@@@ END
+
+@@@ RULE 导入弹层关闭文案统一
+@@@ FROM
+        <div class="btn-row" style="margin-top:12px"><button class="btn primary" onclick="App.confirmImport('merge')">合并到当前数据</button><button class="btn err" onclick="App.confirmImport('replace')">覆盖当前数据</button><button class="btn ghost" onclick="App.closeSheet()">取消</button></div>
+@@@ TO
+        <div class="btn-row" style="margin-top:12px"><button class="btn primary" onclick="App.confirmImport('merge')">合并到当前数据</button><button class="btn err" onclick="App.confirmImport('replace')">覆盖当前数据</button><button class="btn ghost" onclick="App.closeSheet()">关闭</button></div>
+@@@ END
+
+@@@ RULE 图标按钮去掉浏览器默认边框
+@@@ FROM
+.sheet-header .icon-btn{min-width:40px;min-height:40px;font-size:16px;border-radius:10px}
+@@@ TO
+.sheet-header .icon-btn{min-width:40px;min-height:40px;font-size:16px;border-radius:10px;border:none;background:transparent;color:var(--fg);display:inline-flex;align-items:center;justify-content:center}
+.sheet-header .icon-btn:hover{background:var(--card-alt)}
+.sheet-panel:focus{outline:none}
+@@@ END
+
+@@@ RULE 弹层打开时不聚焦关闭按钮
+@@@ FROM
+    if(!wasOpen){ const btn=document.getElementById("sheet-close"); if(btn&&btn.focus) setTimeout(()=>btn.focus(),0); }
+@@@ TO
+    // 打开时把焦点放到面板本身，而不是关闭按钮：避免一进弹层就出现橙色焦点环，误以为按钮被选中
+    if(!wasOpen){
+      const panel=(document.querySelector?document.querySelector(".sheet-panel"):null);
+      if(panel){
+        if(!panel.hasAttribute("tabindex")) panel.setAttribute("tabindex","-1");
+        if(panel.focus) setTimeout(function(){ try{ panel.focus({preventScroll:true}); }catch(_){ try{ panel.focus(); }catch(__){} } },0);
+      }
+    }
+@@@ END

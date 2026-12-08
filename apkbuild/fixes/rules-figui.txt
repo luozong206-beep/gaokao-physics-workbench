@@ -1,0 +1,60 @@
+@@@ RULE F30-safeImg-svg
+@@@ FROM
+  const safeImg = u => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u==null?"":u)) ? String(u) : "";
+@@@ TO
+  const safeImg = u => /^data:image\/(jpeg|png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(String(u==null?"":u)) ? String(u) : "";
+@@@ END
+@@@ RULE F31-buildQueue-exclude-needsFig
+@@@ FROM
+  function buildQueue(ids){
+    const s=stateCache||defaultState();
+    const qs=(ids||[]).map(id=>qMap.get(id)).filter(Boolean);
+    // 空输入明确返回空队列；绝不静默回退到全库（否则「错题为空」会误启动 200 题练习）
+    if(!qs.length) return [];
+@@@ TO
+  function buildQueue(ids){
+    const s=stateCache||defaultState();
+    // 依赖原卷配图、但题库未收录图片的题一律不进练习，避免「看图却无图」的死题
+    const qs=(ids||[]).map(id=>qMap.get(id)).filter(q=>q&&!q.needsFig);
+    // 空输入明确返回空队列；绝不静默回退到全库（否则「错题为空」会误启动 200 题练习）
+    if(!qs.length) return [];
+@@@ END
+@@@ RULE F32-mockpaper-exclude-needsFig
+@@@ FROM
+  function buildMockPaper(n){
+    const qs=D.questions.slice();
+@@@ TO
+  function buildMockPaper(n){
+    const qs=D.questions.filter(q=>!q.needsFig);
+@@@ END
+@@@ RULE F33-startSingle-needsFig-guard
+@@@ FROM
+    startSingle(id){ const q=E.getQuestion(id); if(!q){ toast("题目不存在"); return; } startSession([q],"单题精练"); },
+@@@ TO
+    startSingle(id){ const q=E.getQuestion(id); if(!q){ toast("题目不存在"); return; } if(q.needsFig){ toast("本题依赖原卷配图，题库暂未收录，已跳过"); return; } startSession([q],"单题精练"); },
+@@@ END
+@@@ RULE F34-practice-list-needsFig-tag
+@@@ FROM
+        ${shown.length?shown.map(q=>`<div class="row" onclick="App.startSingle('${q.id}')" style="cursor:pointer">
+          <div class="row-main"><div class="row-title">${q.real?`<span class="tag real">真题</span> `:""}${esc(R.stripTex(q.stem).slice(0,30))}${R.stripTex(q.stem).length>30?"…":""}</div>
+@@@ TO
+        ${shown.length?shown.map(q=>`<div class="row" onclick="App.startSingle('${q.id}')" style="cursor:pointer${q.needsFig?";opacity:.6":""}">
+          <div class="row-main"><div class="row-title">${q.real?`<span class="tag real">真题</span> `:""}${q.needsFig?`<span class="tag warn">需配图</span> `:""}${esc(R.stripTex(q.stem).slice(0,30))}${R.stripTex(q.stem).length>30?"…":""}</div>
+@@@ END
+@@@ RULE F35-session-fig-and-guard
+@@@ FROM
+        <div class="q-stem">${rmt(q.stem)}</div>
+        ${letterHtml}
+@@@ TO
+        <div class="q-stem">${rmt(q.stem)}</div>
+        ${q.fig&&R.safeImg(q.fig)?`<div style="margin:10px 0;text-align:center"><img src="${R.safeImg(q.fig)}" alt="题目配图" style="max-width:100%;border-radius:10px;border:1px solid var(--border)"></div>`:""}
+        ${q.needsFig?`<div class="reveal-panel" style="background:var(--warn-soft);border-style:dashed;color:var(--warn);font-size:12.5px">本题原卷配图未收录，建议对照课本原卷作答；该题已从普通练习与组卷中排除。</div>`:""}
+        ${letterHtml}
+@@@ END
+@@@ RULE F36-practice-filter-hint
+@@@ FROM
+        <div class="card-title"><span>🎛 组卷筛选</span><span class="tag">匹配 ${fCount} 题</span></div>
+@@@ TO
+        <div class="card-title"><span>🎛 组卷筛选</span><span class="tag">匹配 ${fCount} 题</span></div>
+        <div class="mini-note" style="margin-bottom:8px">依赖原卷配图且暂未收录图片的题，已自动从组卷与练习中排除。</div>
+@@@ END

@@ -1,0 +1,172 @@
+@@@ RULE 状态新增 AI 变式题
+@@@ FROM
+createdAt:Date.now(), aiChats:{}, aiReports:[] };
+@@@ TO
+createdAt:Date.now(), aiChats:{}, aiReports:[], aiVariants:[] };
+@@@ END
+
+@@@ RULE 迁移清洗变式题
+@@@ FROM
+    s.aiReports=[];
+@@@ TO
+    s.aiVariants=[];
+    if(Array.isArray(raw.aiVariants)) s.aiVariants=raw.aiVariants.filter(function(q){
+      return q&&typeof q==="object"&&typeof q.id==="string"&&typeof q.stem==="string"&&Array.isArray(q.opts)&&q.opts.length>=2;
+    }).slice(0,30).map(function(q){ return {
+      id:String(q.id).replace(/[^A-Za-z0-9_]/g,"").slice(0,40),
+      type:"single",k:(Array.isArray(q.k)?q.k:[]).filter(function(x){return typeof x==="string";}).slice(0,6),
+      d:2,src:String(q.src||"AI 变式").slice(0,80),real:false,
+      stem:String(q.stem).slice(0,1200),
+      opts:q.opts.slice(0,6).map(function(o){return String(o).slice(0,200);}),
+      ans:String(q.ans||"A").toUpperCase().charAt(0),
+      exp:String(q.exp||"").slice(0,4000)
+    }; }).filter(function(q){ return q.id&&q.stem&&q.opts.length>=2; });
+    s.aiReports=[];
+@@@ END
+
+@@@ RULE 存储层暴露变式题接口
+@@@ FROM
+setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,
+@@@ TO
+setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,
+    getAiVariants:()=>(stateCache&&stateCache.aiVariants)||[],
+    addAiVariant:q=>{ const s=stateCache||defaultState(); s.aiVariants=s.aiVariants||[];
+      if(!s.aiVariants.some(function(x){return x.id===q.id;})) s.aiVariants.unshift(q);
+      if(s.aiVariants.length>30) s.aiVariants=s.aiVariants.slice(0,30); saveState(); },
+@@@ END
+
+@@@ RULE 引擎支持注入题目
+@@@ FROM
+    getKp:id=>kpMap.get(id),getQuestion:id=>qMap.get(id),getExp:id=>expMap.get(id),
+@@@ TO
+    getKp:id=>kpMap.get(id),getQuestion:id=>qMap.get(id),getExp:id=>expMap.get(id),
+    addQuestion:q=>{ if(!q||!q.id||qMap.has(q.id)) return qMap.get(q.id)||null;
+      D.questions.push(q); qMap.set(q.id,q); return q; },
+@@@ END
+
+@@@ RULE App 增加变式题练习方法
+@@@ FROM
+    /* AI 对话留档：关掉弹层不再丢，下次进来接着问 */
+@@@ TO
+    /* AI 变式题：把模型输出结构化后注入题库，可以直接作答 */
+    saveVariant(obj,orig){
+      var id="V"+Date.now().toString(36)+Math.floor(Math.random()*100);
+      var opts=(obj.opts||[]).map(function(x){return String(x).slice(0,200);}).slice(0,6);
+      var ans=String(obj.ans||"A").toUpperCase().charAt(0);
+      if("ABCDEFG".indexOf(ans)<0||"ABCDEFG".indexOf(ans)>=opts.length) ans="A";
+      var item={id:id,type:"single",k:(orig&&orig.k||[]).slice(0,6),d:2,
+        src:"AI 变式 · "+String((orig&&orig.src)||"原题").slice(0,40),real:false,
+        stem:String(obj.stem||"").slice(0,1200),opts:opts,ans:ans,
+        exp:String(obj.exp||"").slice(0,3000)+"\n\n【最容易踩的坑】"+String(obj.trap||"").slice(0,600)};
+      if(!item.stem||opts.length<2){ toast("AI 返回的题目结构不完整，已保留原文"); return null; }
+      S.addAiVariant(item); E.addQuestion(item); UI.variantId=id;
+      renderSheet(); toast("变式题已生成，可以直接练了");
+      return item;
+    },
+    practiceVariant(id){
+      var v=(S.getAiVariants()||[]).find(function(x){return x.id===id;});
+      if(!v){ toast("变式题不存在"); return; }
+      E.addQuestion(v); App.closeSheet(); App.startSingle(v.id);
+    },
+    copyVariant(id){
+      var v=(S.getAiVariants()||[]).find(function(x){return x.id===id;}); if(!v) return;
+      var txt=v.stem+"\n"+(v.opts||[]).map(function(o,i){return "ABCDEFG"[i]+". "+o;}).join("\n")+"\n正确答案："+v.ans+"\n解析："+v.exp;
+      try{
+        var ta=document.createElement("textarea"); ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0";
+        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+        toast("题干与解析已复制");
+      }catch(e){ toast("复制失败，可长按文字选择"); }
+    },
+    /* AI 对话留档：关掉弹层不再丢，下次进来接着问 */
+@@@ END
+
+@@@ RULE 恢复式首问支持自定义完成回调
+@@@ FROM
+    restoreAi(key,title,msgs){
+      var old=key?S.getAiChat(key):null;
+@@@ TO
+    restoreAi(key,title,msgs,onDone){
+      var old=key?S.getAiChat(key):null;
+@@@ END
+
+@@@ RULE 首问完成后回调透传
+@@@ FROM
+      streamAi(msgs,function(){ App.persistAi(); });
+      return false;
+    },
+    openAiHistory(){
+@@@ TO
+      streamAi(msgs,function(buf){ App.persistAi(); if(onDone) onDone(buf); });
+      return false;
+    },
+    openAiHistory(){
+@@@ END
+
+@@@ RULE 变式题改成结构化 JSON 生成
+@@@ FROM
+      UI.sheet={type:"variant"};
+      const kps=(q.k||[]).map(id=>(E.getKp(id)||{}).t||id).join("、");
+      const msgs=[{role:"system",content:"你是高中物理命题老师。请基于给定题目，命制 1 道考查相同规律但情境或数据不同的变式题（同难度），并给出：题目、选项（若为选择题）、正确答案、逐步解析、与原题的共同考点、以及最容易踩的坑。用中文 Markdown，结构清晰；公式请用 LaTeX 并放入圆括号包裹的数学分隔符中。"},
+        {role:"user",content:"原题："+q.stem+"\n选项："+(q.opts||[]).join("；")+"\n答案："+q.ans+"\n解析："+q.exp+"\n考点："+kps+"\n请命制变式题。"}];
+      App.restoreAi("variant:"+UI.aiQid,"变式题",msgs);
+@@@ TO
+      UI.sheet={type:"variant"}; UI.variantQid=q.id; UI.variantId="";
+      const kps=(q.k||[]).map(id=>(E.getKp(id)||{}).t||id).join("、");
+      const msgs=[{role:"system",content:"你是高中物理命题老师。只输出 JSON，不要 Markdown、不要解释。格式：{\"stem\":\"变式题题干\",\"opts\":[\"A选项\",\"B选项\",\"C选项\",\"D选项\"],\"ans\":\"B\",\"exp\":\"逐步解析\",\"trap\":\"最容易踩的坑\"}。命制 1 道考查相同规律但情境或数据不同的单选题（同难度），四个选项中只有一个正确。公式写成普通文本，不要 LaTeX。"},
+        {role:"user",content:"原题："+q.stem+"\n选项："+(q.opts||[]).join("；")+"\n答案："+q.ans+"\n解析："+q.exp+"\n考点："+kps+"\n请命制变式题。"}];
+      App.restoreAi("variant:"+q.id,"变式题",msgs,function(buf){
+        var obj=App.parsePhotoJson(buf);
+        if(obj&&obj.stem&&Array.isArray(obj.opts)&&obj.opts.length>=2) App.saveVariant(obj,q);
+        App.persistAi();
+      });
+@@@ END
+
+@@@ RULE 变式题弹层支持直接练
+@@@ FROM
+    } else if(sh.type==="variant"){
+      title="🎲 同类变式题";
+      body=`<div class="mini-note">基于当前题目的考点生成一道变式题，用于举一反三。建议先自己想一想，再看下面的解析。</div>
+        <div id="ai-out" class="rich-text variant-box">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn" onclick="App.aiFollowup()">💬 追问思路</button>
+          <button class="btn ghost" onclick="App.closeSheet()">关闭</button>
+        </div>`;
+@@@ TO
+    } else if(sh.type==="variant"){
+      title="🎲 同类变式题";
+      var vq=UI.variantId?E.getQuestion(UI.variantId):null;
+      if(vq){
+        body=`<div class="mini-note">AI 已把这道题拆成可作答的结构，<b>点「直接练」就能做</b>，做错会计入错题本。</div>
+          <div class="card" style="padding:14px">
+            <div style="font-size:14px;line-height:1.75">${esc(vq.stem)}</div>
+            <div style="margin-top:10px">${(vq.opts||[]).map(function(o,i){
+              return '<div style="font-size:13.5px;padding:8px 10px;margin:6px 0;background:var(--card-alt);border-radius:9px"><b style="color:var(--primary);margin-right:8px">'+("ABCDEFG"[i])+'</b>'+esc(o)+'</div>';
+            }).join("")}</div>
+            <div class="mini-note" style="margin-top:8px">解析：${esc(String(vq.exp||"").slice(0,150))}…</div>
+          </div>
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn primary" onclick="App.practiceVariant('${vq.id}')">▶ 直接练这道题</button>
+            <button class="btn" onclick="App.toggleBookmark('${vq.id}')">⭐ 收藏</button>
+            <button class="btn ghost" onclick="App.copyVariant('${vq.id}')">📋 复制</button>
+          </div>
+          <div class="mini-note" style="margin-top:10px">想让 AI 换个角度讲，可以在下面追问。</div>`;
+      } else {
+        body=`<div class="mini-note">基于当前题目的考点生成变式题。若模型未返回结构化题目，下面保留原文，可复制后自己练。</div>
+          <div id="ai-out" class="rich-text variant-box">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+          <div class="mini-note" id="ai-err" style="color:var(--err)"></div>
+          <div class="btn-row" style="margin-top:12px"><button class="btn ghost" onclick="App.closeSheet()">关闭</button></div>`;
+      }
+      footer='<div style="display:flex;gap:8px;align-items:center">'+
+        '<input type="text" id="ai-follow" style="flex:1;min-width:0" placeholder="继续追问，例如：把数据改一下再出一道" onkeydown="if(event.key===\'Enter\')App.aiFollowup()">'+
+        '<button class="btn sm primary" style="flex-shrink:0;min-height:38px" onclick="App.aiFollowup()">发送</button></div>';
+@@@ END
+
+@@@ RULE 启动时恢复已保存变式题
+@@@ FROM
+  global.App=App;
+@@@ TO
+  /* 上次生成的 AI 变式题重新注册进题库，收藏/重做不会失效 */
+  try{ (PhysStore.getAiVariants()||[]).forEach(function(q){ PhysEngine.addQuestion(q); }); }catch(e){}
+  global.App=App;
+@@@ END

@@ -1,0 +1,8 @@
+@@@ RULE IDFIX-dup-resistivity
+@@@ FROM
+         "id": "B3U2SX2KZ1",
+         "t": "测量金属丝电阻率",
+@@@ TO
+         "id": "B3U2SX2KZ3",
+         "t": "测量金属丝电阻率",
+@@@ END

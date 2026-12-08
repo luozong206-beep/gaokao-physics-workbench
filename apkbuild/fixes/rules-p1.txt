@@ -1,0 +1,214 @@
+@@@ RULE 计划任务绑定会话
+@@@ FROM
+      UI.sheet=null; renderSheet();
+      if(d.type==="kp"&&d.kp) App.startKpPractice(d.kp);
+      else if(d.type==="mock") App.startMock();
+      else if(d.type==="review") App.startDue();
+      else App.startRecommended(d.target);
+    },
+@@@ TO
+      UI.sheet=null; renderSheet();
+      if(d.type==="kp"&&d.kp) App.startKpPractice(d.kp);
+      else if(d.type==="mock") App.startMock();
+      else if(d.type==="review") App.startDue();
+      else App.startRecommended(d.target);
+      // 记住这次练习来自哪条计划，交卷时按完成题量自动打卡
+      if(UI.session){ UI.session.planId=d.id; UI.session.planTarget=Number(d.target)||0; }
+    },
+    planAutoFinish(ss){
+      if(!ss||!ss.planId) return false;
+      const p=S.getPlan(); if(!p||!Array.isArray(p.days)) return false;
+      const d=p.days.find(x=>x.id===ss.planId); if(!d||d.done) return false;
+      let answered=0;
+      for(const q of ss.qs){
+        const a=ss.answers[q.id]||{};
+        const hasPick=a.picked&&(!Array.isArray(a.picked)||a.picked.length);
+        if(hasPick||String(a.myAnswer||"").trim()) answered++;
+      }
+      const need=Math.min(Number(ss.planTarget)||ss.qs.length,ss.qs.length);
+      if(answered<need) return false;
+      d.done=true; d.doneAt=Date.now();
+      S.setPlan(p);
+      return true;
+    },
+@@@ END
+
+@@@ RULE 交卷时自动完成计划任务
+@@@ FROM
+      const g=S.getStudyStats();
+      toast((g.done?"🎉 今日目标已达标！":"")+"交卷完成："+correctN+"/"+total+"（"+score+(fullScore?"/"+fullScore:"")+" 分）",3200);
+@@@ TO
+      const g=S.getStudyStats();
+      const planHit=App.planAutoFinish(ss);
+      toast((planHit?"✅ 今日计划已完成 · ":"")+(g.done?"🎉 今日目标已达标！":"")+"交卷完成："+correctN+"/"+total+"（"+score+(fullScore?"/"+fullScore:"")+" 分）",3200);
+@@@ END
+
+@@@ RULE 试卷支持错因与订正栏
+@@@ FROM
+  function buildPaperHtml(qs,title){
+    const css=paperMathCss();
+@@@ TO
+  function buildPaperHtml(qs,title,opt){
+    const o=opt||{};
+    const css=paperMathCss();
+@@@ END
+
+@@@ RULE 错题卷每题写错因
+@@@ FROM
+        ${q.figSvg?`<div class="fig">${q.figSvg}</div>`:""}${opts}${work}</div>`;
+@@@ TO
+        ${q.figSvg?`<div class="fig">${q.figSvg}</div>`:""}${opts}${work}
+        ${(o.causes&&o.causes[q.id])?`<div class="cause">错因：${esc(o.causes[q.id])}　订正：</div>`:""}</div>`;
+@@@ END
+
+@@@ RULE 订正栏样式
+@@@ FROM
+.work.short{height:22px}
+@@@ TO
+.work.short{height:22px}
+.cause{font-size:12.5px;color:#222;margin:6px 0 0 18px;padding-bottom:22px;border-bottom:1px dashed #999}
+@@@ END
+
+@@@ RULE 错题卷生成带错因
+@@@ FROM
+    async doPrintPaper(mode){
+      let qs=[], title="";
+@@@ TO
+    async doPrintPaper(mode){
+      let qs=[], title="", opt=null;
+@@@ END
+
+@@@ RULE 错题卷收集错因
+@@@ FROM
+      }else if(mode==="wrong"){
+        const mis=E.getMistakeSummary();
+        qs=mis.all.slice(0,20).map(m=>E.getQuestion(m.qid)).filter(Boolean);
+        title="物理错题重练卷";
+        if(!qs.length){ toast("错题队列是空的，先做几道题吧"); return; }
+      }else{
+@@@ TO
+      }else if(mode==="wrong"){
+        const mis=E.getMistakeSummary();
+        const items=mis.all.slice(0,20);
+        qs=items.map(m=>E.getQuestion(m.qid)).filter(Boolean);
+        title="物理错题重练卷（含错因与订正）";
+        const causes={}; items.forEach(m=>{ if(m.qid) causes[m.qid]=m.cause||"未标注"; });
+        opt={causes:causes};
+        if(!qs.length){ toast("错题队列是空的，先做几道题吧"); return; }
+      }else{
+@@@ END
+
+@@@ RULE 打印带可选参数
+@@@ FROM
+      const html=buildPaperHtml(qs,title);
+@@@ TO
+      const html=buildPaperHtml(qs,title,opt);
+@@@ END
+
+@@@ RULE 打印入口文案
+@@@ FROM
+        <button class="btn" style="width:100%;margin-bottom:8px" onclick="App.doPrintPaper('wrong')">错题重练卷（最多 20 题）</button>
+@@@ TO
+        <button class="btn" style="width:100%;margin-bottom:8px" onclick="App.doPrintPaper('wrong')">错题重练卷（含错因与订正栏）</button>
+@@@ END
+
+@@@ RULE 试卷接口透传参数
+@@@ FROM
+    paperHtml(qs,title){ return buildPaperHtml(qs||[],title||"物理试卷"); },
+@@@ TO
+    paperHtml(qs,title,opt){ return buildPaperHtml(qs||[],title||"物理试卷",opt||null); },
+@@@ END
+
+@@@ RULE 作答记录导出 CSV
+@@@ FROM
+    async doAutoBackup(silent){
+@@@ TO
+    async exportCsv(){
+      const st=S.getStateSync?S.getStateSync():null;
+      const atts=((st&&st.attempts)||[]).slice().reverse();
+      if(!atts.length){ toast("还没有作答记录"); return; }
+      const typeName=t=>({single:"单选",multi:"多选",experiment:"实验",calculation:"计算"})[t]||t||"";
+      const rows=[["时间","题号","题型","来源","考点","得分率","用时(秒)","错因"]];
+      for(const a of atts){
+        const q=E.getQuestion(a.qid)||{};
+        const t=new Date(a.ts||0);
+        const ts=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")+" "+String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0");
+        const kps=(a.kps||q.k||[]).map(id=>(E.getKp(id)||{}).t||id).join("、");
+        rows.push([ts,a.qid||"",typeName(q.type),q.src||"",kps,Math.round((Number(a.scoreRate)||0)*100)+"%",Math.round((Number(a.ms)||0)/1000),a.cause||""]);
+      }
+      const cell=v=>{ const s=String(v==null?"":v); return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+      const csv="\ufeff"+rows.map(r=>r.map(cell).join(",")).join("\r\n");
+      const d=new Date();
+      const stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+      const name="物理作答记录_"+stamp+".csv";
+      if(global.PhysNative&&global.PhysNative.saveFile){
+        try{ const path=await nativeSaveFile(name,csv); toast("CSV 已保存："+(path||name)); }
+        catch(e){ toast("保存失败："+e.message); }
+        return;
+      }
+      const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+      const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      toast("CSV 已生成");
+    },
+    async doAutoBackup(silent){
+@@@ END
+
+@@@ RULE 设置页加导出 CSV
+@@@ FROM
+          <button class="btn" onclick="App.importBackup()">📥 导入备份</button>
+        </div>
+@@@ TO
+          <button class="btn" onclick="App.importBackup()">📥 导入备份</button>
+          <button class="btn" onclick="App.exportCsv()">📊 导出作答记录（CSV）</button>
+        </div>
+@@@ END
+
+@@@ RULE 通知权限状态
+@@@ FROM
+      const hhmm=String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0");
+@@@ TO
+      const hhmm=String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0");
+      try{
+        if(global.PhysNative&&global.PhysNative.reminderStatus){
+          const st0=JSON.parse(global.PhysNative.reminderStatus()||"{}");
+          UI.reminderPerm=st0.permission!==false;
+        }
+      }catch(_){}
+@@@ END
+
+@@@ RULE 同步时记录权限状态
+@@@ FROM
+        const st=JSON.parse(raw);
+        if(!st||typeof st!=="object") return;
+@@@ TO
+        const st=JSON.parse(raw);
+        if(!st||typeof st!=="object") return;
+        UI.reminderPerm=st.permission!==false;
+@@@ END
+
+@@@ RULE 通知权限入口
+@@@ FROM
+    openBatterySettings(){
+@@@ TO
+    openNotificationSettings(){
+      if(!(global.PhysNative&&global.PhysNative.openNotificationSettings)){ toast("请到系统设置 → 应用 → 物理工作台 → 通知 中开启"); return; }
+      let ok=false;
+      try{ ok=global.PhysNative.openNotificationSettings()!==false; }catch(_){ ok=false; }
+      toast(ok?"已打开通知设置":"没找到入口，请手动到系统设置里开启通知",3600);
+    },
+    openBatterySettings(){
+@@@ END
+
+@@@ RULE 设置页显示通知权限
+@@@ FROM
+            <button class="btn sm ${settings.reminderOn?"primary":""}" style="min-width:96px" onclick="App.setReminder(!${settings.reminderOn?"true":"false"})">${settings.reminderOn?"已开启":"已关闭"}</button>
+          </div>
+        </div>
+@@@ TO
+            <button class="btn sm ${settings.reminderOn?"primary":""}" style="min-width:96px" onclick="App.setReminder(!${settings.reminderOn?"true":"false"})">${settings.reminderOn?"已开启":"已关闭"}</button>
+          </div>
+          <div class="mini-note">通知权限：<b style="color:${UI.reminderPerm===false?"var(--err)":"var(--ok)"}">${UI.reminderPerm===false?"已被系统拒绝":"已允许"}</b>${UI.reminderPerm===false?` · <a href="javascript:void(0)" onclick="App.openNotificationSettings()" style="color:var(--primary)">去开启</a>`:""}</div>
+        </div>
+@@@ END

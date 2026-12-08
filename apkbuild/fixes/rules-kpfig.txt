@@ -1,0 +1,25 @@
+@@@ RULE KF01-style
+@@@ FROM
+</style>
+@@@ TO
+/* ===== 知识点动态图解 ===== */
+.kpfig{display:block;width:100%;max-width:520px;margin:10px auto;overflow:visible}
+.kpfig text{font-family:inherit}
+.kpfig .lbl{font-size:10.5px;fill:var(--muted)}
+.kpfig .key{font-size:11.5px;fill:var(--fg);font-weight:700}
+</style>
+@@@ END
+@@@ RULE KF02-kp-page
+@@@ FROM
+      <div class="card"><div class="card-title"><span>📖 要点梳理</span></div>
+@@@ TO
+      ${k.diagram?`<div class="card"><div class="card-title"><span>🎬 动态图解</span><span class="tag pri">核心机制</span></div>${k.diagram}<div class="mini-note">图解演示核心机制与方向关系；具体数值以题目条件为准。</div></div>`:""}
+      <div class="card"><div class="card-title"><span>📖 要点梳理</span></div>
+@@@ END
+@@@ RULE KF03-deep-review
+@@@ FROM
+        <div class="exp-label">一、核心概念（${k.p.length} 条）</div>
+@@@ TO
+        ${k.diagram?`<div style="margin:2px 0 12px">${k.diagram}</div><div class="mini-note" style="margin-bottom:10px">图解演示核心机制与方向关系；具体数值以题目条件为准。</div>`:""}
+        <div class="exp-label">一、核心概念（${k.p.length} 条）</div>
+@@@ END

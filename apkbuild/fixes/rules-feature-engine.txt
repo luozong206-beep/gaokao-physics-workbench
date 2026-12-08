@@ -1,0 +1,108 @@
+@@@ RULE F01-new-css
+@@@ FROM
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+@@@ TO
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* ===== 升级：每日目标 / 收藏 / 结算复盘 / 真题 / 变式题 ===== */
+.goal-num{font-size:26px;font-weight:800;line-height:1.15;letter-spacing:-.02em}
+.goal-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+.daybars{display:flex;gap:3px;align-items:flex-end;height:56px;margin-top:10px}
+.daybar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%}
+.daybar .col{width:100%;max-width:22px;border-radius:3px 3px 0 0;background:var(--primary-soft);min-height:3px}
+.daybar .col.on{background:var(--primary)}
+.daybar .col.today{outline:2px solid var(--accent);outline-offset:1px}
+.daybar .lb{font-size:9px;color:var(--muted);white-space:nowrap;transform:scale(.92)}
+.stat-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.stat-chip{flex:1;min-width:84px;background:var(--card-alt);border-radius:10px;padding:8px 6px;text-align:center}
+.stat-chip b{display:block;font-size:18px;font-weight:800;color:var(--primary);line-height:1.2}
+.stat-chip span{font-size:10.5px;color:var(--muted)}
+.star-btn{border:none;background:transparent;font-size:18px;line-height:1;padding:3px 5px;cursor:pointer;color:var(--muted);min-height:32px;min-width:32px}
+.star-btn.on{color:var(--accent)}
+.tag.real{background:var(--accent-soft);color:var(--accent)}
+.result-score{font-size:42px;font-weight:850;letter-spacing:-.03em;line-height:1}
+.result-item{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12.5px}
+.result-item .mk{flex-shrink:0;width:18px;font-weight:800}
+.result-item .mk.ok{color:var(--ok)}
+.result-item .mk.no{color:var(--err)}
+.result-item .tx{flex:1;min-width:0;color:var(--fg)}
+.result-item .sub{color:var(--muted);font-size:11px;margin-top:3px;line-height:1.5}
+.variant-box{background:var(--card-alt);border-radius:10px;padding:12px;margin-top:10px;font-size:13.5px;line-height:1.8}
+.cause-bar{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:12px}
+.cause-bar .nm{width:92px;flex-shrink:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cause-bar .tr{flex:1;height:8px;background:var(--card-alt);border-radius:6px;overflow:hidden}
+.cause-bar .fl{height:100%;background:var(--err);border-radius:6px}
+.cause-bar .ct{width:28px;text-align:right;color:var(--muted)}
+.q-search{display:flex;gap:8px;margin-bottom:10px}
+.q-search input{flex:1;min-width:0}
+</style>
+@@@ END
+@@@ RULE F02-engine-study-stats-and-bookmarks
+@@@ FROM
+  function getWeakKps(){ const s=stateCache||defaultState(); return s.weakKps||[]; }
+  global.PhysRender={esc,renderEq,renderRich,renderMathText,safeId,safeImg,stripTex};
+@@@ TO
+  function getWeakKps(){ const s=stateCache||defaultState(); return s.weakKps||[]; }
+  /* 每日目标 / 打卡统计：直接从 attempts 的时间戳聚合，历史备份无需迁移即可生效 */
+  function getStudyStats(){
+    const s=stateCache||defaultState();
+    const dkey=ts=>{ const x=new Date(ts); return x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate(); };
+    const dayMap={};
+    for(const a of s.attempts||[]){ if(!a.ts) continue; const k=dkey(a.ts); dayMap[k]=(dayMap[k]||0)+1; }
+    const now=new Date(), today0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const todayCount=dayMap[dkey(today0.getTime())]||0;
+    const goal=Math.max(1,Math.min(200,Number(s.settings&&s.settings.dailyGoal)||20));
+    let streak=0; const cur=new Date(today0.getTime());
+    if(!dayMap[dkey(cur.getTime())]) cur.setDate(cur.getDate()-1);   // 今天未练不打断已有连续记录
+    while(dayMap[dkey(cur.getTime())]>0){ streak++; cur.setDate(cur.getDate()-1); if(streak>400) break; }
+    let best=0; Object.keys(dayMap).forEach(k=>{ if(dayMap[k]>best) best=dayMap[k]; });
+    const days=[];
+    for(let i=13;i>=0;i--){ const x=new Date(today0.getTime()); x.setDate(x.getDate()-i);
+      const k=dkey(x.getTime()); days.push({key:k,label:(x.getMonth()+1)+"/"+x.getDate(),count:dayMap[k]||0,ts:x.getTime()}); }
+    return {todayCount,goal,streak,days,best,totalDays:Object.keys(dayMap).length,
+      pct:Math.min(100,Math.round(todayCount/goal*100)),done:todayCount>=goal,
+      remaining:Math.max(0,goal-todayCount)};
+  }
+  /* 题目收藏：复用此前一直闲置的 bookmarks 字段 */
+  function toggleBookmark(id){
+    if(!qMap.get(id)) return false;
+    const s=stateCache||defaultState();
+    s.bookmarks=Array.isArray(s.bookmarks)?s.bookmarks:[];
+    const i=s.bookmarks.indexOf(id); let on=false;
+    if(i>=0) s.bookmarks.splice(i,1);
+    else { s.bookmarks.push(id); on=true; if(s.bookmarks.length>300) s.bookmarks.shift(); }
+    saveState(); return on;
+  }
+  function getBookmarks(){
+    const s=stateCache||defaultState();
+    return (Array.isArray(s.bookmarks)?s.bookmarks:[]).filter(id=>safeId(id)===id&&qMap.get(id));
+  }
+  global.PhysRender={esc,renderEq,renderRich,renderMathText,safeId,safeImg,stripTex};
+@@@ END
+@@@ RULE F03-filterQuestions-real-and-keyword
+@@@ FROM
+      if(f.type && q.type!==f.type) return false;
+      if(f.diff && q.d!=f.diff) return false;
+      return true;
+@@@ TO
+      if(f.type && q.type!==f.type) return false;
+      if(f.diff && q.d!=f.diff) return false;
+      if(f.real && !q.real) return false;                 // 只取高考真题
+      if(f.kw){ const kw=String(f.kw).toLowerCase();
+        if((q.stem+" "+(q.src||"")+" "+(q.id||"")).toLowerCase().indexOf(kw)<0) return false; }
+      return true;
+@@@ END
+@@@ RULE F04-export-new-engine-apis
+@@@ FROM
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,tier:()=>tier};
+@@@ TO
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,tier:()=>tier};
+@@@ END
+@@@ RULE F05-export-study-stats-on-engine
+@@@ FROM
+    filterQuestions,buildQueue,buildMockPaper,
+    getKp:id=>kpMap.get(id),getQuestion:id=>qMap.get(id),getExp:id=>expMap.get(id),
+@@@ TO
+    filterQuestions,buildQueue,buildMockPaper,getStudyStats,
+    getKp:id=>kpMap.get(id),getQuestion:id=>qMap.get(id),getExp:id=>expMap.get(id),
+@@@ END

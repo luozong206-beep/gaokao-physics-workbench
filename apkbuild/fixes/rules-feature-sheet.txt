@@ -1,0 +1,92 @@
+@@@ RULE F20-finishSession-detailed-result
+@@@ FROM
+  function finishSession(){
+    const ss=UI.session; if(!ss) return;
+    let correctN=0;
+    for(const q of ss.qs){ const a=ss.answers[q.id]; if(a&&a.correct) correctN++; }
+    const total=ss.qs.length, score=total?Math.round(correctN/total*100):0;
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,correct:correctN,score};
+    try{ sessionStorage.setItem("phys_last_result",JSON.stringify(rec)); }catch(_){}
+    toast(`练习完成：答对 ${correctN}/${total}（${score}分）`,3200);
+    UI.session=null; UI.tab="me"; renderView("view-fade");
+  }
+  function renderResultIfAny(){ }
+@@@ TO
+  function finishSession(){
+    const ss=UI.session; if(!ss) return;
+    let correctN=0; const details=[], wrongIds=[], weakSet={};
+    for(const q of ss.qs){
+      const a=ss.answers[q.id]||{};
+      const correct=!!a.correct;
+      if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+      details.push({id:q.id,correct:correct,rate:a.rate,cause:a.cause||""});
+    }
+    const total=ss.qs.length, score=total?Math.round(correctN/total*100):0;
+    const seconds=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/1000));
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,correct:correctN,score,seconds,
+      details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+    try{ sessionStorage.setItem("phys_last_result",JSON.stringify(rec)); }catch(_){}
+    const g=S.getStudyStats();
+    toast(g.done?`🎉 今日目标已达标！答对 ${correctN}/${total}（${score}分）`:`练习完成：答对 ${correctN}/${total}（${score}分）`,3200);
+    UI.session=null; UI.tab="me"; renderView("view-fade");
+    UI.sheet={type:"result",rec:rec}; renderSheet();
+  }
+  function renderResultIfAny(){
+    let last=null; try{ last=JSON.parse(sessionStorage.getItem("phys_last_result")||"null"); }catch(_){ return ""; }
+    if(!last||typeof last!=="object") return "";
+    return `<div class="card" style="border-color:var(--ok);background:var(--ok-soft);cursor:pointer" onclick="App.openResult()">
+        <div class="card-title"><span>✅ 最近一次练习</span><span class="tag ok">${Number(last.score)||0} 分 · 复盘 ›</span></div>
+        <div style="font-size:13.5px">${esc(last.title||"练习")} · 答对 ${Number(last.correct)||0}/${Number(last.total)||0}${last.seconds?" · 用时 "+Math.max(1,Math.round(last.seconds/60))+" 分钟":""}</div></div>`;
+  }
+@@@ END
+@@@ RULE F21-sheet-result-and-variant
+@@@ FROM
+    } else if(sh.type==="import"){
+      title="📥 恢复备份";
+@@@ TO
+    } else if(sh.type==="result"){
+      const rec=sh.rec||{};
+      const items=(rec.details||[]).map(d=>{
+        const q=E.getQuestion(d.id); if(!q) return "";
+        const t=R.stripTex(q.stem);
+        return `<div class="result-item"><div class="mk ${d.correct?"ok":"no"}">${d.correct?"✓":"✕"}</div>
+          <div class="tx"><div>${esc(t.slice(0,52))}${t.length>52?"…":""}</div>
+          <div class="sub">${d.correct?"回答正确":"正确答案 "+esc(q.ans||"")+(typeof d.rate==="number"?" · 自评 "+Math.round(d.rate*100)+"%":"")}${d.cause?" · 错因 "+esc(d.cause):""}</div></div></div>`;
+      }).join("");
+      const weak=(rec.weak||[]).map(id=>esc((E.getKp(id)||{}).t||id)).join("、");
+      title="📊 练习结算复盘";
+      body=`<div class="card" style="text-align:center;border-color:var(--primary)">
+          <div class="mini-note">${esc(rec.title||"练习")}</div>
+          <div class="result-score" style="color:${(rec.score||0)>=60?"var(--ok)":"var(--err)"}">${rec.score||0}<span style="font-size:15px;color:var(--muted)"> 分</span></div>
+          <div class="mini-note">答对 ${rec.correct||0} / ${rec.total||0} 题 · 用时 ${Math.max(1,Math.round((rec.seconds||0)/60))} 分钟 · ${new Date(rec.ts||Date.now()).toLocaleString("zh-CN")}</div>
+          <div class="bar-track" style="margin-top:10px"><div class="bar-fill" style="width:${rec.score||0}%"></div></div>
+        </div>
+        ${weak?`<div class="card" style="border-color:var(--err)"><div class="card-title"><span>🚨 本次暴露的薄弱考点</span></div><div style="font-size:13px;line-height:1.7">${weak}</div></div>`:""}
+        <div class="card"><div class="card-title"><span>📝 逐题回顾</span><span class="tag">${rec.total||0} 题</span></div>${items||`<div class="center-empty">暂无逐题记录</div>`}</div>
+        <div class="btn-row" style="margin-top:12px">
+          ${(rec.wrongIds||[]).length?`<button class="btn primary" onclick="App.retryWrong()">🔁 重做本次错题</button>`:""}
+          <button class="btn" onclick="App.aiReviewResult()">🤖 AI 复盘</button>
+          <button class="btn ghost" onclick="App.closeSheet()">关闭</button>
+        </div>`;
+    } else if(sh.type==="variant"){
+      title="🎲 同类变式题";
+      body=`<div class="mini-note">基于当前题目的考点生成一道变式题，用于举一反三。建议先自己想一想，再看下面的解析。</div>
+        <div id="ai-out" class="rich-text variant-box">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn" onclick="App.aiFollowup()">💬 追问思路</button>
+          <button class="btn ghost" onclick="App.closeSheet()">关闭</button>
+        </div>`;
+    } else if(sh.type==="import"){
+      title="📥 恢复备份";
+@@@ END
+@@@ RULE F22-aiexplain-variant-buttons
+@@@ FROM
+        <div style="margin-top:10px"><b>继续追问</b><input type="text" id="ai-follow" placeholder="例如：为什么这里用动能定理而不是牛顿定律？" onkeydown="if(event.key==='Enter')App.aiFollowup()">
+@@@ TO
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn sm" onclick="App.openVariant()">🎲 生成同类变式题</button>
+          <button class="btn sm ghost" onclick="App.toggleBookmarkCurrent()">⭐ 收藏本题</button>
+        </div>
+        <div style="margin-top:10px"><b>继续追问</b><input type="text" id="ai-follow" placeholder="例如：为什么这里用动能定理而不是牛顿定律？" onkeydown="if(event.key==='Enter')App.aiFollowup()">
+@@@ END

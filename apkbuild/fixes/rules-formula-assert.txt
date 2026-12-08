@@ -1,0 +1,16 @@
+@@@ RULE 公式除法规范回归断言
+@@@ FROM
+T("闪卡答案走公式渲染而非纯转义",
+@@@ TO
+/* 除法表达规范：公式库与题目/考点文本不得用 / 表示除法（单位 m/s、中文并列除外） */
+(function(){
+  var unit=/(?:km|cm|mm|m|N|kg|g|J|W|V|A|Ω|Pa|Hz|rad|s|h|L|K)\/(?:s²|s³|s|m³|m²|m|h|min|Ω)/g;
+  var bad=[];
+  function chk(id,v){ if(!v) return; var t=String(v).replace(unit,"").replace(/([\u4e00-\u9fa5])\/([\u4e00-\u9fa5])/g,"$1$2"); if(t.indexOf("/")>=0) bad.push(id); }
+  D.formulas.forEach(function(f){ chk("公式 "+f.id, f.e); });
+  D.questions.forEach(function(q){ chk("题目 "+q.id, q.stem); chk("解析 "+q.id, q.exp); });
+  D.books.forEach(function(b){ b.u.forEach(function(u){ u.s.forEach(function(s){ s.k.forEach(function(k){ (k.p||[]).forEach(function(p,i){ chk("考点 "+k.id+"#"+i, p); }); }); }); }); });
+  T("所有公式与文本不用 / 表示除法", bad.length===0, bad.slice(0,5).join("、"));
+})();
+T("闪卡答案走公式渲染而非纯转义", /flashcard-face back[\s\S]{0,220}\$\{rmt\(it\.a\)\}/.test(html));
+@@@ END

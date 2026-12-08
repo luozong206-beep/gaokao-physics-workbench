@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.qingcheng.physics'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.qingcheng.physics.workbench'
+        minSdk 21
+        targetSdk 34
+        versionCode 41
+        versionName '6.0.0'
+    }
+    buildTypes {
+        debug {
+            // 交付用 debug 包：自带 debug 签名，可直接安装到手机
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            // 修复：不再让 release 复用 debug 签名（那会误导为「正式发布包」）。
+            // 正式上架前请在此配置独立的 signingConfigs.release 并使用正式密钥；
+            // 未配置时 assembleRelease 产出的是 unsigned 包，不可直接安装。
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

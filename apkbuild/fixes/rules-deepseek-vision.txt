@@ -1,0 +1,242 @@
+@@@ RULE 设置默认值加入识图开关
+@@@ FROM
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,visionUrl:"",visionModel:"",visionKey:""},(stateCache&&stateCache.settings)||{}),
+@@@ TO
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,visionOff:false,visionUrl:"",visionModel:"",visionKey:""},(stateCache&&stateCache.settings)||{}),
+@@@ END
+
+@@@ RULE getSettings 默认值加入识图开关
+@@@ FROM
+  async function getSettings(){ const s=await getState(); return Object.assign({theme:"auto",eqMask:true,dailyGoal:20},s.settings||{}); }
+@@@ TO
+  async function getSettings(){ const s=await getState(); return Object.assign({theme:"auto",eqMask:true,dailyGoal:20,visionOff:false},s.settings||{}); }
+@@@ END
+
+@@@ RULE 设置白名单允许识图开关
+@@@ FROM
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey","visionUrl","visionModel","visionKey"].indexOf(k)<0) return "mem";
+@@@ TO
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey","visionUrl","visionModel","visionKey","visionOff"].indexOf(k)<0) return "mem";
+@@@ END
+
+@@@ RULE 状态迁移保留识图开关
+@@@ FROM
+      visionUrl:String(cfg.visionUrl||"").slice(0,300), visionModel:String(cfg.visionModel||"").slice(0,120), visionKey:String(cfg.visionKey||"").slice(0,300)
+@@@ TO
+      visionOff:cfg.visionOff===true,
+      visionUrl:String(cfg.visionUrl||"").slice(0,300), visionModel:String(cfg.visionModel||"").slice(0,120), visionKey:String(cfg.visionKey||"").slice(0,300)
+@@@ END
+
+@@@ RULE 识图改为 DeepSeek 原生视觉
+@@@ FROM
+  function visionConfig(){
+    const s=global.PhysStore.getSettingsSync();
+    if(!s.visionModel) return null;
+    const url=s.visionUrl||s.aiUrl, key=s.visionKey||s.aiKey;
+    if(!url||!key) return null;
+    return {url,key,model:s.visionModel};
+  }
+@@@ TO
+  /* AI 地址容错：常见只填 https://api.deepseek.com 或 /v1 结尾，这里补全到 /chat/completions */
+  function normalizeAiUrl(u){
+    let s=String(u||"").trim();
+    if(!s) return "";
+    s=s.replace(/\/+$/,"");
+    if(/\/completions$/i.test(s)) return s;
+    if(/\/v\d+$/i.test(s)) return s+"/chat/completions";
+    if(/^https?:\/\/[^/]+$/i.test(s)) return s+"/chat/completions";
+    return s;
+  }
+  // DeepSeek 原生识图：deepseek-flash 与文本模型共用同一 API 地址与 Key，
+  // 图片以 data URL 放在 user 消息的 image_url 块里，不再需要任何第三方视觉厂商。
+  function visionConfig(){
+    const s=global.PhysStore.getSettingsSync();
+    if(s.visionOff) return null;
+    const url=normalizeAiUrl(s.aiUrl);
+    const key=s.aiKey;
+    if(!url||!key) return null;
+    if(!/deepseek\.com/i.test(url)) return null;   // 识图只走 DeepSeek，避免图片发往其他服务商
+    const model=String(s.visionModel||"").trim()||"deepseek-flash";
+    return {url,key,model};
+  }
+@@@ END
+
+@@@ RULE AI 请求地址自动补全
+@@@ FROM
+    const cfg={aiUrl:useCfg.url||useCfg.aiUrl||baseCfg.aiUrl,aiKey:useCfg.key||useCfg.aiKey||baseCfg.aiKey,aiModel:useCfg.model||useCfg.aiModel||baseCfg.aiModel};
+@@@ TO
+    const cfg={aiUrl:normalizeAiUrl(useCfg.url||useCfg.aiUrl||baseCfg.aiUrl),aiKey:useCfg.key||useCfg.aiKey||baseCfg.aiKey,aiModel:useCfg.model||useCfg.aiModel||baseCfg.aiModel};
+@@@ END
+
+@@@ RULE AI 配置页改为 DeepSeek 识图
+@@@ FROM
+        <div class="mini-note" style="margin-bottom:10px">支持任意 OpenAI 兼容接口（DeepSeek / 通义 / Kimi / 自建服务）。密钥仅保存在本机，不写入备份、不上传第三方。</div>
+@@@ TO
+        <div class="mini-note" style="margin-bottom:10px">默认接入 DeepSeek：deepseek-chat 负责文本，deepseek-flash 负责识图，两者共用一个 API Key。密钥仅保存在本机，不写入备份、不上传第三方。</div>
+@@@ END
+
+@@@ RULE AI 配置页识图区域改为原生视觉
+@@@ FROM
+        <div class="exp-label" style="margin-top:16px">视觉模型（可选，仅用于识图）</div>
+        <div class="mini-note" style="margin-bottom:7px">DeepSeek 文本模型不支持图片。识图时会先让视觉模型转写题干和图形，再交给 DeepSeek 分析；不配置视觉模型时可手动输入题干文字解析。</div>
+        <div class="seg" style="margin-bottom:8px">
+          <button onclick="App.applyVisionPreset('qwen')">通义 VL</button><button onclick="App.applyVisionPreset('zhipu')">GLM-4V</button><button onclick="App.applyVisionPreset('openai')">GPT-4o</button>
+        </div>
+        <div style="margin:8px 0"><b>视觉 API 地址</b><input type="text" id="vision-url" placeholder="留空则沿用上方 API 地址" value="${esc(st.visionUrl||"")}"></div>
+        <div style="margin:8px 0"><b>视觉模型名</b><input type="text" id="vision-model" placeholder="如 qwen-vl-max / glm-4v-plus / gpt-4o-mini" value="${esc(st.visionModel||"")}"></div>
+        <div style="margin:8px 0"><b>视觉 API Key</b><input type="password" id="vision-key" autocomplete="off" placeholder="${st.visionKey?"已配置，留空保持不变":"留空则沿用上方 Key"}" value=""></div>
+        <div class="btn-row"><button class="btn primary" style="flex:1" onclick="App.saveAiConfig()">保存配置</button><button class="btn" onclick="App.testVision()">测试视觉</button></div>
+        ${st.visionModel?`<button class="btn ghost" style="width:100%;margin-top:7px" onclick="App.clearVision()">关闭视觉模型，改用文字解析</button>`:""}
+@@@ TO
+        <div class="exp-label" style="margin-top:16px">识图（DeepSeek 原生视觉）</div>
+        <div class="mini-note" style="margin-bottom:7px">DeepSeek 的 <b>deepseek-flash</b> 可以直接看图。拍照后会先转写题干、选项与图形，再交给文本模型分析；图片只发给 DeepSeek，与文本共用上面的地址和 Key。</div>
+        <div class="mini-note" style="margin-bottom:8px">当前识图模型：<b>${esc(st.visionModel||"deepseek-flash（默认）")}</b>${st.visionOff?" · <span style=\"color:var(--warn)\">已关闭，改用文字解析</span>":""}</div>
+        <div class="btn-row" style="margin-bottom:8px">
+          <button class="btn sm primary" style="flex:1" onclick="App.useDeepSeekVision()">使用 deepseek-flash 识图</button>
+          <button class="btn sm" onclick="App.testVision()">测试识图</button>
+        </div>
+        <details style="margin:4px 0 2px"><summary style="font-size:12.5px;color:var(--muted)">高级：指定识图模型名</summary>
+          <div style="margin:8px 0"><b>识图模型名</b><input type="text" id="vision-model" placeholder="deepseek-flash" value="${esc(st.visionModel||"")}"></div>
+          <div class="mini-note">留空即使用默认 deepseek-flash；地址与 Key 始终沿用上方 DeepSeek 配置。</div>
+        </details>
+        <div class="btn-row" style="margin-top:8px"><button class="btn primary" style="flex:1" onclick="App.saveAiConfig()">保存配置</button></div>
+        ${st.visionOff?`<button class="btn ghost" style="width:100%;margin-top:7px" onclick="App.useDeepSeekVision()">重新启用识图</button>`:""}
+@@@ END
+
+@@@ RULE 保存配置只保留识图模型名
+@@@ FROM
+      const vUrl=g("vision-url"), vModel=g("vision-model"), vKeyRaw=g("vision-key");
+      const vKey=vKeyRaw?vKeyRaw:(st.visionKey||"");
+      S.setSetting("aiUrl",url); S.setSetting("aiModel",model); S.setSetting("aiKey",key);
+      S.setSetting("visionUrl",vUrl); S.setSetting("visionModel",vModel); S.setSetting("visionKey",vKey);
+      toast(S.tier&&S.tier()==="mem"?"⚠️ 仅暂存内存，重启会丢失":(vModel?"AI 与视觉模型配置已保存":"AI 配置已保存，视觉模型未启用"));
+@@@ TO
+      const vModel=g("vision-model");   // 识图与文本共用 DeepSeek 地址与 Key，只允许改模型名
+      S.setSetting("aiUrl",url); S.setSetting("aiModel",model); S.setSetting("aiKey",key);
+      S.setSetting("visionModel",vModel); S.setSetting("visionOff",vModel?false:st.visionOff===true);
+      toast(S.tier&&S.tier()==="mem"?"⚠️ 仅暂存内存，重启会丢失":(vModel?"AI 与识图配置已保存":"AI 配置已保存，识图使用默认 deepseek-flash"));
+@@@ END
+
+@@@ RULE 识图预设改为启用 DeepSeek 识图
+@@@ FROM
+    applyVisionPreset(kind){
+      const p={
+        qwen:{url:"https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",model:"qwen-vl-max"},
+        zhipu:{url:"https://open.bigmodel.cn/api/paas/v4/chat/completions",model:"glm-4v-plus"},
+        openai:{url:"https://api.openai.com/v1/chat/completions",model:"gpt-4o-mini"}
+      }[kind];
+      if(!p) return;
+      const u=document.getElementById("vision-url"), m=document.getElementById("vision-model");
+      if(u) u.value=p.url; if(m) m.value=p.model;
+      toast("已填入 "+p.model+" 预设，请补全对应 API Key");
+    },
+    clearVision(){
+      if(!confirm("关闭视觉模型？拍照错题将改为手动输入题干文字。")) return;
+      S.setSetting("visionUrl",""); S.setSetting("visionModel",""); S.setSetting("visionKey","");
+      UI.sheet={type:"aiconfig"}; renderSheet(); toast("已关闭视觉模型");
+    },
+@@@ TO
+    async useDeepSeekVision(){
+      await S.setSetting("visionModel","deepseek-flash"); await S.setSetting("visionOff",false);
+      UI.sheet={type:"aiconfig"}; renderSheet(); toast("已启用 DeepSeek 识图（deepseek-flash）");
+    },
+    async clearVision(){
+      if(!confirm("关闭识图？拍照错题将改为手动输入题干文字解析。")) return;
+      await S.setSetting("visionOff",true);
+      UI.sheet={type:"aiconfig"}; renderSheet(); toast("已关闭识图，改用文字解析");
+    },
+@@@ END
+
+@@@ RULE 测试识图发送真实图片
+@@@ FROM
+    async testVision(){
+      const out=document.getElementById("ai-test-out"); if(out) out.textContent="正在测试视觉接口…";
+      const vc=global.PhysAI.visionConfig();
+      if(!vc){ if(out) out.textContent="❌ 请先填写视觉模型名、API 地址和 Key"; return; }
+      try{
+        const r=await aiChat([{role:"user",content:"回复两个字：正常"}],{cfg:vc,maxTokens:20,noFormulaRule:true});
+        if(out) out.textContent="✅ 视觉接口连通："+r.slice(0,50);
+      }catch(e){ if(out) out.textContent="❌ 视觉接口失败："+e.message; }
+    },
+@@@ TO
+    async testVision(){
+      const out=document.getElementById("ai-test-out"); if(out) out.textContent="正在测试识图…";
+      const vc=global.PhysAI.visionConfig();
+      if(!vc){ if(out) out.textContent="❌ 识图需要 DeepSeek 地址与 Key：请先填写并保存上方配置"; return; }
+      // 用一张 1×1 测试图走完整多模态请求，确认模型真的能收图（而不是只测了文本连通）
+      const probe="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+      try{
+        const r=await aiChat([{role:"user",content:[{type:"text",text:"这是一张纯色测试图，请只回复两个字：正常"},{type:"image_url",image_url:{url:probe}}]}],{cfg:vc,maxTokens:20,noFormulaRule:true});
+        if(out) out.textContent="✅ 识图可用（"+vc.model+"）："+String(r||"").slice(0,40);
+      }catch(e){ if(out) out.textContent="❌ 识图失败："+e.message+"（确认模型名为 deepseek-flash，且该 Key 支持图像输入）"; }
+    },
+@@@ END
+
+@@@ RULE 拍照页提示改为 DeepSeek 识图
+@@@ FROM
+       <div class="mini-note" style="margin-bottom:10px">${global.PhysAI.hasVision()?"拍下错题 → 视觉模型转写题干与图形 → DeepSeek 分析考点、错因并生成 7 天规划。":"拍下错题 → 手动补充题干文字 → DeepSeek 分析考点、错因并生成 7 天规划。也可在 AI 配置中启用视觉模型。"}图片仅存本机，不外传。</div>
+@@@ TO
+       <div class="mini-note" style="margin-bottom:10px">${global.PhysAI.hasVision()?"拍下错题 → DeepSeek 识图转写题干与图形 → 分析考点、错因并生成 7 天规划。":"拍下错题 → 手动补充题干文字 → DeepSeek 分析考点、错因并生成 7 天规划。可在 AI 配置中启用 deepseek-flash 识图。"}图片仅存本机，不上传。</div>
+@@@ END
+
+@@@ RULE 我的页面识图状态显示当前模型
+@@@ FROM
+          <div class="row-sub">${settings.aiKey?"已配置 · "+esc(settings.aiModel||"DeepSeek"):"未配置 · 可用 AI 精讲与学情报告"}${settings.visionModel?" · 识图："+esc(settings.visionModel):" · 识图未配置"}</div></div><span class="chev">›</span></div>
+@@@ TO
+          <div class="row-sub">${settings.aiKey?"已配置 · "+esc(settings.aiModel||"DeepSeek"):"未配置 · 可用 AI 精讲与学情报告"}${global.PhysAI.hasVision()?" · 识图："+esc((global.PhysAI.visionConfig()||{}).model||"deepseek-flash"):" · 识图未启用"}</div></div><span class="chev">›</span></div>
+@@@ END
+
+@@@ RULE 补充题干页改为 DeepSeek 识图入口
+@@@ FROM
+      body=`<div class="mini-note">当前文本模型不支持直接看图。把题目文字粘贴到下面，DeepSeek 仍然可以分析考点、错因和复习规划；也可以配置视觉模型实现自动识图。</div>
+@@@ TO
+      body=`<div class="mini-note">识图未启用时，把题目文字粘贴到下面，DeepSeek 仍可分析考点、错因和复习规划；DeepSeek 的 deepseek-flash 支持直接看图，可在 AI 配置中一键启用。</div>
+@@@ END
+
+@@@ RULE 补充题干页按钮改为启用 DeepSeek 识图
+@@@ FROM
+        <button class="btn ghost" style="width:100%;margin-top:7px" onclick="App.openAiConfig()">配置视觉模型（自动识图）</button>`;
+@@@ TO
+        <button class="btn ghost" style="width:100%;margin-top:7px" onclick="App.openAiConfig()">启用 DeepSeek 识图（deepseek-flash）</button>`;
+@@@ END
+
+@@@ RULE 密钥输入框占满整行
+@@@ FROM
+        <div style="margin:8px 0"><b>API Key</b><input type="password" id="ai-key" autocomplete="off" placeholder="${st.aiKey?"已配置，留空保持不变":"sk-..."}" value=""></div>
+@@@ TO
+        <div style="margin:8px 0"><b>API Key</b><input type="password" id="ai-key" autocomplete="off" style="width:100%" placeholder="${st.aiKey?"已配置，留空保持不变":"sk-..."}" value=""></div>
+@@@ END
+
+@@@ RULE 去掉重复的重新启用按钮
+@@@ FROM
+        ${st.visionOff?`<button class="btn ghost" style="width:100%;margin-top:7px" onclick="App.useDeepSeekVision()">重新启用识图</button>`:""}
+@@@ TO
+@@@ END
+
+@@@ RULE 密码输入框套用统一输入样式
+@@@ FROM
+input[type=text],input[type=number],textarea,select{width:100%;border:1px solid var(--border);background:var(--card);border-radius:10px;padding:10px 11px;outline:none;min-height:44px}
+@@@ TO
+input[type=text],input[type=password],input[type=number],textarea,select{width:100%;border:1px solid var(--border);background:var(--card);border-radius:10px;padding:10px 11px;outline:none;min-height:44px}
+@@@ END
+
+@@@ RULE 识图进度提示改为 DeepSeek
+@@@ FROM
+      const stage=sh.stage==="vision"?"视觉模型正在转写题干与图形…":sh.stage==="analyze"?"DeepSeek 正在分析错因与复习规划…":"准备中…";
+@@@ TO
+      const stage=sh.stage==="vision"?"DeepSeek 正在识图转写题干与图形…":sh.stage==="analyze"?"DeepSeek 正在分析错因与复习规划…":"准备中…";
+@@@ END
+
+@@@ RULE 识图失败提示改为 DeepSeek 识图
+@@@ FROM
+        if(!obj||!obj.problem) throw new Error("视觉模型未返回可读题干，请改用文字解析");
+@@@ TO
+        if(!obj||!obj.problem) throw new Error("识图未返回可读题干，请改用文字解析");
+@@@ END
+
+@@@ RULE 识图失败兜底文案
+@@@ FROM
+        if(out) out.innerHTML='<div class="note-box">视觉模型调用失败。你可以点击下方「输入题干文字」，用 DeepSeek 继续分析。</div><button class="btn primary" style="width:100%;margin-top:8px" onclick="App.openPhotoText(\''+p.id+'\')">📝 输入题干文字</button>';
+@@@ TO
+        if(out) out.innerHTML='<div class="note-box">DeepSeek 识图调用失败。你可以点击下方「输入题干文字」，用文本模型继续分析。</div><button class="btn primary" style="width:100%;margin-top:8px" onclick="App.openPhotoText(\''+p.id+'\')">📝 输入题干文字</button>';
+@@@ END

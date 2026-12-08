@@ -1,0 +1,87 @@
+@@@ RULE UI 增加返回栈
+@@@ FROM
+    session:null, sheet:null, toastTimer:null, lastBackAt:0, aiBuf:"", aiHist:null,
+@@@ TO
+    nav:[], session:null, sheet:null, toastTimer:null, lastBackAt:0, aiBuf:"", aiHist:null,
+@@@ END
+
+@@@ RULE 新增入栈与回退
+@@@ FROM
+    openKp(id){ UI.tab="textbook"; UI.tb.mode="kp"; UI.tb.kpId=id; renderView("push-in"); },
+@@@ TO
+    navPush(){
+      UI.nav=UI.nav||[];
+      if(UI.nav.length>=30) UI.nav.shift();
+      UI.nav.push({tab:UI.tab,tb:Object.assign({},UI.tb),lab:Object.assign({},UI.lab),prac:Object.assign({},UI.prac,{filter:Object.assign({},UI.prac.filter)})});
+    },
+    navBack(){
+      UI.nav=UI.nav||[];
+      if(!UI.nav.length) return false;
+      const s=UI.nav.pop();
+      UI.tab=s.tab;
+      if(s.tb) UI.tb=s.tb;
+      if(s.lab) UI.lab=s.lab;
+      if(s.prac) UI.prac=s.prac;
+      renderView("pop-back");
+      return true;
+    },
+    openKp(id){ App.navPush(); UI.tab="textbook"; UI.tb.mode="kp"; UI.tb.kpId=id; renderView("push-in"); },
+@@@ END
+
+@@@ RULE 分册入栈
+@@@ FROM
+    openBook(id){ UI.tab="textbook"; UI.tb.mode="book"; UI.tb.bookId=id; renderView("push-in"); },
+@@@ TO
+    openBook(id){ App.navPush(); UI.tab="textbook"; UI.tb.mode="book"; UI.tb.bookId=id; renderView("push-in"); },
+@@@ END
+
+@@@ RULE 单元入栈
+@@@ FROM
+    openUnit(id){ UI.tb.mode="unit"; UI.tb.unitId=id; UI.tab="textbook"; renderView("push-in"); },
+@@@ TO
+    openUnit(id){ App.navPush(); UI.tb.mode="unit"; UI.tb.unitId=id; UI.tab="textbook"; renderView("push-in"); },
+@@@ END
+
+@@@ RULE 实验入栈
+@@@ FROM
+    openExp(id){ UI.tab="lab"; UI.lab.mode="exp"; UI.lab.expId=id; renderView("push-in"); },
+@@@ TO
+    openExp(id){ App.navPush(); UI.tab="lab"; UI.lab.mode="exp"; UI.lab.expId=id; renderView("push-in"); },
+@@@ END
+
+@@@ RULE 公式大全入栈
+@@@ FROM
+    openFormulaAll(){ UI.lab.mode="formula"; renderView("push-in"); },
+@@@ TO
+    openFormulaAll(){ App.navPush(); UI.lab.mode="formula"; renderView("push-in"); },
+@@@ END
+
+@@@ RULE 速查手册入栈
+@@@ FROM
+    openHandbook(){ UI.tab="lab"; UI.lab.mode="hb"; UI.lab.hbId=D.handbooks[0].id; renderView("push-in"); },
+@@@ TO
+    openHandbook(){ App.navPush(); UI.tab="lab"; UI.lab.mode="hb"; UI.lab.hbId=D.handbooks[0].id; renderView("push-in"); },
+@@@ END
+
+@@@ RULE 返回键优先回退上一界面
+@@@ FROM
+      if(UI.session){ if(confirm("退出当前练习？作答草稿会保留，可从首页继续。")){ UI.session=null; UI.draft=readSessionDraft(); renderView('pop-back'); } return done('handled'); }
+      if(UI.tab==='textbook'&&UI.tb.mode!=='shelf'){ UI.tb.mode='shelf'; renderView('pop-back'); return done('handled'); }
+@@@ TO
+      if(UI.session){ if(confirm("退出当前练习？作答草稿会保留，可从首页继续。")){ UI.session=null; UI.draft=readSessionDraft(); renderView('pop-back'); } return done('handled'); }
+      if(App.navBack()) return done('handled');
+      if(UI.tab==='textbook'&&UI.tb.mode!=='shelf'){ UI.tb.mode='shelf'; renderView('pop-back'); return done('handled'); }
+@@@ END
+
+@@@ RULE 切 Tab 清空返回栈
+@@@ FROM
+      UI.tab=tab;
+      if(tab==="textbook") UI.tb.mode="shelf";
+      if(tab==="lab") UI.lab.mode="list";
+      renderView("view-fade");
+@@@ TO
+      UI.tab=tab; UI.nav=[];
+      if(tab==="textbook") UI.tb.mode="shelf";
+      if(tab==="lab") UI.lab.mode="list";
+      renderView("view-fade");
+@@@ END

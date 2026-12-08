@@ -1,0 +1,400 @@
+@@@ RULE E01-esc-hardening
+@@@ FROM
+  const esc = s => String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+@@@ TO
+  const esc = s => String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  // 不可信数据（导入备份）进入内联 onclick 前，只允许安全 ID 字符，彻底堵死属性逃逸
+  const safeId = s => /^[A-Za-z0-9_-]{1,48}$/.test(String(s==null?"":s)) ? String(s) : "";
+  // 拍照图片只接受本机压缩产生的 data URL，拒绝 javascript:/http:/file: 等外链
+  const safeImg = u => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u==null?"":u)) ? String(u) : "";
+  // 列表摘要用：把裸 LaTeX 命令去掉再截断，避免半截公式或源码外露
+  const stripTex = s => String(s==null?"":s).replace(/\\[A-Za-z]+/g,"").replace(/[{}]/g,"").replace(/[$^_\\]/g,"");
+@@@ END
+@@@ RULE E02-kvset-return-tier
+@@@ FROM
+  async function kvSet(k,v){
+    try{ const d=await openIdb(); await new Promise((res,rej)=>{
+      const t=d.transaction("kv","readwrite"); t.objectStore("kv").put(v,k);
+      t.oncomplete=()=>res(); t.onerror=()=>rej(t.error);
+    }); }
+    catch(_){ try{ tier="ls"; localStorage.setItem(k,JSON.stringify(v)); }catch(__){ tier="mem"; mem[k]=v; } }
+  }
+@@@ TO
+  async function kvSet(k,v){
+    try{ const d=await openIdb(); await new Promise((res,rej)=>{
+      const t=d.transaction("kv","readwrite"); t.objectStore("kv").put(v,k);
+      t.oncomplete=()=>res(); t.onerror=()=>rej(t.error);
+    }); tier="idb"; return "idb"; }
+    catch(_){ try{ tier="ls"; localStorage.setItem(k,JSON.stringify(v)); return "ls"; }catch(__){ tier="mem"; mem[k]=v; return "mem"; } }
+  }
+@@@ END
+@@@ RULE E03-migrate-and-save
+@@@ FROM
+  let stateCache=null;
+  async function getState(){ if(stateCache) return stateCache; const s=await kvGet(KEY_STATE); stateCache = s&&s.attempts ? s : defaultState(); return stateCache; }
+  async function saveState(){ if(!stateCache) return; await kvSet(KEY_STATE,stateCache); }
+  async function getSettings(){ const s=await getState(); return Object.assign({theme:"auto",eqMask:true,dailyGoal:20},s.settings||{}); }
+  async function setSetting(k,v){ const s=await getState(); s.settings=s.settings||{}; s.settings[k]=v; await saveState(); }
+@@@ TO
+  /* 状态归一化与迁移：任何外部输入（备份文件/备份码/旧版本数据）都必须经此白名单清洗 */
+  function migrateState(raw){
+    const d=defaultState();
+    if(!raw||typeof raw!=="object"||Array.isArray(raw)) return d;
+    const s=Object.assign({},d,raw);
+    s.attempts=(Array.isArray(raw.attempts)?raw.attempts:[]).filter(a=>a&&typeof a==="object").slice(-3000).map(a=>({
+      id:safeId(a.id)||("a_"+Date.now()), qid:safeId(a.qid),
+      kps:(Array.isArray(a.kps)?a.kps:[]).filter(x=>typeof x==="string").slice(0,12),
+      scoreRate:Math.max(0,Math.min(1,Number(a.scoreRate)||0)),
+      cause:String(a.cause||"").slice(0,60), ts:Number(a.ts)||Date.now()
+    }));
+    const rv={}; const srcRev=(raw.reviews&&typeof raw.reviews==="object"&&!Array.isArray(raw.reviews))?raw.reviews:{};
+    for(const k of Object.keys(srcRev).slice(0,2000)){
+      const r=srcRev[k]; if(!r||typeof r!=="object") continue;
+      rv[String(k).slice(0,80)]={qid:safeId(r.qid),sid:safeId(r.sid)||"0",active:!!r.active,
+        stage:Math.max(0,Math.min(4,Number(r.stage)||0)),dueAt:Number(r.dueAt)||Date.now(),
+        cause:String(r.cause||"").slice(0,60)};
+    }
+    s.reviews=rv;
+    s.bookmarks=(Array.isArray(raw.bookmarks)?raw.bookmarks:[]).filter(x=>typeof x==="string").slice(0,500);
+    s.flashcards=(raw.flashcards&&typeof raw.flashcards==="object"&&!Array.isArray(raw.flashcards))?raw.flashcards:{};
+    const cfg=(raw.settings&&typeof raw.settings==="object")?raw.settings:{};
+    s.settings={
+      theme:(cfg.theme==="light"||cfg.theme==="dark")?cfg.theme:"auto",
+      eqMask:cfg.eqMask!==false, dailyGoal:Math.max(1,Math.min(200,Number(cfg.dailyGoal)||20)),
+      aiUrl:String(cfg.aiUrl||"").slice(0,300), aiModel:String(cfg.aiModel||"").slice(0,120), aiKey:String(cfg.aiKey||"").slice(0,300)
+    };
+    s.photoMistakes=(Array.isArray(raw.photoMistakes)?raw.photoMistakes:[]).filter(p=>p&&typeof p==="object").slice(0,120).map(p=>{
+      const ai=(p.ai&&typeof p.ai==="object")?{
+        summary:String(p.ai.summary||"").slice(0,4000),
+        kps:(Array.isArray(p.ai.kps)?p.ai.kps:[]).filter(x=>typeof x==="string").slice(0,20),
+        plan:(Array.isArray(p.ai.plan)?p.ai.plan:[]).filter(x=>typeof x==="string").slice(0,30).map(x=>x.slice(0,300))
+      }:null;
+      return {id:safeId(p.id)||("pm_"+Date.now()),ts:Number(p.ts)||Date.now(),
+        img:safeImg(p.img),text:String(p.text||"").slice(0,2000),ai:ai,
+        status:String(p.status||"pending").slice(0,20),plan:null};
+    });
+    s.weakKps=(Array.isArray(raw.weakKps)?raw.weakKps:[]).filter(x=>typeof x==="string"&&safeId(x)).slice(0,300);
+    s.lastStudy=raw.lastStudy||null; s.lastBackupAt=Number(raw.lastBackupAt)||0; s.createdAt=Number(raw.createdAt)||Date.now();
+    return s;
+  }
+  let stateCache=null;
+  async function getState(){ if(stateCache) return stateCache; const s=await kvGet(KEY_STATE); stateCache = s&&s.attempts ? migrateState(s) : defaultState(); return stateCache; }
+  async function saveState(){ if(!stateCache) return "mem"; return await kvSet(KEY_STATE,stateCache); }
+  async function getSettings(){ const s=await getState(); return Object.assign({theme:"auto",eqMask:true,dailyGoal:20},s.settings||{}); }
+  async function setSetting(k,v){ const s=await getState(); s.settings=s.settings||{}; s.settings[k]=v; return await saveState(); }
+@@@ END
+@@@ RULE E04-replaceState-return
+@@@ FROM
+  function replaceState(ns){
+    if(!ns||!ns.attempts) return;
+    stateCache=ns; invalidateMastery(); saveState();
+  }
+@@@ TO
+  function replaceState(ns){
+    if(!ns||typeof ns!=="object"||!Array.isArray(ns.attempts)) return false;
+    stateCache=migrateState(ns); invalidateMastery(); saveState(); return true;
+  }
+@@@ END
+@@@ RULE E05-buildQueue-no-silent-fullbank
+@@@ FROM
+  function buildQueue(ids){
+    const s=stateCache||defaultState();
+    let qs=ids.map(id=>qMap.get(id)).filter(Boolean);
+    if(!qs.length) qs=D.questions.slice();
+@@@ TO
+  function buildQueue(ids){
+    const s=stateCache||defaultState();
+    const qs=(ids||[]).map(id=>qMap.get(id)).filter(Boolean);
+    // 空输入明确返回空队列；绝不静默回退到全库（否则「错题为空」会误启动 200 题练习）
+    if(!qs.length) return [];
+@@@ END
+@@@ RULE E06-scheduleReview-semantics
+@@@ FROM
+  function scheduleReview(qid,sid,correct,cause){
+    const s=stateCache||defaultState(); const key=reviewKey(qid,sid);
+    s.reviews=s.reviews||{};
+    if(correct){
+      const prev=s.reviews[key];
+      const stage=Math.min((prev&&prev.stage||0)+1,D.intervals.length-1);
+      delete s.reviews[key];
+      // 答对也保留轻量记录，便于统计；15天后才算真正清除
+      s.reviews[key]={qid,sid,active:false,stage,dueAt:Date.now()+D.intervals[stage]*86400000,cause:""};
+    }else{
+      s.reviews[key]={qid,sid,active:true,stage:0,dueAt:Date.now()+D.intervals[0]*86400000,cause:cause||"未标注"};
+    }
+  }
+@@@ TO
+  function scheduleReview(qid,sid,correct,cause){
+    const s=stateCache||defaultState(); const key=reviewKey(qid,sid);
+    s.reviews=s.reviews||{};
+    const prev=s.reviews[key];
+    if(correct){
+      // 从未做错 / 已出队：不因一次答对就往错题队列塞记录
+      if(!prev||!prev.active){ delete s.reviews[key]; return; }
+      const stage=(prev.stage||0)+1;
+      if(stage>=D.intervals.length){ delete s.reviews[key]; return; } // 走完全部间隔才真正出队
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage,dueAt:Date.now()+D.intervals[stage]*86400000,cause:""};
+    }else{
+      s.reviews[key]={qid,sid:sid||"0",active:true,stage:0,dueAt:Date.now()+D.intervals[0]*86400000,cause:cause||"未标注"};
+    }
+  }
+@@@ END
+@@@ RULE E07-recordAttempt-real-scoreRate
+@@@ FROM
+  function recordAttempt(q,answerState,correct,cause){
+    const s=stateCache||defaultState();
+    const kps=(q.k||[]).slice();
+    s.attempts.push({id:"a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),qid:q.id,kps,
+      scoreRate:correct?1:0,cause:cause||"",ts:Date.now()});
+    if(s.attempts.length>3000) s.attempts=s.attempts.slice(-3000);
+    invalidateMastery();
+    saveState();
+  }
+@@@ TO
+  function recordAttempt(q,answerState,correct,cause,rate){
+    const s=stateCache||defaultState();
+    const kps=(q.k||[]).slice();
+    // 主观题传实际自评得分率，不再把 0.6 分粗暴记成 0 或 1，避免污染掌握度
+    const sr=(typeof rate==="number")?Math.max(0,Math.min(1,rate)):(correct?1:0);
+    s.attempts.push({id:"a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),qid:q.id,kps,
+      scoreRate:sr,cause:cause||"",ts:Date.now()});
+    if(s.attempts.length>3000) s.attempts=s.attempts.slice(-3000);
+    invalidateMastery();
+    return saveState();
+  }
+@@@ END
+@@@ RULE E08-updateLastCause-invalidate
+@@@ FROM
+  function updateLastCause(qid,cause){
+    const s=stateCache||defaultState();
+    for(let i=s.attempts.length-1;i>=0;i--){ if(s.attempts[i].qid===qid){ s.attempts[i].cause=cause; break; } }
+    const key=reviewKey(qid,"0"); if(s.reviews[key]) s.reviews[key].cause=cause;
+    saveState();
+  }
+@@@ TO
+  function updateLastCause(qid,cause){
+    const s=stateCache||defaultState();
+    for(let i=s.attempts.length-1;i>=0;i--){ if(s.attempts[i].qid===qid){ s.attempts[i].cause=cause; break; } }
+    const key=reviewKey(qid,"0"); if(s.reviews[key]) s.reviews[key].cause=cause;
+    invalidateMastery(); // 掌握度缓存签名只看 attempts 长度，改错因必须显式失效
+    return saveState();
+  }
+@@@ END
+@@@ RULE E09-renderMathText-bare-latex
+@@@ FROM
+  function renderMathText(s){
+    if(!s) return "";
+    const r=renderLatexInMd(String(s));
+    return r.restore(esc(r.text).replace(/\n+/g,"<br>"));
+  }
+@@@ TO
+  // 题干/解析/知识点里大量 LaTeX 未加 \( \) 或 $ 分隔符（如 \frac{1}{2}、v_{1}^{2}），
+  // 这里识别「裸公式片段」并用占位符保护后交给 latexToHtml，避免显示成源码。
+  function renderMathText(s){
+    if(!s) return "";
+    const r=renderLatexInMd(String(s));
+    const extra=[];
+    const guarded=r.text.replace(/(\\[A-Za-z]+(?:_[A-Za-z0-9]+|\^\{[^{}]*\}|\{[^{}]*\})*(?:\s*[A-Za-z0-9^_{}\\+\-=×·/()]+\s*){0,4})/g,m=>{
+      if(!/\\[A-Za-z]+/.test(m)) return m;
+      const i=extra.push("<span class='latex-inline'>"+latexToHtml(m)+"</span>")-1;
+      return "\x01BX"+i+"\x02";
+    });
+    let html=esc(guarded).replace(/\n+/g,"<br>");
+    html=html.replace(/\x01BX(\d+)\x02/g,(_,i)=>extra[Number(i)]||"");
+    return r.restore(html);
+  }
+@@@ END
+@@@ RULE E10-native-ai-bridge
+@@@ FROM
+  let __aiSeq=0; const __aiCb={};
+  global.__aiCallback=function(id,raw){
+    const fn=__aiCb[id]; if(!fn) return; delete __aiCb[id]; fn(raw);
+  };
+  function nativeRequest(url,key,model,body,timeout){
+    return new Promise((resolve,reject)=>{
+      if(!global.PhysNative||!global.PhysNative.requestAsync){ reject(new Error("原生桥不可用")); return; }
+      const id=++__aiSeq;
+      const timer=setTimeout(()=>{
+        if(__aiCb[id]){ delete __aiCb[id]; reject(new Error("请求超时（"+(timeout/1000)+"秒），请检查网络或 API 地址")); }
+      },timeout+3000);
+      __aiCb[id]=(raw)=>{
+        clearTimeout(timer);
+        let j; try{ j=JSON.parse(raw); }catch(_){ reject(new Error("AI 响应格式异常")); return; }
+        if(j.__error){ reject(new Error(j.__error)); return; }
+        let text="";
+        if(j.choices&&j.choices[0]){
+          text=(j.choices[0].message&&j.choices[0].message.content)||j.choices[0].text||"";
+        }else if(raw.indexOf("data:")>=0){ text=parseSseAll(raw); }
+        resolve(text);
+      };
+      try{ global.PhysNative.requestAsync(url,key,model,body,timeout,String(id)); }
+      catch(e){ clearTimeout(timer); delete __aiCb[id]; reject(e); }
+    });
+  }
+@@@ TO
+  let __aiSeq=0, __aiGen=0; const __aiCb={};
+  // 取消/取代未完成的 AI 请求：旧回调被丢弃，DOM 只接受最新一代结果
+  function cancelAi(){ __aiGen++; for(const k of Object.keys(__aiCb)) delete __aiCb[k]; }
+  global.__aiCallback=function(id,raw){
+    const fn=__aiCb[String(id)]; if(!fn) return; delete __aiCb[String(id)]; fn(raw);
+  };
+  function nativeRequest(url,key,model,body,timeout,gen){
+    return new Promise((resolve,reject)=>{
+      if(!global.PhysNative||!global.PhysNative.requestAsync){ reject(new Error("原生桥不可用")); return; }
+      const id=++__aiSeq;
+      const timer=setTimeout(()=>{
+        if(__aiCb[id]){ delete __aiCb[id]; reject(new Error("请求超时（"+(timeout/1000)+"秒），请检查网络或 API 地址")); }
+      },timeout+3000);
+      __aiCb[id]=(raw)=>{
+        clearTimeout(timer);
+        if(gen!==undefined && gen!==__aiGen) return;   // 已被新请求取代
+        const s=String(raw==null?"":raw);
+        let text="";
+        // 服务端响应体解码：标准 JSON / SSE / 纯文本三者通吃
+        const decodeBody=t=>{
+          const x=String(t==null?"":t);
+          if(x.charAt(0)==="{"||x.charAt(0)==="["){
+            try{ const k=JSON.parse(x);
+              if(k.choices&&k.choices[0]) return (k.choices[0].message&&k.choices[0].message.content)||k.choices[0].text||"";
+              if(k.content!==undefined) return String(k.content||"");
+            }catch(_){}
+            return "";
+          }
+          return parseSseAll(x)||x;
+        };
+        if(s.charAt(0)==="{"||s.charAt(0)==="["){
+          let j; try{ j=JSON.parse(s); }catch(_){ reject(new Error("AI 响应格式异常")); return; }
+          if(j.__error){ reject(new Error(j.__error)); return; }
+          if(j.__text!==undefined) text=decodeBody(j.__text);                    // 原生桥统一封装（内部仍是 JSON 或 SSE）
+          else if(j.choices&&j.choices[0]) text=(j.choices[0].message&&j.choices[0].message.content)||j.choices[0].text||"";
+          else if(j.content!==undefined) text=String(j.content||"");
+        }else{
+          text=decodeBody(s);   // 兼容旧版原生桥直接回 SSE / 纯文本
+        }
+        if(!text.trim()){ reject(new Error("AI 返回为空，请检查模型名或接口地址")); return; }
+        resolve(text);
+      };
+      try{ global.PhysNative.requestAsync(url,key,model,body,timeout,String(id)); }
+      catch(e){ clearTimeout(timer); delete __aiCb[id]; reject(e); }
+    });
+  }
+@@@ END
+@@@ RULE E11-aiChat-unified-nonstream
+@@@ FROM
+  async function aiChat(messages,opts){
+    opts=opts||{};
+    const cfg=global.PhysStore.getSettingsSync();
+    if(!cfg.aiKey||!cfg.aiUrl) throw new Error("尚未配置 AI（需要 API 地址与 Key）");
+    const stream=!!opts.onToken;
+    const payload={model:cfg.aiModel||"deepseek-chat",messages,temperature:0.6,stream:stream,max_tokens:opts.maxTokens||1200};
+    // APK 环境：原生异步桥（子线程请求，不阻塞 UI）
+    if(global.PhysNative&&global.PhysNative.requestAsync){
+      const timeout=opts.timeout||60000;
+      const text=await nativeRequest(cfg.aiUrl,cfg.aiKey,payload.model,JSON.stringify(payload),timeout);
+      if(stream&&opts.onToken&&text){
+        const step=Math.max(2,Math.ceil(text.length/60));
+        for(let i=0;i<text.length;i+=step){ opts.onToken(text.slice(i,i+step)); await new Promise(r=>setTimeout(r,12)); }
+      }
+      return text;
+    }
+    // 浏览器环境：标准 fetch 流式
+    const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),opts.timeout||60000);
+    try{
+      const res=await fetch(cfg.aiUrl,{method:"POST",signal:ctrl.signal,
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfg.aiKey},
+        body:JSON.stringify(payload)});
+      if(!res.ok){ let msg=""; try{ msg=(await res.json()).error?.message||""; }catch(_){} throw new Error("接口返回 "+(msg||res.status)); }
+      if(!stream){ const d=await res.json(); return d.choices?.[0]?.message?.content||""; }
+      const reader=res.body.getReader(), dec=new TextDecoder(); let buf="";
+      while(true){ const {done,value}=await reader.read(); if(done)break; buf+=dec.decode(value,{stream:true});
+        const parts=buf.split("\n"); buf=parts.pop();
+        for(const line of parts){ const l=line.trim(); if(l.indexOf("data:")!==0)continue; const t=l.slice(5).trim(); if(t==="[DONE]")continue;
+          try{ const j=JSON.parse(t); const delta=j.choices?.[0]?.delta?.content; if(delta) opts.onToken(delta); }catch(_){} }
+      }
+      return "";
+    } finally { clearTimeout(timer); }
+  }
+@@@ TO
+  async function aiChat(messages,opts){
+    opts=opts||{};
+    const cfg=global.PhysStore.getSettingsSync();
+    if(!cfg.aiKey||!cfg.aiUrl) throw new Error("尚未配置 AI（需要 API 地址与 Key）");
+    const wantStream=!!opts.onToken;
+    const gen=__aiGen, timeout=opts.timeout||60000;
+    // 统一走「一次性完整响应 + 前端逐字呈现」：原生桥与浏览器都不再依赖 SSE 流式契约，
+    // 从根本上消除 APK 内「AI 响应格式异常」（原生桥原样回传 SSE 导致 JSON.parse 失败）。
+    const payload={model:cfg.aiModel||"deepseek-chat",messages,temperature:0.6,stream:false,max_tokens:opts.maxTokens||1200};
+    const body=JSON.stringify(payload);
+    let text="";
+    if(global.PhysNative&&global.PhysNative.requestAsync){
+      text=await nativeRequest(cfg.aiUrl,cfg.aiKey,payload.model,body,timeout,gen);
+    }else{
+      const ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+      const timer=setTimeout(()=>{ if(ctrl) ctrl.abort(); },timeout);
+      try{
+        const opt={method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfg.aiKey},body:body};
+        if(ctrl) opt.signal=ctrl.signal;
+        const res=await fetch(cfg.aiUrl,opt);
+        if(!res.ok){ let msg=""; try{ const j=await res.json(); msg=(j&&j.error&&j.error.message)||""; }catch(_){} throw new Error("接口返回 "+(msg||res.status)); }
+        const d=await res.json();
+        text=(d&&d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)
+          ||(d&&d.choices&&d.choices[0]&&d.choices[0].text)||"";
+        if(!text&&d&&d.content!==undefined) text=String(d.content||"");
+      }catch(e){
+        if(e&&e.name==="AbortError") throw new Error("请求超时（"+(timeout/1000)+"秒），请检查网络或 API 地址");
+        throw e;
+      }finally{ clearTimeout(timer); }
+    }
+    if(wantStream&&opts.onToken&&text){
+      const step=Math.max(2,Math.ceil(text.length/60));
+      for(let i=0;i<text.length;i+=step){
+        if(gen!==__aiGen) break;
+        opts.onToken(text.slice(i,i+step)); await new Promise(r=>setTimeout(r,12));
+      }
+    }
+    return text;
+  }
+@@@ END
+@@@ RULE E12-PhysAI-stream-gen-and-esc
+@@@ FROM
+  global.PhysAI={chat:aiChat,renderMd,stream(messages,onDone){
+    let buf="";
+    const out=document.getElementById("ai-out"), err=document.getElementById("ai-err");
+    aiChat(messages,{onToken:tok=>{ buf+=tok; if(global.PhysUI) global.PhysUI.aiBuf=buf;
+      if(out){ out.innerHTML=renderMd(buf)+'<span class="ai-dots"><i></i><i></i><i></i></span>'; const sc=out.closest(".sheet-content"); if(sc) sc.scrollTop=sc.scrollHeight; }
+    }}).then(()=>{ if(out) out.innerHTML=buf?renderMd(buf):'<div style="color:var(--warn)">AI 返回为空。请检查模型名是否正确，或在「我的 → AI 助手配置」中测试连通性。</div>'; if(global.PhysUI) global.PhysUI.aiBuf=buf; if(onDone) onDone(buf); })
+      .catch(e=>{ const m=String(e&&e.message||e); const hint=/timeout|超时|Failed|网络|Network/i.test(m)?"（请检查：网络是否开启、API 地址是否正确、Key 是否有效）":"";
+    if(err) err.textContent="❌ "+m+hint; if(out&&!buf) out.innerHTML='<div style="color:var(--err);font-size:13px">AI 调用失败：'+R.esc(m)+'</div>'; if(global.PhysUI) global.PhysUI.aiBuf=buf; });
+  }};
+@@@ TO
+  global.PhysAI={chat:aiChat,renderMd,cancel:cancelAi,stream(messages,onDone,seed){
+    cancelAi(); const gen=__aiGen;
+    let buf=String(seed||"");                 // 追问时以前文为前缀，避免重发历史后覆盖掉已显示内容
+    if(global.PhysUI) global.PhysUI.aiBuf=buf;
+    const out=document.getElementById("ai-out"), err=document.getElementById("ai-err");
+    if(out) out.innerHTML=renderMd(buf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+    if(err) err.textContent="";
+    aiChat(messages,{onToken:tok=>{ if(gen!==__aiGen) return; buf+=tok; if(global.PhysUI) global.PhysUI.aiBuf=buf;
+      if(out){ out.innerHTML=renderMd(buf)+'<span class="ai-dots"><i></i><i></i><i></i></span>'; const sc=out.closest(".sheet-content"); if(sc) sc.scrollTop=sc.scrollHeight; }
+    }}).then(()=>{ if(gen!==__aiGen) return;
+      if(out) out.innerHTML=buf?renderMd(buf):'<div style="color:var(--warn)">AI 返回为空。请检查模型名是否正确，或在「我的 → AI 助手配置」中测试连通性。</div>';
+      if(global.PhysUI) global.PhysUI.aiBuf=buf; if(onDone) onDone(buf); })
+      .catch(e=>{ if(gen!==__aiGen) return; const m=String(e&&e.message||e);
+        const hint=/timeout|超时|Failed|网络|Network|接口返回|格式异常|不可用/i.test(m)?"（请检查：网络是否开启、API 地址是否正确、Key 是否有效、模型名是否匹配）":"";
+        if(err) err.textContent="❌ "+m+hint;
+        if(out&&!buf) out.innerHTML='<div style="color:var(--err);font-size:13px">AI 调用失败：'+esc(m)+esc(hint)+'</div>';
+        if(global.PhysUI) global.PhysUI.aiBuf=buf; });
+  }};
+@@@ END
+@@@ RULE E13-export-new-helpers
+@@@ FROM
+  global.PhysRender={esc,renderEq,renderRich,renderMathText};
+@@@ TO
+  global.PhysRender={esc,renderEq,renderRich,renderMathText,safeId,safeImg,stripTex};
+@@@ END
+@@@ RULE E14-export-migrateState
+@@@ FROM
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,recordAttempt,replaceState,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,tier:()=>tier};
+@@@ TO
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,toggleWeakKp,getWeakKps,tier:()=>tier};
+@@@ END

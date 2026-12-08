@@ -1,0 +1,281 @@
+@@@ RULE 状态新增 AI 记录字段
+@@@ FROM
+    return { schemaVersion:2, attempts:[], reviews:{}, bookmarks:[], flashcards:{}, notes:{}, settings:{}, photoMistakes:[], weakKps:[], lastStudy:null, lastBackupAt:0, createdAt:Date.now() };
+@@@ TO
+    return { schemaVersion:2, attempts:[], reviews:{}, bookmarks:[], flashcards:{}, notes:{}, settings:{}, photoMistakes:[], weakKps:[], lastStudy:null, lastBackupAt:0, createdAt:Date.now(), aiChats:{}, aiReports:[] };
+@@@ END
+
+@@@ RULE 迁移时清洗 AI 记录（防注入/防超大）
+@@@ FROM
+    s.attempts=(Array.isArray(raw.attempts)?raw.attempts:[]).filter(a=>a&&typeof a==="object").slice(-3000).map(a=>({
+@@@ TO
+    s.aiChats={};
+    if(raw.aiChats&&typeof raw.aiChats==="object"&&!Array.isArray(raw.aiChats)){
+      Object.keys(raw.aiChats).slice(0,60).forEach(function(k){
+        var v=raw.aiChats[k]; if(!v||typeof v!=="object") return;
+        var buf=String(v.buf||"").slice(0,30000); if(!buf) return;
+        var key=String(k).replace(/[^A-Za-z0-9_:\-]/g,"").slice(0,80); if(!key) return;
+        var hist=(Array.isArray(v.hist)?v.hist:[]).filter(function(m){
+          return m&&(m.role==="user"||m.role==="assistant"||m.role==="system")&&typeof m.content==="string";
+        }).slice(-40).map(function(m){ return {role:m.role,content:m.content.slice(0,12000)}; });
+        s.aiChats[key]={title:String(v.title||"AI 对话").slice(0,80),buf:buf,hist:hist,ts:Number(v.ts)||Date.now()};
+      });
+    }
+    s.aiReports=[];
+    if(Array.isArray(raw.aiReports)) s.aiReports=raw.aiReports.filter(function(x){
+      return x&&typeof x==="object"&&typeof x.text==="string"&&x.text.trim();
+    }).slice(0,40).map(function(x){ return {ts:Number(x.ts)||Date.now(),text:String(x.text).slice(0,30000)}; });
+    s.attempts=(Array.isArray(raw.attempts)?raw.attempts:[]).filter(a=>a&&typeof a==="object").slice(-3000).map(a=>({
+@@@ END
+
+@@@ RULE 存储层新增 AI 记录接口
+@@@ FROM
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,onboarded:false,visionOff:false,visionUrl:"",visionModel:"",visionKey:"",fontScale:1,contrast:false,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:"",autoBackupAt:0,romTipDismissed:false},(stateCache&&stateCache.settings)||{}),
+@@@ TO
+  /* AI 对话/报告留档：只存本机，纳入备份；条数与长度都有上限 */
+  function getAiChats(){ return (stateCache&&stateCache.aiChats)||{}; }
+  function getAiChat(k){ return getAiChats()[k]||null; }
+  function setAiChat(k,data){
+    const s=stateCache||defaultState(); s.aiChats=s.aiChats||{};
+    const keys=Object.keys(s.aiChats);
+    if(!s.aiChats[k]&&keys.length>=40){
+      keys.sort((a,b)=>(s.aiChats[a].ts||0)-(s.aiChats[b].ts||0));
+      delete s.aiChats[keys[0]];
+    }
+    s.aiChats[k]={title:String(data.title||"AI 对话").slice(0,80),buf:String(data.buf||"").slice(0,30000),
+      hist:(data.hist||[]).slice(-40),ts:Date.now()};
+    saveState();
+  }
+  function delAiChat(k){ const s=stateCache||defaultState(); if(s.aiChats&&s.aiChats[k]){ delete s.aiChats[k]; saveState(); } }
+  function getAiReports(){ return (stateCache&&stateCache.aiReports)||[]; }
+  function addAiReport(text){
+    const s=stateCache||defaultState(); s.aiReports=s.aiReports||[];
+    s.aiReports.unshift({ts:Date.now(),text:String(text||"").slice(0,30000)});
+    if(s.aiReports.length>40) s.aiReports=s.aiReports.slice(0,40);
+    saveState();
+  }
+  function delAiReport(i){
+    const s=stateCache||defaultState(); if(s.aiReports&&s.aiReports[i]){ s.aiReports.splice(i,1); saveState(); }
+  }
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,onboarded:false,visionOff:false,visionUrl:"",visionModel:"",visionKey:"",fontScale:1,contrast:false,reminderOn:false,reminderHour:20,reminderMinute:0,backupSnoozeAt:0,planAdaptedOn:"",autoBackupAt:0,romTipDismissed:false},(stateCache&&stateCache.settings)||{}),
+@@@ END
+
+@@@ RULE 导出 AI 记录接口
+@@@ FROM
+setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,
+@@@ TO
+setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,
+    getAiChats,getAiChat,setAiChat,delAiChat,getAiReports,addAiReport,delAiReport,
+@@@ END
+
+@@@ RULE App 增加 AI 留档与恢复方法
+@@@ FROM
+    aiReady(){
+@@@ TO
+    /* AI 对话留档：关掉弹层不再丢，下次进来接着问 */
+    persistAi(){
+      if(!UI.aiKey) return;
+      S.setAiChat(UI.aiKey,{title:UI.aiTitle||"AI 对话",buf:UI.aiBuf||"",hist:UI.aiHist||[]});
+    },
+    restoreAi(key,title,msgs){
+      var old=key?S.getAiChat(key):null;
+      UI.aiKey=key||""; UI.aiTitle=title||"AI 对话";
+      if(old&&old.buf){
+        UI.aiBuf=old.buf; UI.aiHist=(old.hist&&old.hist.length)?old.hist:msgs;
+        renderSheet(); toast("已恢复上次的对话，可继续追问");
+        return true;
+      }
+      UI.aiBuf=""; UI.aiHist=msgs; renderSheet();
+      streamAi(msgs,function(){ App.persistAi(); });
+      return false;
+    },
+    openAiHistory(){ UI.sheet={type:"aihistory"}; renderSheet(); },
+    resumeAi(key){
+      key=String(key||""); var id=key.split(":").slice(1).join(":");
+      if(key.indexOf("tutor:")===0) return App.openKpTutor(id);
+      if(key.indexOf("explain:")===0) return App.openAiExplain(id);
+      if(key.indexOf("variant:")===0){ UI.aiQid=id; return App.openVariant(); }
+      if(key.indexOf("photo:")===0) return App.askPhoto(id);
+      var c=S.getAiChat(key); UI.aiBuf=c?c.buf:"";
+      UI.sheet={type:"aiview",title:c?c.title:"AI 记录",id:key,canDelete:true}; renderSheet();
+    },
+    deleteAi(key){ S.delAiChat(key); toast("已删除"); renderSheet(); },
+    openAiReportHistory(){ UI.sheet={type:"aireporthistory"}; renderSheet(); },
+    viewAiReport(i){ var r=(S.getAiReports()||[])[i]; if(!r) return; UI.aiBuf=r.text||""; UI.sheet={type:"aiview",title:"AI 学情报告 · 历史"}; renderSheet(); },
+    deleteAiReport(i){ S.delAiReport(i); toast("已删除"); renderSheet(); },
+    aiReady(){
+@@@ END
+
+@@@ RULE 三个追问口都落盘
+@@@ COUNT -1
+@@@ FROM
+      streamAi(UI.aiHist,null,UI.aiBuf);
+@@@ TO
+      streamAi(UI.aiHist,function(){App.persistAi();},UI.aiBuf);
+@@@ END
+
+@@@ RULE AI 老师对话可恢复
+@@@ FROM
+      UI.aiBuf=""; UI.kpId=id;
+      UI.sheet={type:"kptutor",id,kpTitle:k.t}; renderSheet();
+@@@ TO
+      UI.kpId=id;
+      UI.sheet={type:"kptutor",id,kpTitle:k.t};
+@@@ END
+
+@@@ RULE AI 老师首问改为恢复式
+@@@ FROM
+        {role:"user",content:"学生要复习知识点「"+k.t+"」（"+k.bookShort+" "+k.unitTitle+"），当前掌握度"+(st.pct||0)+"%。\n已知讲解要点：\n"+k.p.join("\n")+"\n\n请作为 AI 老师：1)用通俗语言讲清这个考点的核心；2)指出最常见的 2 个误区；3)给出 1 个典型例题的思路；4)提出一个启发性问题让学生回答。以提问结尾。"}
+      ];
+      streamAi(UI.aiHist);
+@@@ TO
+        {role:"user",content:"学生要复习知识点「"+k.t+"」（"+k.bookShort+" "+k.unitTitle+"），当前掌握度"+(st.pct||0)+"%。\n已知讲解要点：\n"+k.p.join("\n")+"\n\n请作为 AI 老师：1)用通俗语言讲清这个考点的核心；2)指出最常见的 2 个误区；3)给出 1 个典型例题的思路；4)提出一个启发性问题让学生回答。以提问结尾。"}
+      ];
+      App.restoreAi("tutor:"+id,"AI 老师 · "+k.t,UI.aiHist);
+@@@ END
+
+@@@ RULE 拍照答疑可恢复
+@@@ FROM
+      UI.aiBuf=""; UI.sheet={type:"phototutor",id}; renderSheet();
+@@@ TO
+      UI.sheet={type:"phototutor",id};
+@@@ END
+
+@@@ RULE 拍照答疑首问改为恢复式
+@@@ FROM
+        {role:"user",content:"题目："+problem+"\n图形描述："+(p.figure||"无")+"\n已有分析："+((p.ai&&p.ai.summary)||"无")+"\n请先判断我可能卡在哪里，再讲解。"}
+      ];
+      streamAi(UI.aiHist);
+@@@ TO
+        {role:"user",content:"题目："+problem+"\n图形描述："+(p.figure||"无")+"\n已有分析："+((p.ai&&p.ai.summary)||"无")+"\n请先判断我可能卡在哪里，再讲解。"}
+      ];
+      App.restoreAi("photo:"+id,"拍照题答疑",UI.aiHist);
+@@@ END
+
+@@@ RULE 题目精讲可恢复
+@@@ FROM
+      UI.aiQid=qid; UI.aiBuf="";
+      UI.sheet={type:"aiexplain"}; renderSheet();
+@@@ TO
+      UI.aiQid=qid;
+      UI.sheet={type:"aiexplain"};
+@@@ END
+
+@@@ RULE 题目精讲首问改为恢复式
+@@@ FROM
+      UI.aiHist=msgs;
+      streamAi(msgs);
+    },
+    aiFollowup(){
+@@@ TO
+      App.restoreAi("explain:"+qid,"题目精讲",msgs);
+    },
+    aiFollowup(){
+@@@ END
+
+@@@ RULE 练习复盘可恢复
+@@@ FROM
+      UI.aiHist=msgs; streamAi(msgs);
+    },
+    openVariant(){
+@@@ TO
+      App.restoreAi("review:"+String(last.title||"")+":"+(last.total||0)+":"+(last.correct||0),"练习复盘",msgs);
+    },
+    openVariant(){
+@@@ END
+
+@@@ RULE 变式题可恢复
+@@@ FROM
+      UI.aiBuf=""; UI.sheet={type:"variant"}; renderSheet();
+@@@ TO
+      UI.sheet={type:"variant"};
+@@@ END
+
+@@@ RULE 变式题首问改为恢复式
+@@@ FROM
+      UI.aiHist=msgs; streamAi(msgs);
+    },
+
+    /* ---------- 升级二
+@@@ TO
+      App.restoreAi("variant:"+UI.aiQid,"变式题",msgs);
+    },
+
+    /* ---------- 升级二
+@@@ END
+
+@@@ RULE 学情报告自动留档
+@@@ FROM
+      streamAi([{role:"system",content:"你是资深高中物理教研员，给出专业、具体、可执行的学情分析。"},{role:"user",content:prompt}]);
+@@@ TO
+      streamAi([{role:"system",content:"你是资深高中物理教研员，给出专业、具体、可执行的学情分析。"},{role:"user",content:prompt}],function(buf){ S.addAiReport(buf); });
+@@@ END
+
+@@@ RULE 学情报告加历史入口
+@@@ FROM
+<div class="mini-note">基于本机做题记录生成，发送的数据仅含题目文本与答题统计，不含密钥。</div>
+@@@ TO
+<div class="mini-note">基于本机做题记录生成，发送的数据仅含题目文本与答题统计，不含密钥。</div>
+        <div class="btn-row" style="margin-top:8px"><button class="btn sm" onclick="App.openAiReportHistory()">🕘 历史报告</button></div>
+@@@ END
+
+@@@ RULE 我的页加 AI 记录入口
+@@@ FROM
+        <div class="row" onclick="App.openAiConfig()" style="cursor:pointer"><div class="row-main"><div class="row-title">🤖 AI 助手配置</div>
+@@@ TO
+        <div class="row" onclick="App.openAiHistory()" style="cursor:pointer"><div class="row-main"><div class="row-title">🧾 AI 对话记录</div>
+          <div class="row-sub">问过的问题、AI 讲过的题都留在这里，可继续追问</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openAiConfig()" style="cursor:pointer"><div class="row-main"><div class="row-title">🤖 AI 助手配置</div>
+@@@ END
+
+@@@ RULE 新增 AI 记录相关弹层
+@@@ FROM
+    } else if(sh.type==="aiintro"){
+@@@ TO
+    } else if(sh.type==="aihistory"){
+      title="🧾 AI 对话记录";
+      var ch=S.getAiChats(), ks=Object.keys(ch).sort(function(a,b){ return (ch[b].ts||0)-(ch[a].ts||0); });
+      body=ks.length?ks.map(function(k){
+        var c=ch[k];
+        return '<div class="card" style="padding:12px 14px"><div class="row-title">'+esc(c.title||"AI 对话")+'</div>'+
+          '<div class="row-sub">'+new Date(c.ts||Date.now()).toLocaleString("zh-CN")+' · '+esc(String(c.buf||"").slice(0,52))+'</div>'+
+          '<div class="btn-row" style="margin-top:8px"><button class="btn sm primary" onclick="App.resumeAi(\''+k+'\')">继续对话</button>'+
+          '<button class="btn sm ghost" onclick="App.deleteAi(\''+k+'\')">删除</button></div></div>';
+      }).join(""):'<div class="mini-note">还没有记录。问过 AI 老师或让 AI 讲题后，对话会自动留在这里。</div>';
+    } else if(sh.type==="aireporthistory"){
+      title="🕘 AI 报告历史";
+      var rs=S.getAiReports();
+      body=rs.length?rs.map(function(r,i){
+        return '<div class="card" style="padding:12px 14px"><div class="row-title">'+new Date(r.ts||Date.now()).toLocaleString("zh-CN")+'</div>'+
+          '<div class="row-sub">'+esc(String(r.text||"").slice(0,52))+'</div>'+
+          '<div class="btn-row" style="margin-top:8px"><button class="btn sm primary" onclick="App.viewAiReport('+i+')">查看</button>'+
+          '<button class="btn sm ghost" onclick="App.deleteAiReport('+i+')">删除</button></div></div>';
+      }).join(""):'<div class="mini-note">还没有存档。生成过 AI 学情报告后会自动留档。</div>';
+    } else if(sh.type==="aiview"){
+      title=sh.title||"AI 记录";
+      body='<div class="rich-text" style="font-size:13.5px;line-height:1.8">'+renderMd(UI.aiBuf||"")+'</div>'+
+        (sh.canDelete?'<div class="btn-row" style="margin-top:12px"><button class="btn sm ghost" onclick="App.deleteAi(\''+sh.id+'\')">删除这条记录</button></div>':'');
+    } else if(sh.type==="aiintro"){
+@@@ END
+
+@@@ RULE AI 记录页支持一键清空
+@@@ FROM
+    deleteAi(key){ S.delAiChat(key); toast("已删除"); renderSheet(); },
+@@@ TO
+    deleteAi(key){ S.delAiChat(key); toast("已删除"); renderSheet(); },
+    clearAiHistory(){
+      if(!confirm("清空全部 AI 对话记录？")) return;
+      const ks=Object.keys(S.getAiChats()); ks.forEach(function(k){ S.delAiChat(k); });
+      toast("已清空 "+ks.length+" 条"); renderSheet();
+    },
+@@@ END
+
+@@@ RULE 历史页底部加清空按钮
+@@@ FROM
+      }).join(""):'<div class="mini-note">还没有记录。问过 AI 老师或让 AI 讲题后，对话会自动留在这里。</div>';
+    } else if(sh.type==="aireporthistory"){
+@@@ TO
+      }).join(""):'<div class="mini-note">还没有记录。问过 AI 老师或让 AI 讲题后，对话会自动留在这里。</div>';
+      if(ks.length) body+='<div class="btn-row" style="margin-top:12px"><button class="btn sm ghost" onclick="App.clearAiHistory()">清空全部记录</button></div>';
+    } else if(sh.type==="aireporthistory"){
+@@@ END

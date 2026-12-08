@@ -1,0 +1,67 @@
+@@@ RULE 自适应组卷引擎
+@@@ FROM
+  function buildDiagnostic(total){
+@@@ TO
+  // 按掌握度选难度：薄弱考点先做基础题，已掌握考点加难度，未测考点优先覆盖
+  function buildAdaptive(n){
+    const target=Math.max(5,Math.min(40,Number(n)||15));
+    const rpt=computeMastery();
+    const status=k=>((rpt.kpStatus[k.id]||{}).status||"new");
+    const pool=filterQuestions({});
+    const scored=[];
+    for(const q of pool){
+      const kps=(q.k||[]).map(id=>kpMap.get(id)).filter(Boolean);
+      if(!kps.length) continue;
+      const sts=kps.map(status);
+      const weak=sts.indexOf("weak")>=0;
+      const allNew=sts.every(s=>s==="new");
+      const allMastered=sts.every(s=>s==="mastered");
+      const d=Number(q.d)||2;
+      let score=1;
+      if(weak) score+=(4-d)*3;                       // 薄弱：难度越低越靠前
+      else if(allNew) score+=2+(d===2?2:0);          // 没测过：先覆盖
+      else if(allMastered) score+=(d>=3?4:0);        // 已掌握：上难度
+      else score+=1;
+      if(q.real) score+=0.5;
+      scored.push({q:q,s:score});
+    }
+    scored.sort((a,b)=>b.s-a.s);
+    const out=[],used={},kpN={},limit=Math.max(2,Math.ceil(target/8));
+    for(const x of scored){
+      if(out.length>=target) break;
+      const k=(x.q.k||[])[0]||"";
+      if((kpN[k]||0)>=limit) continue;               // 同一考点最多 limit 题，保证覆盖
+      out.push(x.q); used[x.q.id]=1; kpN[k]=(kpN[k]||0)+1;
+    }
+    for(const x of scored){ if(out.length>=target) break; if(!used[x.q.id]){ out.push(x.q); used[x.q.id]=1; } }
+    return out;
+  }
+  function buildDiagnostic(total){
+@@@ END
+
+@@@ RULE 导出自适应组卷
+@@@ FROM
+    filterQuestions,buildQueue,buildMockPaper,buildDiagnostic,getStudyStats,similarQuestions,
+@@@ TO
+    filterQuestions,buildQueue,buildMockPaper,buildDiagnostic,buildAdaptive,getStudyStats,similarQuestions,
+@@@ END
+
+@@@ RULE 自适应练习入口
+@@@ FROM
+    startRecommended(){
+@@@ TO
+    startAdaptive(n){
+      const qs=E.buildAdaptive(n||15);
+      if(!qs.length){ toast("暂无可用题目"); return; }
+      startSession(qs,"自适应练习（按掌握度配难度）");
+    },
+    startRecommended(){
+@@@ END
+
+@@@ RULE 练习中心加自适应按钮
+@@@ FROM
+          <button class="btn" onclick="App.startGap()">🔍 漏洞特训</button>
+@@@ TO
+          <button class="btn" onclick="App.startGap()">🔍 漏洞特训</button>
+          <button class="btn" onclick="App.startAdaptive(15)">🎚 自适应练习</button>
+@@@ END

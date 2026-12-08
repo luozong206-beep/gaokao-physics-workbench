@@ -1,0 +1,2304 @@
+@@@ RULE v41-css-qfig-white-card
+@@@ FROM
+.q-fig svg{width:100%;max-width:420px;height:auto}
+@@@ TO
+.q-fig svg{width:100%;max-width:420px;height:auto}
+.q-fig img,.fig img,.q-img-wrap img{background:#fff;padding:4px;border-radius:8px;max-width:100%;height:auto}
+@@@ END
+
+@@@ RULE v41-splash-version
+@@@ FROM
+v4.0.0 · KaTeX 公式 & 交互实验室
+@@@ TO
+v4.1.0 · 真题全原图 & 标准电路图
+@@@ END
+
+@@@ RULE v41-paper-render-qfig
+@@@ FROM
+${q.figSvg?`<div class="fig">${q.figSvg}</div>`:""}${opts}${subHtml||work}
+@@@ TO
+${q.fig&&R.safeImg(q.fig)?`<div class="fig"><img src="${R.safeImg(q.fig)}" alt="题目配图" style="max-width:92%;max-height:240px;object-fit:contain"></div>`:""}${q.figSvg?`<div class="fig">${q.figSvg}</div>`:""}${opts}${subHtml||work}
+@@@ END
+
+@@@ RULE v41-circuitlab-standard-schematic
+@@@ FROM
+    const TERMS=[
+      {id:"Ep",label:"+",name:"电源+",x:34,y:44,grp:"E"},{id:"En",label:"-",name:"电源-",x:34,y:178,grp:"E"},
+      {id:"S1",label:"S1",name:"开关左",x:116,y:44,grp:"S"},{id:"S2",label:"S2",name:"开关右",x:164,y:44,grp:"S"},
+      {id:"RhL",label:"下L",name:"滑变左下",x:96,y:178,grp:"Rh"},{id:"RhP",label:"滑P",name:"滑片上",x:150,y:146,grp:"Rh"},{id:"RhR",label:"下R",name:"滑变右下",x:204,y:178,grp:"Rh"},
+      {id:"Ap",label:"A+",name:"电流+",x:216,y:44,grp:"A"},{id:"An",label:"A-",name:"电流-",x:264,y:44,grp:"A"},
+      {id:"Rx1",label:"x1",name:"待测左",x:246,y:112,grp:"Rx"},{id:"Rx2",label:"x2",name:"待测右",x:314,y:112,grp:"Rx"},
+      {id:"Vp",label:"V+",name:"电压+",x:256,y:186,grp:"V"},{id:"Vn",label:"V-",name:"电压-",x:316,y:186,grp:"V"}
+    ];
+    const T_MAP={}; TERMS.forEach(t=>{ T_MAP[t.id]=t; });
+    const COLORS=["#4F46E5","#0EA5E9","#10B981","#F59E0B","#EC4899","#8B5CF6","#14B8A6","#EF4444"];
+    let idx=0, sel=null, wires=[], wiper=0.55, fb=null;
+
+    function solve(wList,sc,wp){
+      const NAMES=TERMS.map(t=>t.id), idOf={};
+      NAMES.forEach((n,i)=>{ idOf[n]=i; });
+      const p=NAMES.map((_,i)=>i);
+      const find=x=>p[x]===x?x:(p[x]=find(p[x]));
+      const unite=(a,b)=>{ const ra=find(a),rb=find(b); if(ra!==rb) p[rb]=ra; };
+      (wList||[]).forEach(w=>{ if(idOf[w[0]]!==undefined&&idOf[w[1]]!==undefined) unite(idOf[w[0]],idOf[w[1]]); });
+      unite(idOf.S1,idOf.S2); // 闭合并联开关闭合检验电路
+      const rEn=find(idOf.En), rEp=find(idOf.Ep);
+      if(rEn===rEp) return {deadShort:true,I_E:999,I_A:0,U_V:0,U_Rx:0,I_Rx:0,sameNetShort:true};
+      const roots=Array.from(new Set(NAMES.map((_,i)=>find(i))));
+      const varMap={}; let nv=0;
+      roots.forEach(r=>{ if(r!==rEn&&r!==rEp) varMap[r]=nv++; });
+      const E=3.0, A=[], b=[];
+      for(let i=0;i<nv;i++){ A.push(new Array(nv).fill(0)); A[i][i]=1e-9; b.push(0); }
+      let gDirect=0;
+      const addR=(n1,n2,R)=>{
+        const r1=find(idOf[n1]), r2=find(idOf[n2]);
+        if(r1===r2) return;
+        const g=1/R;
+        const u1=r1===rEn?-2:(r1===rEp?-1:varMap[r1]);
+        const u2=r2===rEn?-2:(r2===rEp?-1:varMap[r2]);
+        if((u1===-1&&u2===-2)||(u1===-2&&u2===-1)){ gDirect+=g; return; }
+        if(u1>=0){ A[u1][u1]+=g; if(u2===-1) b[u1]+=g*E; else if(u2>=0){ A[u1][u2]-=g; A[u2][u1]-=g; A[u2][u2]+=g; } }
+        else if(u2>=0){ A[u2][u2]+=g; if(u1===-1) b[u2]+=g*E; }
+      };
+      const w=Math.max(0.05,Math.min(0.95,wp==null?0.5:wp)), Rh=sc.Rh||20;
+      addR("RhL","RhP",Rh*w); addR("RhP","RhR",Rh*(1-w));
+      addR("Rx1","Rx2",sc.Rx); addR("Ap","An",sc.Ra); addR("Vp","Vn",sc.Rv);
+      const Vv=new Array(nv).fill(0);
+      for(let col=0;col<nv;col++){
+        let piv=col;
+        for(let r=col+1;r<nv;r++) if(Math.abs(A[r][col])>Math.abs(A[piv][col])) piv=r;
+        const tR=A[col]; A[col]=A[piv]; A[piv]=tR;
+        const tb=b[col]; b[col]=b[piv]; b[piv]=tb;
+        if(Math.abs(A[col][col])<1e-12) continue;
+        for(let r=col+1;r<nv;r++){
+          const f=A[r][col]/A[col][col];
+          for(let c=col;c<nv;c++) A[r][c]-=f*A[col][c];
+          b[r]-=f*b[col];
+        }
+      }
+      for(let i=nv-1;i>=0;i--){
+        let s=b[i];
+        for(let j=i+1;j<nv;j++) s-=A[i][j]*Vv[j];
+        Vv[i]=Math.abs(A[i][i])>1e-12?s/A[i][i]:0;
+      }
+      const getV=n=>{ const r=find(idOf[n]); if(r===rEn) return 0; if(r===rEp) return E; return Vv[varMap[r]]||0; };
+      let I_E=gDirect*E;
+      [["RhL","RhP",Rh*w],["RhP","RhR",Rh*(1-w)],["Rx1","Rx2",sc.Rx],["Ap","An",sc.Ra],["Vp","Vn",sc.Rv]].forEach(e=>{
+        const ra=find(idOf[e[0]]), rc=find(idOf[e[1]]);
+        if(ra===rEp&&rc!==rEp) I_E+=(E-getV(e[1]))/e[2];
+        else if(rc===rEp&&ra!==rEp) I_E+=(E-getV(e[0]))/e[2];
+      });
+      const I_A=(getV("Ap")-getV("An"))/sc.Ra, U_V=getV("Vp")-getV("Vn"), U_Rx=getV("Rx1")-getV("Rx2");
+      return {deadShort:I_E>3.5, I_E, I_A, U_V, U_Rx:Math.abs(U_Rx), I_Rx:Math.abs(U_Rx)/sc.Rx,
+        netOf:n=>find(idOf[n])};
+    }
+
+    function presetWires(mode,sc){
+      if(mode==="ideal"){
+        if(sc.id==="bulb_vi") return [["Ep","S1"],["S2","RhR"],["RhL","En"],["RhL","Rx1"],["RhP","Ap"],["An","Rx2"],["Rx2","Vp"],["Rx1","Vn"]];
+        if(sc.id==="wire_rho") return [["Ep","S1"],["S2","RhR"],["RhP","Ap"],["An","Rx1"],["Rx2","En"],["Rx1","Vp"],["Rx2","Vn"]];
+        return [["Ep","S1"],["S2","RhR"],["RhL","En"],["RhP","Ap"],["An","Rx1"],["Rx2","RhL"],["Vp","Ap"],["Vn","Rx2"]];
+      }
+      if(mode==="short") return [["Ep","S1"],["S2","Ap"],["An","En"]];
+      if(mode==="rev_pol"){
+        const ok=presetWires("ideal",sc);
+        return ok.map(w=>w.map(t=>t==="Ap"?"An":(t==="An"?"Ap":t)));
+      }
+      if(mode==="wrong_io"){
+        if(sc.needIo==="outer") return [["Ep","S1"],["S2","RhR"],["RhL","En"],["RhP","Ap"],["An","Rx1"],["Rx2","RhL"],["Vp","Ap"],["Vn","Rx2"]];
+        return [["Ep","S1"],["S2","RhR"],["RhL","En"],["RhL","Rx1"],["RhP","Ap"],["An","Rx2"],["Rx2","Vp"],["Rx1","Vn"]];
+      }
+      if(mode==="fixed_rh") return [["Ep","S1"],["S2","RhR"],["RhL","Ap"],["An","Rx1"],["Rx2","En"],["Rx1","Vp"],["Rx2","Vn"]];
+      return [];
+    }
+
+    function grade(){
+      const sc=SCENES[idx];
+      if(wires.length<2){ fb={ok:false,score:0,msg:"导线连接不足，请将电源、开关、滑变、待测电阻与电表接入闭合回路。"}; renderView("none"); return; }
+      const sLo=solve(wires,sc,0.08), sMid=solve(wires,sc,wiper), sHi=solve(wires,sc,0.92);
+      if(sMid.deadShort||sLo.deadShort||sHi.deadShort){
+        fb={ok:false,score:0,msg:"🚨 检测到电源或电流表直接短接（干路电流 "+sMid.I_E.toFixed(1)+" A 过载烧毁）！切勿让电流表或导线不经负载直接跨接电源正负极。"};
+        renderView("none"); return;
+      }
+      if(wires.length<4){ fb={ok:false,score:0,msg:"导线连接不足，请将电源、开关、滑变、待测电阻与电表接入闭合回路。"}; renderView("none"); return; }
+      const errs=[], warns=[];
+      let score=100;
+      const absIA=Math.abs(sMid.I_A), absUV=Math.abs(sMid.U_V);
+      if(sMid.U_Rx<0.02){ errs.push("待测电阻 \\(R_x\\) 两端几乎无电压，未接入主工作支路"); score-=55; }
+      if(absIA<1e-4 && sMid.I_Rx>1e-3){ errs.push("电流表未串入测流支路（读数为 0）"); score-=25; }
+      if(absIA>0 && sMid.I_A<-1e-4){ errs.push("电流表正负接线柱接反（指针反偏）"); score-=20; }
+      if(absUV>0 && sMid.U_V<-1e-3){ errs.push("电压表正负接线柱接反（指针反偏）"); score-=20; }
+      if(absUV>2.7 && absIA<0.002 && sc.Rx<100){ errs.push("电压表疑似串联进干路（内阻极大导致电流几乎为 0，电压表示数接近电源电动势）"); score-=40; }
+      // 滑变调节性检测：对比 wiper=0.08 与 wiper=0.92 的 U_Rx 跨度
+      const uMin=Math.min(sLo.U_Rx,sHi.U_Rx), uMax=Math.max(sLo.U_Rx,sHi.U_Rx);
+      const isFixedRh=Math.abs(uMax-uMin)<0.08 && wires.some(w=>w[0]==="RhL"||w[1]==="RhL") && wires.some(w=>w[0]==="RhR"||w[1]==="RhR") && !wires.some(w=>w[0]==="RhP"||w[1]==="RhP");
+      const isDivider=uMax>1.4 && uMin<0.45 && Math.abs(uMax-uMin)>0.9;
+      const isLimiter=uMin>=0.4 && Math.abs(uMax-uMin)>0.25;
+      if(isFixedRh){ errs.push("滑变同时接了两个下端接线柱（上端滑片悬空），滑变退化为定值电阻 \\(20\\,\\Omega\\)，无法调压！"); score-=30; }
+      else if(Math.abs(uMax-uMin)<0.08 && sMid.U_Rx>=0.02){ warns.push("滑动变阻器未起到分压/限流作用，请按一上一下或分压三端接法重连"); score-=20; }
+      else if(sc.needDiv && !isDivider){ errs.push("本实验要求电压从零开始大范围可调，应接成「分压式」（当前仅限流范围 \\("+uMin.toFixed(2)+"\\sim"+uMax.toFixed(2)+"\\,\\mathrm{V}\\)）"); score-=25; }
+      else if(!sc.needDiv && isDivider){ warns.push("低阻限流即可满足且更节能，你使用了分压式（虽可行但空耗较大）"); score-=10; }
+      // 内外接拓扑判断
+      const nRx1=sMid.netOf("Rx1"), nRx2=sMid.netOf("Rx2"), nVp=sMid.netOf("Vp"), nVn=sMid.netOf("Vn"), nAp=sMid.netOf("Ap"), nAn=sMid.netOf("An");
+      const vSet=new Set([nVp,nVn]), rxSet=new Set([nRx1,nRx2]);
+      const isOuter=vSet.has(nRx1)&&vSet.has(nRx2)&&!(vSet.has(nAp)&&vSet.has(nAn));
+      const isInner=!isOuter && (vSet.has(nAp)||vSet.has(nAn)) && (vSet.has(nRx1)||vSet.has(nRx2));
+      if(!isOuter&&!isInner){ errs.push("电压表未并联在 \\(R_x\\)（或 \\(R_x+A\\)）两端"); score-=25; }
+      else if(sc.needIo==="outer" && !isOuter){ errs.push("满足 \\(R_x^2 < R_A R_V\\) 属于小电阻，应采用「电流表外接法」减小电流表分压系统误差（当前为内接）"); score-=25; }
+      else if(sc.needIo==="inner" && !isInner){ errs.push("满足 \\(R_x^2 > R_A R_V\\) 属于大电阻，应采用「电流表内接法」减小电压表分流系统误差（当前为外接）"); score-=25; }
+
+      score=Math.max(0,Math.min(100,score));
+      const rMeas=absIA>1e-6?(absUV/absIA):0;
+      const statLine="实测示数：\\(U_V="+sMid.U_V.toFixed(2)+"\\,\\mathrm{V}\\)，\\(I_A="+(sMid.I_A*1000).toFixed(1)+"\\,\\mathrm{mA}\\)，计算 \\(R_{\\text{测}}="+rMeas.toFixed(1)+"\\,\\Omega\\)（真值 \\("+sc.Rx+"\\,\\Omega\\)）。";
+      if(score>=90){
+        fb={ok:true,score,msg:"🎉 接线拓扑完全准确（得分 "+score+"）！"+(warns.length?" 提示："+warns.join("；")+"。":"")+statLine};
+        try{ if(S.recordCircuit) S.recordCircuit(sc.id,score); }catch(_){}
+      }else{
+        fb={ok:false,score,msg:"⚠️ 发现接线问题（得分 "+score+"）："+errs.concat(warns).join("；")+"。"+statLine};
+      }
+      renderView("none");
+    }
+
+    function setScene(i){ idx=(Number(i)||0)%SCENES.length; wires=[]; sel=null; fb=null; renderView("none"); }
+    function tapTerm(id){
+      if(!T_MAP[id]) return;
+      if(!sel){ sel=id; renderView("none"); return; }
+      if(sel===id){ sel=null; renderView("none"); return; }
+      const exist=wires.findIndex(w=>(w[0]===sel&&w[1]===id)||(w[0]===id&&w[1]===sel));
+      if(exist>=0) wires.splice(exist,1);
+      else wires.push([sel,id]);
+      sel=null; fb=null; renderView("none");
+    }
+    function undoWire(){ if(wires.length){ wires.pop(); sel=null; fb=null; renderView("none"); } }
+    function clearWires(){ wires=[]; sel=null; fb=null; renderView("none"); }
+    function setWiper(v){ wiper=Math.max(0.05,Math.min(0.95,Number(v)||0.5)); renderView("none"); }
+    function loadPreset(mode){ wires=presetWires(mode,SCENES[idx]); sel=null; fb=null; renderView("none"); }
+
+    function render(){
+      const sc=SCENES[idx], sim=solve(wires,sc,wiper);
+      const doneMap=(S.getStateSync()||{}).circuitDone||{};
+      const doneN=Object.keys(doneMap).length;
+      const lines=wires.map((w,i)=>{
+        const a=T_MAP[w[0]], b=T_MAP[w[1]]; if(!a||!b) return "";
+        const mx=(a.x+b.x)/2, my=(a.y+b.y)/2 - 14 - (i%3)*7;
+        return '<path d="M '+a.x+' '+a.y+' Q '+mx.toFixed(1)+' '+my.toFixed(1)+' '+b.x+' '+b.y+'" fill="none" stroke="'+COLORS[i%COLORS.length]+'" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>';
+      }).join("");
+      const nodes=TERMS.map(t=>{
+        const isOn=(sel===t.id);
+        const col=t.id.endsWith("p")||t.id==="Ep"?"#EF4444":(t.id.endsWith("n")||t.id==="En"?"#3B82F6":"#475569");
+        return '<g class="cir-pad" onclick="PhysLabs.cirTap(\''+t.id+'\')">'
+          +'<circle cx="'+t.x+'" cy="'+t.y+'" r="11" fill="transparent"/>'
+          +'<circle cx="'+t.x+'" cy="'+t.y+'" r="6.8" fill="var(--card)" stroke="'+col+'" stroke-width="2" class="'+(isOn?'cir-term-on':'')+'"/>'
+          +'<text x="'+t.x+'" y="'+(t.y-10)+'" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--fg)">'+esc(t.label)+'</text></g>';
+      }).join("");
+      const wx=96 + wiper*108;
+      const svg='<svg viewBox="0 0 360 226" style="width:100%;height:auto;background:var(--card-alt);border:1px solid var(--border);border-radius:10px">'
+        +'<rect x="14" y="24" width="42" height="176" rx="8" fill="var(--card)" stroke="var(--border)"/>'
+        +'<text x="35" y="114" text-anchor="middle" font-size="10" font-weight="700" fill="var(--fg)">电源 3V</text>'
+        +'<rect x="96" y="20" width="88" height="44" rx="7" fill="var(--card)" stroke="var(--border)"/>'
+        +'<line x1="122" y1="44" x2="158" y2="39" stroke="var(--primary)" stroke-width="2"/>'
+        +'<text x="140" y="59" text-anchor="middle" font-size="8.5" fill="var(--muted)">开关 S</text>'
+        +'<rect x="80" y="132" width="140" height="66" rx="8" fill="var(--card)" stroke="var(--border)"/>'
+        +'<rect x="96" y="164" width="108" height="8" rx="2" fill="#94A3B8" opacity=".45"/>'
+        +'<line x1="'+wx.toFixed(1)+'" y1="150" x2="'+wx.toFixed(1)+'" y2="168" stroke="var(--accent)" stroke-width="2.5"/>'
+        +'<text x="150" y="213" text-anchor="middle" font-size="9" fill="var(--muted)">滑动变阻器 (20 Ω)</text>'
+        +'<rect x="196" y="20" width="90" height="44" rx="7" fill="var(--card)" stroke="var(--border)"/>'
+        +'<text x="241" y="59" text-anchor="middle" font-size="8.5" fill="var(--fg)">电流表 A ('+(sim.deadShort?'OL':(sim.I_A*1000).toFixed(0)+'mA')+')</text>'
+        +'<rect x="232" y="90" width="96" height="42" rx="7" fill="var(--card)" stroke="var(--border)"/>'
+        +'<text x="280" y="116" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--primary)">Rₓ='+(sc.Rx)+'Ω</text>'
+        +'<rect x="236" y="164" width="98" height="44" rx="7" fill="var(--card)" stroke="var(--border)"/>'
+        +'<text x="285" y="203" text-anchor="middle" font-size="8.5" fill="var(--fg)">电压表 V ('+(sim.deadShort?'0.0':sim.U_V.toFixed(2))+'V)</text>'
+        +lines+nodes+'</svg>';
+      return '<div class="card">'
+        +'<div class="card-title"><span>🔌 电学接线拓扑实验台</span><span class="tag ok">已通关 '+doneN+'/'+SCENES.length+'</span></div>'
+        +'<div class="seg" style="margin-bottom:8px">'+SCENES.map((s,i)=>'<button class="'+(i===idx?'on':'')+'" onclick="PhysLabs.cirScene('+i+')">'+(i+1)+'. '+esc(s.title.slice(0,7))+'</button>').join("")+'</div>'
+        +'<div style="font-size:12.5px;line-height:1.65;margin-bottom:8px">'+rmt(sc.goal)+'</div>'
+        +svg
+        +'<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px"><span>滑片 P：<b>'+Math.round(wiper*100)+'%</b></span><input type="range" min="0.08" max="0.92" step="0.04" value="'+wiper+'" style="flex:1;min-width:0" oninput="PhysLabs.cirWiper(this.value)"></div>'
+        +'<div class="mini-note">'+(sel?'已选中 <b>'+esc(T_MAP[sel].name)+'</b>，点击另一个接线柱即可连线（再点一次连好的线可拆除）':'先点一个接线柱，再点目标接线柱连线；当前已连 '+wires.length+' 根导线')+'</div>'
+        +'<div class="btn-row" style="margin-top:8px">'
+          +'<button class="btn pri" onclick="PhysLabs.cirGrade()">⚡ 闭合开关测线判分</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirUndo()">↩ 撤销导线</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirClear()">🗑 清空重接</button>'
+        +'</div>'
+        +'<div class="btn-row" style="margin-top:6px">'
+          +'<button class="btn sm" onclick="PhysLabs.cirPreset(\'ideal\')">✅ 演示标准接法</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirPreset(\'wrong_io\')">内/外接对比</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirPreset(\'fixed_rh\')">两下端错接</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirPreset(\'short\')">短路警示</button>'
+        +'</div>'
+        +(fb?'<div class="reveal-panel '+(fb.ok?'ok':'err')+'" id="cir-feedback" style="margin-top:9px;font-size:12.5px;line-height:1.7">'+rmt(fb.msg)+'</div>':'')
+        +'</div>';
+    }
+    return {render,setScene,tapTerm,undoWire,clearWires,setWiper,loadPreset,grade,solve};
+@@@ TO
+        const TERMS=[
+      {id:"En",label:"-",name:"电源-",x:72,y:192,grp:"E"},{id:"Ep",label:"+",name:"电源+",x:144,y:192,grp:"E"},
+      {id:"S1",label:"S1",name:"开关左",x:196,y:192,grp:"S"},{id:"S2",label:"S2",name:"开关右",x:268,y:192,grp:"S"},
+      {id:"RhL",label:"下L",name:"滑变左",x:72,y:130,grp:"Rh"},{id:"RhP",label:"滑P",name:"滑片上",x:170,y:96,grp:"Rh"},{id:"RhR",label:"下R",name:"滑变右",x:268,y:130,grp:"Rh"},
+      {id:"Ap",label:"A+",name:"电流+",x:88,y:44,grp:"A"},{id:"An",label:"A-",name:"电流-",x:164,y:44,grp:"A"},
+      {id:"Rx1",label:"x1",name:"待测左",x:208,y:44,grp:"Rx"},{id:"Rx2",label:"x2",name:"待测右",x:292,y:44,grp:"Rx"},
+      {id:"Vp",label:"V+",name:"电压+",x:208,y:76,grp:"V"},{id:"Vn",label:"V-",name:"电压-",x:292,y:76,grp:"V"}
+    ];
+    const T_MAP={}; TERMS.forEach(t=>{ T_MAP[t.id]=t; });
+    const COLORS=["#4F46E5","#0EA5E9","#10B981","#F59E0B","#EC4899","#8B5CF6","#14B8A6","#EF4444"];
+    let idx=0, sel=null, wires=[], wiper=0.55, fb=null;
+
+    function solve(wList,sc,wp){
+      const NAMES=TERMS.map(t=>t.id), idOf={};
+      NAMES.forEach((n,i)=>{ idOf[n]=i; });
+      const p=NAMES.map((_,i)=>i);
+      const find=x=>p[x]===x?x:(p[x]=find(p[x]));
+      const unite=(a,b)=>{ const ra=find(a),rb=find(b); if(ra!==rb) p[rb]=ra; };
+      (wList||[]).forEach(w=>{ if(idOf[w[0]]!==undefined&&idOf[w[1]]!==undefined) unite(idOf[w[0]],idOf[w[1]]); });
+      unite(idOf.S1,idOf.S2); // 闭合并联开关闭合检验电路
+      const rEn=find(idOf.En), rEp=find(idOf.Ep);
+      if(rEn===rEp) return {deadShort:true,I_E:999,I_A:0,U_V:0,U_Rx:0,I_Rx:0,sameNetShort:true};
+      const roots=Array.from(new Set(NAMES.map((_,i)=>find(i))));
+      const varMap={}; let nv=0;
+      roots.forEach(r=>{ if(r!==rEn&&r!==rEp) varMap[r]=nv++; });
+      const E=3.0, A=[], b=[];
+      for(let i=0;i<nv;i++){ A.push(new Array(nv).fill(0)); A[i][i]=1e-9; b.push(0); }
+      let gDirect=0;
+      const addR=(n1,n2,R)=>{
+        const r1=find(idOf[n1]), r2=find(idOf[n2]);
+        if(r1===r2) return;
+        const g=1/R;
+        const u1=r1===rEn?-2:(r1===rEp?-1:varMap[r1]);
+        const u2=r2===rEn?-2:(r2===rEp?-1:varMap[r2]);
+        if((u1===-1&&u2===-2)||(u1===-2&&u2===-1)){ gDirect+=g; return; }
+        if(u1>=0){ A[u1][u1]+=g; if(u2===-1) b[u1]+=g*E; else if(u2>=0){ A[u1][u2]-=g; A[u2][u1]-=g; A[u2][u2]+=g; } }
+        else if(u2>=0){ A[u2][u2]+=g; if(u1===-1) b[u2]+=g*E; }
+      };
+      const w=Math.max(0.05,Math.min(0.95,wp==null?0.5:wp)), Rh=sc.Rh||20;
+      addR("RhL","RhP",Rh*w); addR("RhP","RhR",Rh*(1-w));
+      addR("Rx1","Rx2",sc.Rx); addR("Ap","An",sc.Ra); addR("Vp","Vn",sc.Rv);
+      const Vv=new Array(nv).fill(0);
+      for(let col=0;col<nv;col++){
+        let piv=col;
+        for(let r=col+1;r<nv;r++) if(Math.abs(A[r][col])>Math.abs(A[piv][col])) piv=r;
+        const tR=A[col]; A[col]=A[piv]; A[piv]=tR;
+        const tb=b[col]; b[col]=b[piv]; b[piv]=tb;
+        if(Math.abs(A[col][col])<1e-12) continue;
+        for(let r=col+1;r<nv;r++){
+          const f=A[r][col]/A[col][col];
+          for(let c=col;c<nv;c++) A[r][c]-=f*A[col][c];
+          b[r]-=f*b[col];
+        }
+      }
+      for(let i=nv-1;i>=0;i--){
+        let s=b[i];
+        for(let j=i+1;j<nv;j++) s-=A[i][j]*Vv[j];
+        Vv[i]=Math.abs(A[i][i])>1e-12?s/A[i][i]:0;
+      }
+      const getV=n=>{ const r=find(idOf[n]); if(r===rEn) return 0; if(r===rEp) return E; return Vv[varMap[r]]||0; };
+      let I_E=gDirect*E;
+      [["RhL","RhP",Rh*w],["RhP","RhR",Rh*(1-w)],["Rx1","Rx2",sc.Rx],["Ap","An",sc.Ra],["Vp","Vn",sc.Rv]].forEach(e=>{
+        const ra=find(idOf[e[0]]), rc=find(idOf[e[1]]);
+        if(ra===rEp&&rc!==rEp) I_E+=(E-getV(e[1]))/e[2];
+        else if(rc===rEp&&ra!==rEp) I_E+=(E-getV(e[0]))/e[2];
+      });
+      const I_A=(getV("Ap")-getV("An"))/sc.Ra, U_V=getV("Vp")-getV("Vn"), U_Rx=getV("Rx1")-getV("Rx2");
+      return {deadShort:I_E>3.5, I_E, I_A, U_V, U_Rx:Math.abs(U_Rx), I_Rx:Math.abs(U_Rx)/sc.Rx,
+        netOf:n=>find(idOf[n])};
+    }
+
+    function presetWires(mode,sc){
+            if(mode==="ideal"){
+        if(sc.id==="bulb_vi") return [["Ep","S1"],["S2","RhR"],["RhL","En"],["RhP","Ap"],["An","Rx1"],["Rx2","RhL"],["Vp","Rx1"],["Vn","Rx2"]];
+        if(sc.id==="wire_rho") return [["Ep","S1"],["S2","RhR"],["RhP","Ap"],["An","Rx1"],["Rx2","En"],["Rx1","Vp"],["Rx2","Vn"]];
+        return [["Ep","S1"],["S2","RhR"],["RhL","En"],["RhP","Ap"],["An","Rx1"],["Rx2","RhL"],["Vp","Ap"],["Vn","Rx2"]];
+      }
+      if(mode==="short") return [["Ep","S1"],["S2","Ap"],["An","En"]];
+      if(mode==="rev_pol"){
+        const ok=presetWires("ideal",sc);
+        return ok.map(w=>w.map(t=>t==="Ap"?"An":(t==="An"?"Ap":t)));
+      }
+            if(mode==="wrong_io"){
+        if(sc.needIo==="outer") return [["Ep","S1"],["S2","RhR"],["RhL","En"],["RhP","Ap"],["An","Rx1"],["Rx2","RhL"],["Vp","Ap"],["Vn","Rx2"]];
+        return [["Ep","S1"],["S2","RhR"],["RhL","En"],["RhP","Ap"],["An","Rx1"],["Rx2","RhL"],["Vp","Rx1"],["Vn","Rx2"]];
+      }
+      if(mode==="fixed_rh") return [["Ep","S1"],["S2","RhR"],["RhL","Ap"],["An","Rx1"],["Rx2","En"],["Rx1","Vp"],["Rx2","Vn"]];
+      return [];
+    }
+
+    function grade(){
+      const sc=SCENES[idx];
+      if(wires.length<2){ fb={ok:false,score:0,msg:"导线连接不足，请将电源、开关、滑变、待测电阻与电表接入闭合回路。"}; renderView("none"); return; }
+      const sLo=solve(wires,sc,0.08), sMid=solve(wires,sc,wiper), sHi=solve(wires,sc,0.92);
+      if(sMid.deadShort||sLo.deadShort||sHi.deadShort){
+        fb={ok:false,score:0,msg:"🚨 检测到电源或电流表直接短接（干路电流 "+sMid.I_E.toFixed(1)+" A 过载烧毁）！切勿让电流表或导线不经负载直接跨接电源正负极。"};
+        renderView("none"); return;
+      }
+      if(wires.length<4){ fb={ok:false,score:0,msg:"导线连接不足，请将电源、开关、滑变、待测电阻与电表接入闭合回路。"}; renderView("none"); return; }
+      const errs=[], warns=[];
+      let score=100;
+      const absIA=Math.abs(sMid.I_A), absUV=Math.abs(sMid.U_V);
+      if(sMid.U_Rx<0.02){ errs.push("待测电阻 \\(R_x\\) 两端几乎无电压，未接入主工作支路"); score-=55; }
+      if(absIA<1e-4 && sMid.I_Rx>1e-3){ errs.push("电流表未串入测流支路（读数为 0）"); score-=25; }
+      if(absIA>0 && sMid.I_A<-1e-4){ errs.push("电流表正负接线柱接反（指针反偏）"); score-=20; }
+      if(absUV>0 && sMid.U_V<-1e-3){ errs.push("电压表正负接线柱接反（指针反偏）"); score-=20; }
+      if(absUV>2.7 && absIA<0.002 && sc.Rx<100){ errs.push("电压表疑似串联进干路（内阻极大导致电流几乎为 0，电压表示数接近电源电动势）"); score-=40; }
+      // 滑变调节性检测：对比 wiper=0.08 与 wiper=0.92 的 U_Rx 跨度
+      const uMin=Math.min(sLo.U_Rx,sHi.U_Rx), uMax=Math.max(sLo.U_Rx,sHi.U_Rx);
+      const isFixedRh=Math.abs(uMax-uMin)<0.08 && wires.some(w=>w[0]==="RhL"||w[1]==="RhL") && wires.some(w=>w[0]==="RhR"||w[1]==="RhR") && !wires.some(w=>w[0]==="RhP"||w[1]==="RhP");
+      const isDivider=uMax>1.4 && uMin<0.45 && Math.abs(uMax-uMin)>0.9;
+      const isLimiter=uMin>=0.4 && Math.abs(uMax-uMin)>0.25;
+      if(isFixedRh){ errs.push("滑变同时接了两个下端接线柱（上端滑片悬空），滑变退化为定值电阻 \\(20\\,\\Omega\\)，无法调压！"); score-=30; }
+      else if(Math.abs(uMax-uMin)<0.08 && sMid.U_Rx>=0.02){ warns.push("滑动变阻器未起到分压/限流作用，请按一上一下或分压三端接法重连"); score-=20; }
+      else if(sc.needDiv && !isDivider){ errs.push("本实验要求电压从零开始大范围可调，应接成「分压式」（当前仅限流范围 \\("+uMin.toFixed(2)+"\\sim"+uMax.toFixed(2)+"\\,\\mathrm{V}\\)）"); score-=25; }
+      else if(!sc.needDiv && isDivider){ warns.push("低阻限流即可满足且更节能，你使用了分压式（虽可行但空耗较大）"); score-=10; }
+      // 内外接拓扑判断
+      const nRx1=sMid.netOf("Rx1"), nRx2=sMid.netOf("Rx2"), nVp=sMid.netOf("Vp"), nVn=sMid.netOf("Vn"), nAp=sMid.netOf("Ap"), nAn=sMid.netOf("An");
+      const vSet=new Set([nVp,nVn]), rxSet=new Set([nRx1,nRx2]);
+      const isOuter=vSet.has(nRx1)&&vSet.has(nRx2)&&!(vSet.has(nAp)&&vSet.has(nAn));
+      const isInner=!isOuter && (vSet.has(nAp)||vSet.has(nAn)) && (vSet.has(nRx1)||vSet.has(nRx2));
+      if(!isOuter&&!isInner){ errs.push("电压表未并联在 \\(R_x\\)（或 \\(R_x+A\\)）两端"); score-=25; }
+      else if(sc.needIo==="outer" && !isOuter){ errs.push("满足 \\(R_x^2 < R_A R_V\\) 属于小电阻，应采用「电流表外接法」减小电流表分压系统误差（当前为内接）"); score-=25; }
+      else if(sc.needIo==="inner" && !isInner){ errs.push("满足 \\(R_x^2 > R_A R_V\\) 属于大电阻，应采用「电流表内接法」减小电压表分流系统误差（当前为外接）"); score-=25; }
+
+      score=Math.max(0,Math.min(100,score));
+      const rMeas=absIA>1e-6?(absUV/absIA):0;
+      const statLine="实测示数：\\(U_V="+sMid.U_V.toFixed(2)+"\\,\\mathrm{V}\\)，\\(I_A="+(sMid.I_A*1000).toFixed(1)+"\\,\\mathrm{mA}\\)，计算 \\(R_{\\text{测}}="+rMeas.toFixed(1)+"\\,\\Omega\\)（真值 \\("+sc.Rx+"\\,\\Omega\\)）。";
+      if(score>=90){
+        fb={ok:true,score,msg:"🎉 接线拓扑完全准确（得分 "+score+"）！"+(warns.length?" 提示："+warns.join("；")+"。":"")+statLine};
+        try{ if(S.recordCircuit) S.recordCircuit(sc.id,score); }catch(_){}
+      }else{
+        fb={ok:false,score,msg:"⚠️ 发现接线问题（得分 "+score+"）："+errs.concat(warns).join("；")+"。"+statLine};
+      }
+      renderView("none");
+    }
+
+    function setScene(i){ idx=(Number(i)||0)%SCENES.length; wires=[]; sel=null; fb=null; renderView("none"); }
+    function tapTerm(id){
+      if(!T_MAP[id]) return;
+      if(!sel){ sel=id; renderView("none"); return; }
+      if(sel===id){ sel=null; renderView("none"); return; }
+      const exist=wires.findIndex(w=>(w[0]===sel&&w[1]===id)||(w[0]===id&&w[1]===sel));
+      if(exist>=0) wires.splice(exist,1);
+      else wires.push([sel,id]);
+      sel=null; fb=null; renderView("none");
+    }
+    function undoWire(){ if(wires.length){ wires.pop(); sel=null; fb=null; renderView("none"); } }
+    function clearWires(){ wires=[]; sel=null; fb=null; renderView("none"); }
+    function setWiper(v){ wiper=Math.max(0.05,Math.min(0.95,Number(v)||0.5)); renderView("none"); }
+    function loadPreset(mode){ wires=presetWires(mode,SCENES[idx]); sel=null; fb=null; renderView("none"); }
+
+    function routeSchematicWire(id1, id2, laneIdx){
+      const a=T_MAP[id1], b=T_MAP[id2];
+      if(!a||!b) return "";
+      const key = id1 < id2 ? (id1+"-"+id2) : (id2+"-"+id1);
+      // 标准教科书正交走线路径（分压/限流/内外接均不跨过任何元件符号）
+      const routes={
+        "Ep-S1":   "M 144 192 L 196 192",
+        "RhR-S2":  "M 268 192 L 268 130",
+        "En-RhL":  "M 72 192 L 72 130",
+        "Ap-RhP":  "M 170 96 L 76 96 L 76 44 L 88 44",
+        "An-Rx1":  "M 164 44 L 208 44",
+        "RhL-Rx2": "M 292 44 L 326 44 L 326 154 L 50 154 L 50 130 L 72 130",
+        "En-Rx2":  "M 292 44 L 326 44 L 326 212 L 50 212 L 50 192 L 72 192",
+        "RhL-Rx1": "M 208 44 L 208 24 L 50 24 L 50 130 L 72 130",
+        "Rx1-Vp":  "M 208 44 L 208 76",
+        "Rx2-Vn":  "M 292 44 L 292 76",
+        "Ap-Vp":   "M 88 44 L 88 76 L 208 76",
+        "RhL-Ap":  "M 72 130 L 56 130 L 56 44 L 88 44",
+        "En-S2":   "M 268 192 L 268 214 L 72 214 L 72 192",
+        "Ap-S2":   "M 268 192 L 268 164 L 56 164 L 56 44 L 88 44",
+        "An-En":   "M 164 44 L 164 22 L 42 22 L 42 192 L 72 192"
+      };
+      if(routes[key]) return routes[key];
+      const off=((laneIdx%5)-2)*5;
+      if(Math.abs(a.x-b.x)<6) return "M "+a.x+" "+a.y+" L "+(a.x+off)+" "+a.y+" L "+(b.x+off)+" "+b.y+" L "+b.x+" "+b.y;
+      if(Math.abs(a.y-b.y)<6) return "M "+a.x+" "+a.y+" L "+a.x+" "+(a.y+off)+" L "+b.x+" "+(b.y+off)+" L "+b.x+" "+b.y;
+      return "M "+a.x+" "+a.y+" L "+b.x+" "+a.y+" L "+b.x+" "+b.y;
+    }
+
+    function render(){
+      const sc=SCENES[idx], sim=solve(wires,sc,wiper);
+      const doneMap=(S.getStateSync()||{}).circuitDone||{};
+      const doneN=Object.keys(doneMap).length;
+      const deg={};
+      wires.forEach(w=>{ deg[w[0]]=(deg[w[0]]||0)+1; deg[w[1]]=(deg[w[1]]||0)+1; });
+      const lines=wires.map((w,i)=>{
+        const d=routeSchematicWire(w[0],w[1],i); if(!d) return "";
+        return '<path d="'+d+'" fill="none" stroke="'+COLORS[i%COLORS.length]+'" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>';
+      }).join("");
+      const nodes=TERMS.map(t=>{
+        const isOn=(sel===t.id), used=(deg[t.id]||0)>0;
+        const col=t.id.endsWith("p")||t.id==="Ep"?"#EF4444":(t.id.endsWith("n")||t.id==="En"?"#3B82F6":"#475569");
+        const junc=(deg[t.id]||0)>=2?'<circle cx="'+t.x+'" cy="'+t.y+'" r="3.6" fill="var(--fg)"/>':"";
+        const tx=(t.id==="RhP")?(t.x+16):(t.id==="Vp"?(t.x-13):(t.id==="Vn"?(t.x+13):t.x));
+        const ty=(t.id==="RhP")?(t.y+3):((t.id==="Vp"||t.id==="Vn")?(t.y-4):((t.y<=50)?(t.y-10):(t.y>=185?(t.y+13):(t.y-10))));
+        return '<g class="cir-pad" onclick="PhysLabs.cirTap(\''+t.id+'\')">'
+          +'<circle cx="'+t.x+'" cy="'+t.y+'" r="11" fill="transparent"/>'
+          +junc
+          +'<circle cx="'+t.x+'" cy="'+t.y+'" r="'+(isOn?5.6:(used?4.2:4.8))+'" fill="'+(used?'var(--card)':'var(--card)')+'" stroke="'+col+'" stroke-width="'+(isOn?2.4:1.7)+'" class="'+(isOn?'cir-term-on':'')+'"/>'
+          +'<text x="'+tx+'" y="'+ty+'" text-anchor="middle" font-size="8.2" font-weight="700" fill="var(--muted)">'+esc(t.label)+'</text></g>';
+      }).join("");
+      const wx=120+wiper*100;
+      const swClosed=wires.length>=2 && !!fb;
+      const loadSym=sc.id==="bulb_vi"
+        ? '<line x1="208" y1="44" x2="237" y2="44" stroke="var(--fg)" stroke-width="1.8"/><line x1="263" y1="44" x2="292" y2="44" stroke="var(--fg)" stroke-width="1.8"/><circle cx="250" cy="44" r="13" fill="var(--card)" stroke="var(--primary)" stroke-width="1.9"/><line x1="241" y1="35" x2="259" y2="53" stroke="var(--primary)" stroke-width="1.6"/><line x1="259" y1="35" x2="241" y2="53" stroke="var(--primary)" stroke-width="1.6"/><text x="250" y="25" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--primary)">L ('+sc.Rx+'Ω)</text>'
+        : '<line x1="208" y1="44" x2="228" y2="44" stroke="var(--fg)" stroke-width="1.8"/><line x1="272" y1="44" x2="292" y2="44" stroke="var(--fg)" stroke-width="1.8"/><rect x="228" y="36" width="44" height="16" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/><text x="250" y="47" text-anchor="middle" font-size="9" font-weight="700" fill="var(--primary)">Rₓ '+sc.Rx+'Ω</text>';
+      const aStr=sim.deadShort?"OL":((sim.I_A*1000).toFixed(1)+"mA");
+      const vStr=sim.deadShort?"0.00V":(sim.U_V.toFixed(2)+"V");
+      const svg='<svg viewBox="0 0 360 232" style="width:100%;height:auto;background:var(--card-alt);border:1px solid var(--border);border-radius:10px">'
+        // 1. 电流表 A（串联在 top-left，导线止于圆周边缘）
+        +'<line x1="88" y1="44" x2="113" y2="44" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<line x1="139" y1="44" x2="164" y2="44" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<circle cx="126" cy="44" r="13" fill="var(--card)" stroke="var(--primary)" stroke-width="1.9"/>'
+        +'<text x="126" y="48" text-anchor="middle" font-size="11" font-weight="700" fill="var(--primary)">A</text>'
+        +'<text x="126" y="25" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--fg)">'+aStr+'</text>'
+        // 2. 待测电阻 Rₓ / 小灯泡 L（top-right）
+        +loadSym
+        // 3. 电压表 V（位于 Rx 正下方 y=76，方便外接/内接切换）
+        +'<line x1="208" y1="76" x2="237" y2="76" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<line x1="263" y1="76" x2="292" y2="76" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<circle cx="250" cy="76" r="13" fill="var(--card)" stroke="var(--ok)" stroke-width="1.9"/>'
+        +'<text x="250" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok)">V</text>'
+        +'<text x="250" y="99" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ok)">'+vStr+'</text>'
+        // 4. 滑动变阻器 Rp（中层标准电阻框 + 垂直箭头滑片 P）
+        +'<line x1="72" y1="130" x2="120" y2="130" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<line x1="220" y1="130" x2="268" y2="130" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<rect x="120" y="122" width="100" height="16" fill="var(--card)" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<line x1="170" y1="96" x2="170" y2="108" stroke="var(--fg)" stroke-width="1.7"/>'
+        +'<line x1="170" y1="108" x2="'+wx.toFixed(1)+'" y2="108" stroke="var(--accent)" stroke-width="1.8"/>'
+        +'<line x1="'+wx.toFixed(1)+'" y1="108" x2="'+wx.toFixed(1)+'" y2="120" stroke="var(--accent)" stroke-width="2"/>'
+        +'<polygon points="'+(wx-3.2).toFixed(1)+',117 '+(wx+3.2).toFixed(1)+',117 '+wx.toFixed(1)+',122" fill="var(--accent)"/>'
+        +'<text x="'+(wx+6).toFixed(1)+'" y="114" font-size="8.5" font-weight="700" fill="var(--accent)">P</text>'
+        +'<text x="170" y="150" text-anchor="middle" font-size="8.8" fill="var(--muted)">滑动变阻器 Rₚ (20 Ω)</text>'
+        // 5. 直流电源 E（底层左侧标准长短竖线：长正短粗负）
+        +'<line x1="72" y1="192" x2="102" y2="192" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<line x1="114" y1="192" x2="144" y2="192" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<line x1="102" y1="183" x2="102" y2="201" stroke="var(--fg)" stroke-width="3.2"/>'
+        +'<line x1="114" y1="175" x2="114" y2="209" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<text x="108" y="171" text-anchor="middle" font-size="8.8" font-weight="700" fill="var(--fg)">E=3V</text>'
+        // 6. 开关 S（底层右侧标准单刀开关）
+        +'<line x1="196" y1="192" x2="216" y2="192" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<line x1="248" y1="192" x2="268" y2="192" stroke="var(--fg)" stroke-width="1.8"/>'
+        +'<line x1="216" y1="192" x2="'+(swClosed?248:244)+'" y2="'+(swClosed?192:178)+'" stroke="var(--primary)" stroke-width="2.1"/>'
+        +'<circle cx="216" cy="192" r="2.3" fill="var(--card)" stroke="var(--fg)" stroke-width="1.5"/>'
+        +'<circle cx="248" cy="192" r="2.3" fill="var(--card)" stroke="var(--fg)" stroke-width="1.5"/>'
+        +'<text x="232" y="174" text-anchor="middle" font-size="8.8" font-weight="700" fill="var(--muted)">S</text>'
+        +lines+nodes+'</svg>';
+      return '<div class="card">'
+        +'<div class="card-title"><span>🔌 电路图接线拓扑实验台</span><span class="tag ok">已通关 '+doneN+'/'+SCENES.length+'</span></div>'
+        +'<div class="seg" style="margin-bottom:8px">'+SCENES.map((s,i)=>'<button class="'+(i===idx?'on':'')+'" onclick="PhysLabs.cirScene('+i+')">'+(i+1)+'. '+esc(s.title.slice(0,7))+'</button>').join("")+'</div>'
+        +'<div style="font-size:12.5px;line-height:1.65;margin-bottom:8px">'+rmt(sc.goal)+'</div>'
+        +svg
+        +'<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px"><span>滑片 P：<b>'+Math.round(wiper*100)+'%</b></span><input type="range" min="0.08" max="0.92" step="0.04" value="'+wiper+'" style="flex:1;min-width:0" oninput="PhysLabs.cirWiper(this.value)"></div>'
+        +'<div class="mini-note">'+(sel?'已选中 <b>'+esc(T_MAP[sel].name)+'</b>，点击目标接线柱连接正交导线（再点已连两端可拆除）':'点击两个接线柱即可用标准电路图正交导线相连；当前已连 '+wires.length+' 根导线')+'</div>'
+        +'<div class="btn-row" style="margin-top:8px">'
+          +'<button class="btn pri" onclick="PhysLabs.cirGrade()">⚡ 闭合开关测线判分</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirUndo()">↩ 撤销导线</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirClear()">🗑 清空重接</button>'
+        +'</div>'
+        +'<div class="btn-row" style="margin-top:6px">'
+          +'<button class="btn sm" onclick="PhysLabs.cirPreset(\'ideal\')">✅ 演示标准接法</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirPreset(\'wrong_io\')">内/外接对比</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirPreset(\'fixed_rh\')">两下端错接</button>'
+          +'<button class="btn sm ghost" onclick="PhysLabs.cirPreset(\'short\')">短路警示</button>'
+        +'</div>'
+        +(fb?'<div class="reveal-panel '+(fb.ok?'ok':'err')+'" id="cir-feedback" style="margin-top:9px;font-size:12.5px;line-height:1.7">'+rmt(fb.msg)+'</div>':'')
+        +'</div>';
+    }
+    return {render,setScene,tapTerm,undoWire,clearWires,setWiper,loadPreset,grade,solve};
+@@@ END
+
+@@@ RULE v41-expsim-uipower-schematic
+@@@ FROM
+else if(sim==="ui_power"){
+        body=renderPlot("ui_power")+
+@@@ TO
+else if(sim==="ui_power"){
+        var sch='<svg viewBox="0 0 360 122" style="width:100%;height:auto;background:var(--card-alt);border:1px solid var(--border);border-radius:10px;margin-bottom:8px">'
+          +'<text x="14" y="16" font-size="10" font-weight="700" fill="var(--primary)">'+(sw.innerConn?'电流表相对电源内接（V 测 E−I(r+R_A)）':'电流表相对电源外接（V 测路端电压，存在 I_V 分流）')+'</text>'
+          +'<rect x="44" y="28" width="96" height="58" rx="4" fill="none" stroke="var(--primary)" stroke-width="1.2" stroke-dasharray="4 3"/>'
+          +'<text x="66" y="81" font-size="8.2" fill="var(--primary)">E=1.50V, r=0.50Ω</text>'
+          +'<line x1="60" y1="54" x2="80" y2="54" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="80" y1="40" x2="80" y2="68" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="89" y1="46" x2="89" y2="62" stroke="var(--fg)" stroke-width="3"/>'
+          +'<line x1="89" y1="54" x2="132" y2="54" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="112" y1="54" x2="112" y2="48" stroke="none"/>'
+          +'<rect x="104" y="48" width="22" height="12" fill="var(--card)" stroke="var(--fg)" stroke-width="1.5"/>'
+          +'<text x="115" y="57" text-anchor="middle" font-size="8.5" fill="var(--fg)">r</text>'
+          +'<line x1="60" y1="54" x2="60" y2="104" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="60" y1="104" x2="130" y2="104" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="158" y1="104" x2="310" y2="104" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="130" y1="104" x2="156" y2="104" stroke="var(--primary)" stroke-width="2"/><circle cx="130" cy="104" r="2.2" fill="var(--card)" stroke="var(--fg)" stroke-width="1.4"/><circle cx="158" cy="104" r="2.2" fill="var(--card)" stroke="var(--fg)" stroke-width="1.4"/><text x="144" y="96" font-size="9" text-anchor="middle" fill="var(--muted)">S</text>'
+          +(sw.innerConn
+            // 内接：(A) 在虚线左端内部/串联主干内、位于 (V) 节点内侧 -> V 接在 x=204 之后
+            ? ('<line x1="132" y1="54" x2="160" y2="54" stroke="var(--fg)" stroke-width="1.8"/><circle cx="172" cy="54" r="12" fill="var(--card)" stroke="var(--warn)" stroke-width="1.9"/><text x="172" y="58" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--warn)">A</text><line x1="184" y1="54" x2="220" y2="54" stroke="var(--fg)" stroke-width="1.8"/><circle cx="204" cy="54" r="3" fill="var(--fg)"/><circle cx="204" cy="104" r="3" fill="var(--fg)"/><line x1="204" y1="54" x2="204" y2="68" stroke="var(--ok)" stroke-width="1.6"/><line x1="204" y1="92" x2="204" y2="104" stroke="var(--ok)" stroke-width="1.6"/><circle cx="204" cy="80" r="12" fill="var(--card)" stroke="var(--ok)" stroke-width="1.9"/><text x="204" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ok)">V</text>')
+            // 外接：(V) 直接跨接在虚线电源旁 x=160，(A) 在其右侧 x=208 串接 Rp
+            : ('<line x1="132" y1="54" x2="196" y2="54" stroke="var(--fg)" stroke-width="1.8"/><circle cx="160" cy="54" r="3" fill="var(--fg)"/><circle cx="160" cy="104" r="3" fill="var(--fg)"/><line x1="160" y1="54" x2="160" y2="68" stroke="var(--ok)" stroke-width="1.6"/><line x1="160" y1="92" x2="160" y2="104" stroke="var(--ok)" stroke-width="1.6"/><circle cx="160" cy="80" r="12" fill="var(--card)" stroke="var(--ok)" stroke-width="1.9"/><text x="160" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ok)">V</text><circle cx="208" cy="54" r="12" fill="var(--card)" stroke="var(--warn)" stroke-width="1.9"/><text x="208" y="58" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--warn)">A</text><line x1="220" y1="54" x2="246" y2="54" stroke="var(--fg)" stroke-width="1.8"/>')
+          )
+          // 右侧滑动变阻器 Rp
+          +'<line x1="220" y1="54" x2="310" y2="54" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="310" y1="54" x2="310" y2="64" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<rect x="303" y="64" width="14" height="28" fill="var(--card)" stroke="var(--fg)" stroke-width="1.7"/>'
+          +'<line x1="310" y1="92" x2="310" y2="104" stroke="var(--fg)" stroke-width="1.8"/>'
+          +'<line x1="292" y1="78" x2="302" y2="78" stroke="var(--accent)" stroke-width="1.8"/>'
+          +'<polygon points="300,75 300,81 305,78" fill="var(--accent)"/>'
+          +'<text x="322" y="82" font-size="9.5" fill="var(--muted)">Rₚ</text>'
+          +'</svg>';
+        body=sch+renderPlot("ui_power")+
+@@@ END
+
+@@@ RULE v41-kp-fix-B3U2S1K2
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"闭合电路：电源内阻分压\"><text x=\"16\" y=\"18\" class=\"lbl\">闭合电路：电源内阻分压</text><rect x=\"70\" y=\"52\" width=\"220\" height=\"96\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"70\" y1=\"100\" x2=\"86\" y2=\"100\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"86\" y1=\"88\" x2=\"86\" y2=\"112\" stroke=\"var(--primary)\" stroke-width=\"2.6\"/><line x1=\"96\" y1=\"94\" x2=\"96\" y2=\"106\" stroke=\"var(--muted)\" stroke-width=\"2.2\"/><line x1=\"96\" y1=\"100\" x2=\"108\" y2=\"100\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><text x=\"76\" y=\"128\" class=\"lbl\">E, r</text><rect x=\"168\" y=\"44\" width=\"46\" height=\"16\" fill=\"var(--card-alt)\" stroke=\"var(--primary)\" stroke-width=\"2\"/><text x=\"176\" y=\"36\" class=\"kl\" fill=\"var(--primary)\">R</text><circle r=\"3.2\" fill=\"var(--warn)\"><animateMotion dur=\"3.2s\" repeatCount=\"indefinite\" path=\"M70 52 L290 52 L290 148 L70 148 Z\"/></circle><line x1=\"140\" y1=\"44\" x2=\"166\" y2=\"44\" stroke=\"var(--warn)\" stroke-width=\"2\" marker-end=\"url(#pa16)\"/><text x=\"132\" y=\"36\" class=\"kl\" fill=\"var(--warn)\">I</text><text x=\"16\" y=\"70\" class=\"kl\" fill=\"var(--muted)\">E=U外+U内</text><text x=\"16\" y=\"86\" class=\"kl\" fill=\"var(--muted)\">I=E/(R+r)</text><text x=\"16\" y=\"180\" class=\"kl\" fill=\"var(--fg)\">外电阻越小，路端电压越低、电流越大</text><defs><marker id=\"pa16\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6.2\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs></svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"闭合电路：电源内阻分压\"><text x=\"16\" y=\"18\" class=\"lbl\">闭合电路：电源内阻分压</text><line x1=\"90\" y1=\"48\" x2=\"158\" y2=\"48\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"204\" y1=\"48\" x2=\"290\" y2=\"48\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"290\" y1=\"48\" x2=\"290\" y2=\"146\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"90\" y1=\"146\" x2=\"176\" y2=\"146\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"204\" y1=\"146\" x2=\"290\" y2=\"146\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"90\" y1=\"48\" x2=\"90\" y2=\"86\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"90\" y1=\"108\" x2=\"90\" y2=\"146\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"76\" y1=\"86\" x2=\"104\" y2=\"86\" stroke=\"var(--primary)\" stroke-width=\"2.4\"/><line x1=\"82\" y1=\"96\" x2=\"98\" y2=\"96\" stroke=\"var(--fg)\" stroke-width=\"3.2\"/><line x1=\"90\" y1=\"96\" x2=\"90\" y2=\"108\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><text x=\"64\" y=\"96\" text-anchor=\"end\" class=\"lbl\">E, r</text><rect x=\"158\" y=\"39\" width=\"46\" height=\"18\" fill=\"var(--card-alt)\" stroke=\"var(--primary)\" stroke-width=\"2\"/><text x=\"181\" y=\"52\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">R</text><line x1=\"176\" y1=\"146\" x2=\"202\" y2=\"136\" stroke=\"var(--primary)\" stroke-width=\"2\"/><circle cx=\"176\" cy=\"146\" r=\"2.2\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><circle cx=\"204\" cy=\"146\" r=\"2.2\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><text x=\"190\" y=\"160\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--muted)\">S</text><circle cx=\"136\" cy=\"48\" r=\"3\" fill=\"var(--fg)\"/><circle cx=\"226\" cy=\"48\" r=\"3\" fill=\"var(--fg)\"/><line x1=\"136\" y1=\"48\" x2=\"136\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/><line x1=\"226\" y1=\"48\" x2=\"226\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/><line x1=\"136\" y1=\"96\" x2=\"169\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/><line x1=\"193\" y1=\"96\" x2=\"226\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/><circle cx=\"181\" cy=\"96\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/><text x=\"181\" y=\"100\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--ok)\">V</text><circle r=\"3.2\" fill=\"var(--warn)\"><animateMotion dur=\"3.4s\" repeatCount=\"indefinite\" path=\"M90 86 L90 48 L290 48 L290 146 L90 146 Z\"/></circle><text x=\"14\" y=\"64\" class=\"kl\" fill=\"var(--muted)\">E=U外+U内</text><text x=\"14\" y=\"122\" class=\"kl\" fill=\"var(--muted)\">I=E/(R+r)</text><text x=\"16\" y=\"180\" class=\"kl\" fill=\"var(--fg)\">外电阻越小，路端电压越低、电流越大</text></svg>"
+@@@ END
+
+@@@ RULE v41-kp-fix-B3U2SX2K1
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"动态分析：从局部变化推到整体\"><text x=\"16\" y=\"18\" class=\"lbl\">动态分析：从局部变化推到整体</text><rect x=\"70\" y=\"52\" width=\"220\" height=\"96\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"70\" y1=\"100\" x2=\"86\" y2=\"100\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"86\" y1=\"88\" x2=\"86\" y2=\"112\" stroke=\"var(--primary)\" stroke-width=\"2.6\"/><line x1=\"96\" y1=\"94\" x2=\"96\" y2=\"106\" stroke=\"var(--muted)\" stroke-width=\"2.2\"/><line x1=\"96\" y1=\"100\" x2=\"108\" y2=\"100\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><text x=\"76\" y=\"128\" class=\"lbl\">E, r</text><rect x=\"168\" y=\"44\" width=\"46\" height=\"16\" fill=\"var(--card-alt)\" stroke=\"var(--primary)\" stroke-width=\"2\"/><text x=\"176\" y=\"36\" class=\"kl\" fill=\"var(--primary)\">R₁</text><circle cx=\"230\" cy=\"150\" r=\"12\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"224\" y=\"155\" class=\"kl\" fill=\"var(--accent)\">A</text><circle r=\"3.2\" fill=\"var(--warn)\"><animateMotion dur=\"3.2s\" repeatCount=\"indefinite\" path=\"M70 52 L290 52 L290 148 L70 148 Z\"/></circle><line x1=\"140\" y1=\"44\" x2=\"166\" y2=\"44\" stroke=\"var(--warn)\" stroke-width=\"2\" marker-end=\"url(#pa17)\"/><text x=\"132\" y=\"36\" class=\"kl\" fill=\"var(--warn)\">I</text><text x=\"16\" y=\"70\" class=\"kl\" fill=\"var(--muted)\">R↑ → I↓ → U内↓</text><text x=\"16\" y=\"86\" class=\"kl\" fill=\"var(--muted)\">→ U外↑</text><text x=\"16\" y=\"180\" class=\"kl\" fill=\"var(--fg)\">口诀：先总后分，先干路后支路</text><defs><marker id=\"pa17\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6.2\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs></svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"动态分析：从局部变化推到整体\"><text x=\"16\" y=\"18\" class=\"lbl\">动态分析：从局部变化推到整体</text><line x1=\"86\" y1=\"52\" x2=\"138\" y2=\"52\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"184\" y1=\"52\" x2=\"214\" y2=\"52\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"244\" y1=\"31\" x2=\"306\" y2=\"31\" stroke=\"var(--err)\" stroke-width=\"1.8\"/><line x1=\"306\" y1=\"31\" x2=\"306\" y2=\"146\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"86\" y1=\"146\" x2=\"196\" y2=\"146\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"220\" y1=\"146\" x2=\"306\" y2=\"146\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"86\" y1=\"52\" x2=\"86\" y2=\"88\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"86\" y1=\"108\" x2=\"86\" y2=\"146\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"72\" y1=\"88\" x2=\"100\" y2=\"88\" stroke=\"var(--primary)\" stroke-width=\"2.4\"/><line x1=\"78\" y1=\"98\" x2=\"94\" y2=\"98\" stroke=\"var(--fg)\" stroke-width=\"3.2\"/><line x1=\"86\" y1=\"98\" x2=\"86\" y2=\"108\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><text x=\"64\" y=\"96\" text-anchor=\"end\" class=\"lbl\">E, r</text><rect x=\"138\" y=\"43\" width=\"46\" height=\"18\" fill=\"var(--card-alt)\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/><text x=\"161\" y=\"56\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">R₁</text><rect x=\"214\" y=\"43\" width=\"60\" height=\"18\" fill=\"var(--card-alt)\" stroke=\"var(--warn)\" stroke-width=\"1.8\"/><line x1=\"244\" y1=\"31\" x2=\"244\" y2=\"41\" stroke=\"var(--err)\" stroke-width=\"1.8\"/><polygon points=\"241,38 247,38 244,43\" fill=\"var(--err)\"/><text x=\"276\" y=\"25\" text-anchor=\"end\" class=\"kl\" fill=\"var(--warn)\">R₂ (滑片 P)</text><circle cx=\"200\" cy=\"52\" r=\"2.8\" fill=\"var(--fg)\"/><circle cx=\"306\" cy=\"52\" r=\"2.8\" fill=\"var(--fg)\"/><line x1=\"200\" y1=\"52\" x2=\"200\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/><line x1=\"306\" y1=\"52\" x2=\"290\" y2=\"52\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/><line x1=\"290\" y1=\"52\" x2=\"290\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/><line x1=\"200\" y1=\"96\" x2=\"233\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/><line x1=\"257\" y1=\"96\" x2=\"290\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/><circle cx=\"245\" cy=\"96\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/><text x=\"245\" y=\"100\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--ok)\">V</text><circle cx=\"208\" cy=\"146\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--accent)\" stroke-width=\"1.8\"/><text x=\"208\" y=\"150\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--accent)\">A</text><circle r=\"3.2\" fill=\"var(--warn)\"><animateMotion dur=\"3.4s\" repeatCount=\"indefinite\" path=\"M86 88 L86 52 L244 52 L244 31 L306 31 L306 146 L86 146 Z\"/></circle><text x=\"14\" y=\"64\" class=\"kl\" fill=\"var(--muted)\">R↑→I↓→U内↓</text><text x=\"14\" y=\"124\" class=\"kl\" fill=\"var(--muted)\">→U外↑</text><text x=\"16\" y=\"180\" class=\"kl\" fill=\"var(--fg)\">口诀：先总后分，先干路后支路</text></svg>"
+@@@ END
+
+@@@ RULE v41-kp-fix-B3U2SX2K2
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"电表改装：分流与分压\"><text x=\"16\" y=\"18\" class=\"lbl\">电表改装：分流与分压</text><rect x=\"70\" y=\"52\" width=\"220\" height=\"96\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"70\" y1=\"100\" x2=\"86\" y2=\"100\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><line x1=\"86\" y1=\"88\" x2=\"86\" y2=\"112\" stroke=\"var(--primary)\" stroke-width=\"2.6\"/><line x1=\"96\" y1=\"94\" x2=\"96\" y2=\"106\" stroke=\"var(--muted)\" stroke-width=\"2.2\"/><line x1=\"96\" y1=\"100\" x2=\"108\" y2=\"100\" stroke=\"var(--muted)\" stroke-width=\"1.8\"/><text x=\"76\" y=\"128\" class=\"lbl\">表头 G</text><rect x=\"168\" y=\"44\" width=\"46\" height=\"16\" fill=\"var(--card-alt)\" stroke=\"var(--primary)\" stroke-width=\"2\"/><text x=\"176\" y=\"36\" class=\"kl\" fill=\"var(--primary)\">R</text><circle cx=\"230\" cy=\"150\" r=\"12\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"224\" y=\"155\" class=\"kl\" fill=\"var(--accent)\">A</text><circle r=\"3.2\" fill=\"var(--warn)\"><animateMotion dur=\"3.2s\" repeatCount=\"indefinite\" path=\"M70 52 L290 52 L290 148 L70 148 Z\"/></circle><text x=\"16\" y=\"70\" class=\"kl\" fill=\"var(--muted)\">并联分流 → 改电流表</text><text x=\"16\" y=\"86\" class=\"kl\" fill=\"var(--muted)\">串联分压 → 改电压表</text><text x=\"16\" y=\"180\" class=\"kl\" fill=\"var(--fg)\">改装不改变表头本身的满偏电流</text><defs><marker id=\"pa41\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6.2\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs></svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"电表改装：分流与分压\"><text x=\"16\" y=\"18\" class=\"lbl\">电表改装：并联分流与串联分压</text><rect x=\"14\" y=\"34\" width=\"156\" height=\"114\" rx=\"8\" fill=\"var(--card-alt)\" stroke=\"var(--border)\"/><text x=\"92\" y=\"50\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\" style=\"font-weight:700\">改电流表（并联分流）</text><line x1=\"28\" y1=\"90\" x2=\"48\" y2=\"90\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><circle cx=\"48\" cy=\"90\" r=\"2.8\" fill=\"var(--fg)\"/><line x1=\"136\" y1=\"90\" x2=\"156\" y2=\"90\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><circle cx=\"136\" cy=\"90\" r=\"2.8\" fill=\"var(--fg)\"/><line x1=\"48\" y1=\"90\" x2=\"48\" y2=\"70\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><line x1=\"48\" y1=\"70\" x2=\"80\" y2=\"70\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><circle cx=\"92\" cy=\"70\" r=\"11\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/><text x=\"92\" y=\"74\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">G</text><line x1=\"103\" y1=\"70\" x2=\"136\" y2=\"70\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><line x1=\"136\" y1=\"70\" x2=\"136\" y2=\"90\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><line x1=\"48\" y1=\"90\" x2=\"48\" y2=\"114\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><line x1=\"48\" y1=\"114\" x2=\"72\" y2=\"114\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><rect x=\"72\" y=\"106\" width=\"40\" height=\"16\" fill=\"var(--card)\" stroke=\"var(--warn)\" stroke-width=\"1.7\"/><text x=\"92\" y=\"118\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--warn)\">R</text><line x1=\"112\" y1=\"114\" x2=\"136\" y2=\"114\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><line x1=\"136\" y1=\"114\" x2=\"136\" y2=\"90\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><circle r=\"2.8\" fill=\"var(--warn)\"><animateMotion dur=\"2.2s\" repeatCount=\"indefinite\" path=\"M28 90 L48 90 L48 114 L136 114 L136 90 L156 90\"/></circle><text x=\"92\" y=\"140\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--muted)\">分流小电阻 R</text><rect x=\"184\" y=\"34\" width=\"162\" height=\"114\" rx=\"8\" fill=\"var(--card-alt)\" stroke=\"var(--border)\"/><text x=\"265\" y=\"50\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--ok)\" style=\"font-weight:700\">改电压表（串联分压）</text><line x1=\"196\" y1=\"92\" x2=\"218\" y2=\"92\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><circle cx=\"230\" cy=\"92\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/><text x=\"230\" y=\"96\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">G</text><line x1=\"242\" y1=\"92\" x2=\"266\" y2=\"92\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><rect x=\"266\" y=\"84\" width=\"44\" height=\"16\" fill=\"var(--card)\" stroke=\"var(--ok)\" stroke-width=\"1.7\"/><text x=\"288\" y=\"96\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--ok)\">R</text><line x1=\"310\" y1=\"92\" x2=\"334\" y2=\"92\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><circle cx=\"196\" cy=\"92\" r=\"2.6\" fill=\"var(--fg)\"/><circle cx=\"334\" cy=\"92\" r=\"2.6\" fill=\"var(--fg)\"/><circle r=\"2.8\" fill=\"var(--ok)\"><animateMotion dur=\"2.2s\" repeatCount=\"indefinite\" path=\"M196 92 L334 92\"/></circle><text x=\"265\" y=\"140\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--muted)\">串联大电阻 R</text><text x=\"16\" y=\"180\" class=\"kl\" fill=\"var(--fg)\">改装不改变表头本身的满偏电流 I_g 与内阻 R_g</text></svg>"
+@@@ END
+
+@@@ RULE v41-kp-fix-X2U3S1KY1
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"理想变压器\">\n<rect x=\"165\" y=\"42\" width=\"30\" height=\"108\" fill=\"var(--card-alt)\" stroke=\"var(--muted)\" stroke-width=\"2\"/>\n<path d=\"M142 56 q-14 8 0 16 q-14 8 0 16 q-14 8 0 16 q-14 8 0 16\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"2.5\" stroke-dasharray=\"7 5\"><animate attributeName=\"stroke-dashoffset\" from=\"0\" to=\"-24\" dur=\"1.2s\" repeatCount=\"indefinite\"/></path>\n<path d=\"M218 56 q14 8 0 16 q14 8 0 16 q14 8 0 16 q14 8 0 16\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"2.5\" stroke-dasharray=\"7 5\"><animate attributeName=\"stroke-dashoffset\" from=\"0\" to=\"-24\" dur=\"1.2s\" repeatCount=\"indefinite\"/></path>\n<text x=\"104\" y=\"112\" class=\"lbl\">n₁</text>\n<text x=\"244\" y=\"112\" class=\"lbl\">n₂</text>\n<text x=\"112\" y=\"40\" class=\"lbl\">U₁</text>\n<text x=\"238\" y=\"40\" class=\"lbl\">U₂</text>\n<text x=\"62\" y=\"178\" class=\"key\">U₁/U₂ = n₁/n₂，P₁ = P₂</text>\n<defs><marker id=\"k7a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker><marker id=\"k7b\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker><marker id=\"k7c\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker><marker id=\"k7d\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"理想变压器\"><text x=\"16\" y=\"18\" class=\"lbl\">理想变压器原理电路图</text><circle cx=\"62\" cy=\"94\" r=\"14\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/><path d=\"M54 94 q4 -7 8 0 q4 7 8 0\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/><text x=\"62\" y=\"44\" text-anchor=\"middle\" class=\"lbl\">U₁</text><line x1=\"62\" y1=\"80\" x2=\"62\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"54\" x2=\"146\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"108\" x2=\"62\" y2=\"134\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"134\" x2=\"146\" y2=\"134\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><path d=\"M146 54 q-10 8 0 16 q-10 8 0 16 q-10 8 0 16 q-10 8 0 16 q-10 8 0 16\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"2.4\"/><line x1=\"172\" y1=\"46\" x2=\"172\" y2=\"142\" stroke=\"var(--muted)\" stroke-width=\"2.4\"/><line x1=\"180\" y1=\"46\" x2=\"180\" y2=\"142\" stroke=\"var(--muted)\" stroke-width=\"2.4\"/><line x1=\"188\" y1=\"46\" x2=\"188\" y2=\"142\" stroke=\"var(--muted)\" stroke-width=\"2.4\"/><line x1=\"164\" y1=\"46\" x2=\"164\" y2=\"142\" stroke=\"var(--accent)\" stroke-width=\"1.2\" stroke-dasharray=\"4 4\"><animate attributeName=\"stroke-dashoffset\" from=\"0\" to=\"-16\" dur=\"1.2s\" repeatCount=\"indefinite\"/></line><path d=\"M214 54 q10 10 0 20 q10 10 0 20 q10 10 0 20 q10 10 0 20\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"2.4\"/><line x1=\"214\" y1=\"54\" x2=\"296\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"214\" y1=\"134\" x2=\"296\" y2=\"134\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"296\" y1=\"54\" x2=\"296\" y2=\"74\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><rect x=\"288\" y=\"74\" width=\"16\" height=\"40\" fill=\"var(--card-alt)\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/><line x1=\"296\" y1=\"114\" x2=\"296\" y2=\"134\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><text x=\"322\" y=\"98\" class=\"lbl\">R</text><text x=\"120\" y=\"98\" class=\"lbl\">n₁</text><text x=\"236\" y=\"98\" class=\"lbl\">n₂</text><text x=\"62\" y=\"178\" class=\"key\">U₁/U₂ = n₁/n₂，P₁ = P₂</text></svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S005
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"60\" y=\"40\" width=\"240\" height=\"110\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<line x1=\"60\" y1=\"95\" x2=\"76\" y2=\"95\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<line x1=\"76\" y1=\"82\" x2=\"76\" y2=\"108\" stroke=\"var(--primary)\" stroke-width=\"2.6\"/>\n<line x1=\"88\" y1=\"88\" x2=\"88\" y2=\"102\" stroke=\"var(--muted)\" stroke-width=\"2\"/>\n<line x1=\"88\" y1=\"95\" x2=\"100\" y2=\"95\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<text x=\"62\" y=\"124\" class=\"lbl\">E, r</text>\n<rect x=\"120\" y=\"84\" width=\"46\" height=\"22\" fill=\"var(--card-alt)\" stroke=\"var(--primary)\" stroke-width=\"2\"/>\n<text x=\"130\" y=\"76\" class=\"kl\" fill=\"var(--primary)\">R₁</text>\n<rect x=\"200\" y=\"84\" width=\"46\" height=\"22\" fill=\"var(--card-alt)\" stroke=\"var(--warn)\" stroke-width=\"2\"/>\n<text x=\"208\" y=\"76\" class=\"kl\" fill=\"var(--warn)\">R₂</text>\n<line x1=\"200\" y1=\"84\" x2=\"200\" y2=\"56\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/>\n<line x1=\"200\" y1=\"56\" x2=\"214\" y2=\"56\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/>\n<circle cx=\"224\" cy=\"56\" r=\"10\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/>\n<text x=\"220\" y=\"60\" class=\"kl\" fill=\"var(--ok)\">V</text>\n<line x1=\"234\" y1=\"56\" x2=\"246\" y2=\"56\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/>\n<line x1=\"246\" y1=\"56\" x2=\"246\" y2=\"84\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/>\n<circle cx=\"160\" cy=\"150\" r=\"10\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"1.8\"/>\n<text x=\"156\" y=\"154\" class=\"kl\" fill=\"var(--accent)\">A</text>\n<text x=\"30\" y=\"182\" class=\"kl\" fill=\"var(--muted)\">滑片向右移，R₂ 接入阻值增大</text>\n<defs><marker id=\"q5a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"68\" y1=\"46\" x2=\"112\" y2=\"46\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<rect x=\"112\" y=\"38\" width=\"44\" height=\"16\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/>\n<text x=\"134\" y=\"50\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">R₁</text>\n<line x1=\"156\" y1=\"46\" x2=\"206\" y2=\"46\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<rect x=\"206\" y=\"38\" width=\"58\" height=\"16\" fill=\"var(--card)\" stroke=\"var(--warn)\" stroke-width=\"1.8\"/>\n<line x1=\"235\" y1=\"24\" x2=\"235\" y2=\"36\" stroke=\"var(--err)\" stroke-width=\"1.8\"/><polygon points=\"232,33 238,33 235,38\" fill=\"var(--err)\"/><text x=\"272\" y=\"19\" text-anchor=\"end\" class=\"kl\" fill=\"var(--warn)\">R₂ (P→)</text>\n<line x1=\"235\" y1=\"24\" x2=\"306\" y2=\"24\" stroke=\"var(--err)\" stroke-width=\"1.8\"/>\n<line x1=\"306\" y1=\"24\" x2=\"306\" y2=\"146\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"68\" y1=\"146\" x2=\"118\" y2=\"146\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"144\" y1=\"146\" x2=\"168\" y2=\"146\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"194\" y1=\"146\" x2=\"306\" y2=\"146\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"118\" y1=\"146\" x2=\"142\" y2=\"146\" stroke=\"var(--primary)\" stroke-width=\"2\"/><circle cx=\"118\" cy=\"146\" r=\"2.2\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><circle cx=\"144\" cy=\"146\" r=\"2.2\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><text x=\"131\" y=\"138\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--muted)\">S</text>\n<circle cx=\"181\" cy=\"146\" r=\"13\" fill=\"var(--card)\" stroke=\"var(--accent)\" stroke-width=\"1.8\"/><text x=\"181\" y=\"150\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--accent)\">A</text>\n<line x1=\"68\" y1=\"46\" x2=\"68\" y2=\"86\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"54\" y1=\"86\" x2=\"82\" y2=\"86\" stroke=\"var(--primary)\" stroke-width=\"2.2\"/><line x1=\"60\" y1=\"96\" x2=\"76\" y2=\"96\" stroke=\"var(--fg)\" stroke-width=\"3.2\"/><line x1=\"68\" y1=\"96\" x2=\"68\" y2=\"146\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<text x=\"50\" y=\"96\" text-anchor=\"end\" class=\"lbl\">E, r</text>\n<circle cx=\"192\" cy=\"46\" r=\"3\" fill=\"var(--fg)\"/><circle cx=\"306\" cy=\"46\" r=\"3\" fill=\"var(--fg)\"/>\n<line x1=\"192\" y1=\"46\" x2=\"192\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/>\n<line x1=\"306\" y1=\"46\" x2=\"282\" y2=\"46\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/>\n<line x1=\"282\" y1=\"46\" x2=\"282\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/>\n<line x1=\"192\" y1=\"96\" x2=\"224\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/>\n<line x1=\"250\" y1=\"96\" x2=\"282\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.5\"/>\n<circle cx=\"237\" cy=\"96\" r=\"13\" fill=\"var(--card)\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/><text x=\"237\" y=\"100\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--ok)\">V</text>\n<text x=\"30\" y=\"180\" class=\"kl\" fill=\"var(--muted)\">滑片向右移，R₂ 接入阻值增大</text>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S006
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"162\" y=\"46\" width=\"26\" height=\"100\" fill=\"var(--card-alt)\" stroke=\"var(--muted)\" stroke-width=\"2\"/>\n<path d=\"M140 58 q-13 7 0 14 q-13 7 0 14 q-13 7 0 14 q-13 7 0 14\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"2.4\"/>\n<path d=\"M210 58 q13 7 0 14 q13 7 0 14 q13 7 0 14 q13 7 0 14\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"2.4\"/>\n<text x=\"104\" y=\"108\" class=\"lbl\">n₁</text>\n<text x=\"238\" y=\"108\" class=\"lbl\">n₂</text>\n<text x=\"96\" y=\"40\" class=\"lbl\">U₁=220 V</text>\n<text x=\"232\" y=\"40\" class=\"lbl\">R=22 Ω</text>\n<text x=\"30\" y=\"182\" class=\"kl\" fill=\"var(--muted)\">n₁ : n₂ = 10 : 1，变压器为理想变压器</text>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 190\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<circle cx=\"64\" cy=\"92\" r=\"14\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/><path d=\"M56 92 q4 -7 8 0 q4 7 8 0\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/>\n<text x=\"64\" y=\"42\" text-anchor=\"middle\" class=\"lbl\">U₁=220V</text>\n<line x1=\"64\" y1=\"78\" x2=\"64\" y2=\"52\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"64\" y1=\"52\" x2=\"146\" y2=\"52\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"64\" y1=\"106\" x2=\"64\" y2=\"132\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"64\" y1=\"132\" x2=\"146\" y2=\"132\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<path d=\"M146 52 q-10 8 0 16 q-10 8 0 16 q-10 8 0 16 q-10 8 0 16 q-10 8 0 16\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"2.4\"/>\n<line x1=\"170\" y1=\"44\" x2=\"170\" y2=\"140\" stroke=\"var(--muted)\" stroke-width=\"2.4\"/><line x1=\"178\" y1=\"44\" x2=\"178\" y2=\"140\" stroke=\"var(--muted)\" stroke-width=\"2.4\"/><line x1=\"186\" y1=\"44\" x2=\"186\" y2=\"140\" stroke=\"var(--muted)\" stroke-width=\"2.4\"/>\n<path d=\"M210 52 q10 20 0 40 q10 20 0 40\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"2.4\"/>\n<line x1=\"210\" y1=\"52\" x2=\"288\" y2=\"52\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"210\" y1=\"132\" x2=\"288\" y2=\"132\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"288\" y1=\"52\" x2=\"288\" y2=\"72\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><rect x=\"280\" y=\"72\" width=\"16\" height=\"40\" fill=\"var(--card-alt)\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/><line x1=\"288\" y1=\"112\" x2=\"288\" y2=\"132\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<text x=\"314\" y=\"96\" class=\"lbl\">R=22Ω</text>\n<text x=\"122\" y=\"96\" class=\"lbl\">n₁</text><text x=\"232\" y=\"96\" class=\"lbl\">n₂</text>\n<text x=\"30\" y=\"182\" class=\"kl\" fill=\"var(--muted)\">n₁ : n₂ = 10 : 1，变压器为理想变压器</text>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S007
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 195\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"20\" y=\"110\" width=\"320\" height=\"70\" fill=\"var(--primary-soft)\"/>\n<line x1=\"20\" y1=\"110\" x2=\"340\" y2=\"110\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<line x1=\"180\" y1=\"30\" x2=\"180\" y2=\"188\" stroke=\"var(--muted)\" stroke-width=\"1.2\" stroke-dasharray=\"4 4\"/>\n<line x1=\"52\" y1=\"36\" x2=\"180\" y2=\"110\" stroke=\"var(--ok)\" stroke-width=\"2\" marker-end=\"url(#q7a)\"/>\n<line x1=\"180\" y1=\"110\" x2=\"217\" y2=\"175\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#q7a)\"/>\n<text x=\"56\" y=\"28\" class=\"lbl\">入射光 60°</text>\n<text x=\"222\" y=\"186\" class=\"lbl\">折射光</text>\n<text x=\"30\" y=\"186\" class=\"kl\" fill=\"var(--muted)\">玻璃折射率 n=√3，光从空气射入玻璃</text>\n<defs><marker id=\"q7a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 195\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"20\" y=\"106\" width=\"320\" height=\"62\" fill=\"var(--primary-soft)\"/>\n<line x1=\"20\" y1=\"106\" x2=\"340\" y2=\"106\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<line x1=\"180\" y1=\"26\" x2=\"180\" y2=\"170\" stroke=\"var(--muted)\" stroke-width=\"1.2\" stroke-dasharray=\"4 4\"/>\n<line x1=\"56\" y1=\"34\" x2=\"180\" y2=\"106\" stroke=\"var(--ok)\" stroke-width=\"2\" marker-end=\"url(#q7a)\"/>\n<line x1=\"180\" y1=\"106\" x2=\"215\" y2=\"164\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#q7a)\"/>\n<text x=\"56\" y=\"28\" class=\"lbl\">入射光 60°</text>\n<text x=\"224\" y=\"150\" class=\"lbl\">折射光</text>\n<text x=\"30\" y=\"186\" class=\"kl\" fill=\"var(--muted)\">玻璃折射率 n=√3，光从空气射入玻璃</text>\n<defs><marker id=\"q7a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S025
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"120\" y1=\"50\" x2=\"120\" y2=\"130\" stroke=\"var(--fg)\" stroke-width=\"3\"/>\n<line x1=\"220\" y1=\"50\" x2=\"220\" y2=\"130\" stroke=\"var(--fg)\" stroke-width=\"3\"/>\n<line x1=\"120\" y1=\"90\" x2=\"90\" y2=\"90\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<line x1=\"220\" y1=\"90\" x2=\"250\" y2=\"90\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<line x1=\"90\" y1=\"90\" x2=\"90\" y2=\"132\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<line x1=\"250\" y1=\"90\" x2=\"250\" y2=\"132\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<line x1=\"90\" y1=\"132\" x2=\"250\" y2=\"132\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<line x1=\"140\" y1=\"120\" x2=\"140\" y2=\"148\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<line x1=\"128\" y1=\"148\" x2=\"152\" y2=\"148\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<line x1=\"200\" y1=\"120\" x2=\"200\" y2=\"144\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<line x1=\"188\" y1=\"144\" x2=\"212\" y2=\"144\" stroke=\"var(--fg)\" stroke-width=\"3\"/>\n<line x1=\"200\" y1=\"150\" x2=\"200\" y2=\"158\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/>\n<line x1=\"194\" y1=\"158\" x2=\"206\" y2=\"158\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/>\n<line x1=\"132\" y1=\"62\" x2=\"208\" y2=\"62\" stroke=\"var(--primary)\" stroke-width=\"1.2\" marker-end=\"url(#m25a)\"/><line x1=\"132\" y1=\"84\" x2=\"208\" y2=\"84\" stroke=\"var(--primary)\" stroke-width=\"1.2\" marker-end=\"url(#m25a)\"/><line x1=\"132\" y1=\"106\" x2=\"208\" y2=\"106\" stroke=\"var(--primary)\" stroke-width=\"1.2\" marker-end=\"url(#m25a)\"/>\n<text x=\"98\" y=\"44\" class=\"lbl\">左板</text><text x=\"206\" y=\"44\" class=\"lbl\">右板</text>\n<text x=\"24\" y=\"170\" class=\"kl\" fill=\"var(--muted)\">开关闭合，电容器始终与电源相连；现把两板间距增大</text>\n<defs><marker id=\"m25a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#3b5bdb\"/></marker></defs>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"76\" y1=\"42\" x2=\"148\" y2=\"42\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"180\" y1=\"42\" x2=\"246\" y2=\"42\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"148\" y1=\"42\" x2=\"178\" y2=\"42\" stroke=\"var(--primary)\" stroke-width=\"2\"/><circle cx=\"148\" cy=\"42\" r=\"2.2\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><circle cx=\"180\" cy=\"42\" r=\"2.2\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><text x=\"164\" y=\"32\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--muted)\">S</text>\n<line x1=\"76\" y1=\"138\" x2=\"246\" y2=\"138\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"76\" y1=\"42\" x2=\"76\" y2=\"76\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"76\" x2=\"90\" y2=\"76\" stroke=\"var(--primary)\" stroke-width=\"2.4\"/><line x1=\"68\" y1=\"86\" x2=\"84\" y2=\"86\" stroke=\"var(--fg)\" stroke-width=\"3.2\"/><line x1=\"76\" y1=\"86\" x2=\"76\" y2=\"138\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><text x=\"54\" y=\"88\" text-anchor=\"end\" class=\"lbl\">E</text>\n<line x1=\"246\" y1=\"42\" x2=\"246\" y2=\"82\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"246\" y1=\"98\" x2=\"246\" y2=\"138\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"208\" y1=\"82\" x2=\"284\" y2=\"82\" stroke=\"var(--fg)\" stroke-width=\"3\"/><line x1=\"208\" y1=\"98\" x2=\"284\" y2=\"98\" stroke=\"var(--fg)\" stroke-width=\"3\"/><text x=\"292\" y=\"84\" class=\"lbl\">上板 +</text><text x=\"292\" y=\"102\" class=\"lbl\">下板 −</text>\n<line x1=\"230\" y1=\"85\" x2=\"230\" y2=\"95\" stroke=\"var(--primary)\" stroke-width=\"1.4\"/><line x1=\"262\" y1=\"85\" x2=\"262\" y2=\"95\" stroke=\"var(--primary)\" stroke-width=\"1.4\"/><text x=\"180\" y=\"94\" class=\"kl\" fill=\"var(--primary)\">d↑</text>\n<text x=\"24\" y=\"168\" class=\"kl\" fill=\"var(--muted)\">开关闭合，电容器始终与电源相连；两板间距 d 增大</text>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S026
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"60\" y1=\"130\" x2=\"300\" y2=\"130\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"60\" y1=\"130\" x2=\"60\" y2=\"60\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"300\" y1=\"130\" x2=\"300\" y2=\"60\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"60\" y1=\"60\" x2=\"112\" y2=\"60\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"248\" y1=\"60\" x2=\"300\" y2=\"60\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"112\" y1=\"52\" x2=\"112\" y2=\"68\" stroke=\"var(--fg)\" stroke-width=\"3\"/>\n<line x1=\"128\" y1=\"52\" x2=\"128\" y2=\"68\" stroke=\"var(--fg)\" stroke-width=\"3\"/>\n<text x=\"106\" y=\"86\" class=\"lbl\">电源</text>\n<circle cx=\"170\" cy=\"60\" r=\"10\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<path d=\"M164 54 L176 66 M176 54 L164 66\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/>\n<text x=\"163\" y=\"42\" class=\"lbl\">L₁</text>\n<circle cx=\"230\" cy=\"60\" r=\"10\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<path d=\"M224 54 L236 66 M236 54 L224 66\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/>\n<text x=\"223\" y=\"42\" class=\"lbl\">L₂</text>\n<line x1=\"200\" y1=\"60\" x2=\"200\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/>\n<line x1=\"256\" y1=\"60\" x2=\"256\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.4\"/>\n<circle cx=\"228\" cy=\"102\" r=\"12\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/>\n<text x=\"223\" y=\"107\" class=\"kl\" fill=\"var(--ok)\">V</text>\n<text x=\"24\" y=\"170\" class=\"kl\" fill=\"var(--muted)\">闭合开关后两灯均不亮，电压表（接在 L₂ 两端）有明显示数</text>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"60\" y1=\"130\" x2=\"300\" y2=\"130\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"60\" y1=\"130\" x2=\"60\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"300\" y1=\"130\" x2=\"300\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"60\" y1=\"54\" x2=\"98\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"112\" y1=\"54\" x2=\"152\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"176\" y1=\"54\" x2=\"220\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"244\" y1=\"54\" x2=\"300\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<line x1=\"98\" y1=\"40\" x2=\"98\" y2=\"68\" stroke=\"var(--primary)\" stroke-width=\"2\"/><line x1=\"112\" y1=\"46\" x2=\"112\" y2=\"62\" stroke=\"var(--fg)\" stroke-width=\"3.2\"/><text x=\"105\" y=\"84\" text-anchor=\"middle\" class=\"lbl\">E</text>\n<circle cx=\"164\" cy=\"54\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><path d=\"M156 46 L172 62 M172 46 L156 62\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/><text x=\"164\" y=\"36\" text-anchor=\"middle\" class=\"lbl\">L₁</text>\n<circle cx=\"232\" cy=\"54\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><path d=\"M224 46 L240 62 M240 46 L224 62\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/><text x=\"232\" y=\"36\" text-anchor=\"middle\" class=\"lbl\">L₂</text>\n<circle cx=\"198\" cy=\"54\" r=\"3\" fill=\"var(--fg)\"/><circle cx=\"266\" cy=\"54\" r=\"3\" fill=\"var(--fg)\"/>\n<line x1=\"198\" y1=\"54\" x2=\"198\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.6\"/>\n<line x1=\"266\" y1=\"54\" x2=\"266\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.6\"/>\n<line x1=\"198\" y1=\"96\" x2=\"220\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.6\"/>\n<line x1=\"244\" y1=\"96\" x2=\"266\" y2=\"96\" stroke=\"var(--ok)\" stroke-width=\"1.6\"/>\n<circle cx=\"232\" cy=\"96\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/><text x=\"232\" y=\"100\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--ok)\">V</text>\n<line x1=\"130\" y1=\"130\" x2=\"160\" y2=\"130\" stroke=\"var(--primary)\" stroke-width=\"2\"/><text x=\"145\" y=\"122\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--muted)\">S</text>\n<text x=\"20\" y=\"166\" class=\"kl\" fill=\"var(--muted)\">闭合开关两灯均不亮，L₂ 两端电压表有明显偏转</text>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S027
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<circle cx=\"120\" cy=\"86\" r=\"28\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<text x=\"110\" y=\"82\" class=\"kl\">G</text>\n<text x=\"102\" y=\"98\" class=\"lbl\">1 mA</text>\n<line x1=\"148\" y1=\"86\" x2=\"184\" y2=\"86\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<rect x=\"184\" y=\"70\" width=\"76\" height=\"32\" fill=\"none\" stroke=\"var(--warn)\" stroke-width=\"1.8\"/>\n<text x=\"198\" y=\"64\" class=\"kl\" fill=\"var(--warn)\">R</text>\n<line x1=\"260\" y1=\"86\" x2=\"300\" y2=\"86\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<circle cx=\"84\" cy=\"86\" r=\"4\" fill=\"var(--fg)\"/><circle cx=\"304\" cy=\"86\" r=\"4\" fill=\"var(--fg)\"/>\n<text x=\"72\" y=\"108\" class=\"lbl\">A</text><text x=\"300\" y=\"108\" class=\"lbl\">B</text>\n<line x1=\"188\" y1=\"120\" x2=\"256\" y2=\"120\" stroke=\"var(--muted)\" stroke-width=\"1\" stroke-dasharray=\"3 3\" marker-start=\"url(#m27a)\" marker-end=\"url(#m27a)\"/>\n<text x=\"208\" y=\"136\" class=\"lbl\">改装后量程 3 V</text>\n<text x=\"24\" y=\"170\" class=\"kl\" fill=\"var(--muted)\">表头内阻 R_g=100 Ω，满偏电流 I_g=1 mA</text>\n<defs><marker id=\"m27a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"68\" y1=\"78\" x2=\"92\" y2=\"78\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<circle cx=\"118\" cy=\"78\" r=\"26\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<text x=\"118\" y=\"74\" text-anchor=\"middle\" class=\"kl\">G</text><text x=\"118\" y=\"90\" text-anchor=\"middle\" class=\"lbl\">1 mA</text>\n<line x1=\"144\" y1=\"78\" x2=\"184\" y2=\"78\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<rect x=\"184\" y=\"64\" width=\"76\" height=\"28\" fill=\"var(--card-alt)\" stroke=\"var(--warn)\" stroke-width=\"1.8\"/>\n<text x=\"222\" y=\"82\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--warn)\">串联电阻 R</text>\n<line x1=\"260\" y1=\"78\" x2=\"300\" y2=\"78\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/>\n<circle cx=\"68\" cy=\"78\" r=\"3.6\" fill=\"var(--fg)\"/><circle cx=\"300\" cy=\"78\" r=\"3.6\" fill=\"var(--fg)\"/>\n<text x=\"58\" y=\"98\" class=\"lbl\">A</text><text x=\"304\" y=\"98\" class=\"lbl\">B</text>\n<line x1=\"72\" y1=\"120\" x2=\"296\" y2=\"120\" stroke=\"var(--primary)\" stroke-width=\"1.2\" stroke-dasharray=\"4 3\" marker-start=\"url(#m27a)\" marker-end=\"url(#m27a)\"/>\n<text x=\"184\" y=\"138\" text-anchor=\"middle\" class=\"lbl\">改装后总量程 3 V</text>\n<text x=\"24\" y=\"168\" class=\"kl\" fill=\"var(--muted)\">表头内阻 R_g=100 Ω，满偏电流 I_g=1 mA</text>\n<defs><marker id=\"m27a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#4f46e5\"/></marker></defs>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S032
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"18\" y=\"66\" width=\"56\" height=\"34\" rx=\"4\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<text x=\"30\" y=\"88\" class=\"lbl\">发电机</text>\n<line x1=\"74\" y1=\"83\" x2=\"98\" y2=\"83\" stroke=\"var(--muted)\" stroke-width=\"1.6\" marker-end=\"url(#m32a)\"/>\n<rect x=\"100\" y=\"66\" width=\"52\" height=\"34\" rx=\"4\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"1.6\"/>\n<text x=\"108\" y=\"88\" class=\"lbl\">升压</text>\n<line x1=\"152\" y1=\"83\" x2=\"196\" y2=\"83\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<rect x=\"168\" y=\"74\" width=\"30\" height=\"18\" fill=\"none\" stroke=\"var(--err)\" stroke-width=\"1.6\"/>\n<text x=\"170\" y=\"66\" class=\"lbl\">R</text>\n<line x1=\"198\" y1=\"83\" x2=\"220\" y2=\"83\" stroke=\"var(--muted)\" stroke-width=\"1.6\" marker-end=\"url(#m32a)\"/>\n<rect x=\"222\" y=\"66\" width=\"52\" height=\"34\" rx=\"4\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.6\"/>\n<text x=\"230\" y=\"88\" class=\"lbl\">降压</text>\n<line x1=\"274\" y1=\"83\" x2=\"300\" y2=\"83\" stroke=\"var(--muted)\" stroke-width=\"1.6\" marker-end=\"url(#m32a)\"/>\n<text x=\"302\" y=\"88\" class=\"lbl\">用户</text>\n<text x=\"24\" y=\"170\" class=\"kl\" fill=\"var(--muted)\">输送功率不变，输电电压升高到原来的 10 倍</text>\n<defs><marker id=\"m32a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"16\" y=\"62\" width=\"54\" height=\"44\" rx=\"4\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><text x=\"43\" y=\"88\" text-anchor=\"middle\" class=\"lbl\">发电机</text>\n<line x1=\"70\" y1=\"74\" x2=\"92\" y2=\"74\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><line x1=\"70\" y1=\"94\" x2=\"92\" y2=\"94\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<rect x=\"92\" y=\"58\" width=\"50\" height=\"52\" rx=\"4\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.7\"/><text x=\"117\" y=\"88\" text-anchor=\"middle\" class=\"lbl\">升压</text>\n<line x1=\"142\" y1=\"72\" x2=\"172\" y2=\"72\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<rect x=\"172\" y=\"63\" width=\"32\" height=\"18\" fill=\"var(--card)\" stroke=\"var(--err)\" stroke-width=\"1.7\"/><text x=\"188\" y=\"76\" text-anchor=\"middle\" class=\"lbl\">R</text>\n<line x1=\"204\" y1=\"72\" x2=\"232\" y2=\"72\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<line x1=\"142\" y1=\"96\" x2=\"232\" y2=\"96\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<rect x=\"232\" y=\"58\" width=\"50\" height=\"52\" rx=\"4\" fill=\"var(--card)\" stroke=\"var(--ok)\" stroke-width=\"1.7\"/><text x=\"257\" y=\"88\" text-anchor=\"middle\" class=\"lbl\">降压</text>\n<line x1=\"282\" y1=\"74\" x2=\"308\" y2=\"74\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><line x1=\"282\" y1=\"94\" x2=\"308\" y2=\"94\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<text x=\"312\" y=\"88\" class=\"lbl\">用户</text>\n<text x=\"24\" y=\"168\" class=\"kl\" fill=\"var(--muted)\">输送功率不变，输电电压升高到原来的 10 倍</text>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S038
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"60\" y=\"40\" width=\"200\" height=\"86\" rx=\"10\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<line x1=\"110\" y1=\"56\" x2=\"110\" y2=\"110\" stroke=\"var(--primary)\" stroke-width=\"4\"/>\n<text x=\"96\" y=\"126\" class=\"lbl\">K</text>\n<line x1=\"220\" y1=\"56\" x2=\"220\" y2=\"110\" stroke=\"var(--ok)\" stroke-width=\"4\"/>\n<text x=\"216\" y=\"126\" class=\"lbl\">A</text>\n<line x1=\"30\" y1=\"70\" x2=\"100\" y2=\"70\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#m38a)\"/>\n<text x=\"30\" y=\"62\" class=\"kl\" fill=\"var(--accent)\">光</text>\n<line x1=\"110\" y1=\"110\" x2=\"110\" y2=\"150\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/>\n<line x1=\"220\" y1=\"110\" x2=\"220\" y2=\"150\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/>\n<line x1=\"110\" y1=\"150\" x2=\"150\" y2=\"150\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/>\n<circle cx=\"166\" cy=\"150\" r=\"11\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<text x=\"161\" y=\"154\" class=\"kl\">A</text>\n<line x1=\"177\" y1=\"150\" x2=\"220\" y2=\"150\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/>\n<text x=\"24\" y=\"170\" class=\"kl\" fill=\"var(--muted)\">保持光的强度不变，只增大入射光的频率</text>\n<defs><marker id=\"m38a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#7048e8\"/></marker></defs>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 185\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"76\" y=\"28\" width=\"166\" height=\"62\" rx=\"18\" fill=\"var(--card-alt)\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<path d=\"M116 42 Q128 59 116 76\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"3\"/><text x=\"104\" y=\"84\" class=\"lbl\">K</text>\n<line x1=\"210\" y1=\"44\" x2=\"210\" y2=\"74\" stroke=\"var(--ok)\" stroke-width=\"3\"/><text x=\"216\" y=\"84\" class=\"lbl\">A</text>\n<line x1=\"34\" y1=\"42\" x2=\"108\" y2=\"60\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#m38a)\"/><text x=\"26\" y=\"38\" class=\"kl\" fill=\"var(--accent)\">hν 光束</text>\n<line x1=\"118\" y1=\"59\" x2=\"58\" y2=\"59\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/><line x1=\"58\" y1=\"59\" x2=\"58\" y2=\"128\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/><line x1=\"58\" y1=\"128\" x2=\"126\" y2=\"128\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/>\n<line x1=\"210\" y1=\"59\" x2=\"288\" y2=\"59\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/><line x1=\"288\" y1=\"59\" x2=\"288\" y2=\"100\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/>\n<circle cx=\"288\" cy=\"112\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--ok)\" stroke-width=\"1.7\"/><text x=\"288\" y=\"116\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--ok)\">G</text>\n<line x1=\"288\" y1=\"124\" x2=\"288\" y2=\"146\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/><line x1=\"288\" y1=\"146\" x2=\"178\" y2=\"146\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/><line x1=\"178\" y1=\"146\" x2=\"178\" y2=\"136\" stroke=\"var(--accent)\" stroke-width=\"1.7\"/><polygon points=\"175,138 181,138 178,133\" fill=\"var(--accent)\"/>\n<rect x=\"126\" y=\"122\" width=\"104\" height=\"12\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/>\n<circle cx=\"94\" cy=\"128\" r=\"2.6\" fill=\"var(--fg)\"/><circle cx=\"58\" cy=\"100\" r=\"2.6\" fill=\"var(--primary)\"/><circle cx=\"262\" cy=\"146\" r=\"2.6\" fill=\"var(--primary)\"/>\n<line x1=\"94\" y1=\"128\" x2=\"94\" y2=\"152\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><line x1=\"94\" y1=\"152\" x2=\"146\" y2=\"152\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><line x1=\"158\" y1=\"152\" x2=\"254\" y2=\"152\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><line x1=\"254\" y1=\"152\" x2=\"254\" y2=\"128\" stroke=\"var(--fg)\" stroke-width=\"1.4\"/><line x1=\"230\" y1=\"128\" x2=\"254\" y2=\"128\" stroke=\"var(--fg)\" stroke-width=\"1.5\"/>\n<line x1=\"146\" y1=\"144\" x2=\"146\" y2=\"160\" stroke=\"var(--fg)\" stroke-width=\"2\"/><line x1=\"158\" y1=\"147\" x2=\"158\" y2=\"157\" stroke=\"var(--fg)\" stroke-width=\"3\"/>\n<circle cx=\"178\" cy=\"100\" r=\"10\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.6\"/><text x=\"178\" y=\"104\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">V</text>\n<line x1=\"58\" y1=\"100\" x2=\"168\" y2=\"100\" stroke=\"var(--primary)\" stroke-width=\"1.2\"/><line x1=\"188\" y1=\"100\" x2=\"262\" y2=\"100\" stroke=\"var(--primary)\" stroke-width=\"1.2\"/><line x1=\"262\" y1=\"100\" x2=\"262\" y2=\"146\" stroke=\"var(--primary)\" stroke-width=\"1.2\"/>\n<text x=\"24\" y=\"178\" class=\"kl\" fill=\"var(--muted)\">保持入射光强度不变，只增大入射光频率</text>\n<defs><marker id=\"m38a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#7048e8\"/></marker></defs>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S043
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<rect x=\"46\" y=\"70\" width=\"270\" height=\"8\" fill=\"var(--warn)\" opacity=\".55\"/>\n<text x=\"150\" y=\"62\" class=\"kl\" fill=\"var(--warn)\">待测金属丝</text>\n<rect x=\"40\" y=\"64\" width=\"10\" height=\"20\" fill=\"var(--fg)\"/>\n<rect x=\"312\" y=\"64\" width=\"10\" height=\"20\" fill=\"var(--fg)\"/>\n<line x1=\"40\" y1=\"98\" x2=\"40\" y2=\"126\" stroke=\"var(--muted)\" stroke-width=\"1.4\"/>\n<line x1=\"318\" y1=\"98\" x2=\"318\" y2=\"126\" stroke=\"var(--muted)\" stroke-width=\"1.4\"/>\n<line x1=\"40\" y1=\"126\" x2=\"214\" y2=\"126\" stroke=\"var(--muted)\" stroke-width=\"1.4\"/>\n<line x1=\"238\" y1=\"126\" x2=\"318\" y2=\"126\" stroke=\"var(--muted)\" stroke-width=\"1.4\"/>\n<line x1=\"220\" y1=\"114\" x2=\"220\" y2=\"138\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<line x1=\"230\" y1=\"120\" x2=\"230\" y2=\"132\" stroke=\"var(--fg)\" stroke-width=\"3\"/>\n<circle cx=\"180\" cy=\"126\" r=\"10\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.6\"/>\n<text x=\"176\" y=\"130\" class=\"kl\" fill=\"var(--ok)\">A</text>\n<text x=\"24\" y=\"170\" class=\"kl\" fill=\"var(--muted)\">金属丝长度 L=1.00 m，直径 d=0.500 mm，测得电阻 R=5.0 Ω</text>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 185\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"68\" y1=\"54\" x2=\"112\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/>\n<rect x=\"112\" y=\"50\" width=\"144\" height=\"8\" fill=\"var(--warn)\" stroke=\"var(--fg)\" stroke-width=\"1.2\"/><text x=\"184\" y=\"42\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--warn)\">待测金属丝 Rₓ</text>\n<line x1=\"256\" y1=\"54\" x2=\"306\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/>\n<circle cx=\"104\" cy=\"54\" r=\"3\" fill=\"var(--fg)\"/><circle cx=\"264\" cy=\"54\" r=\"3\" fill=\"var(--fg)\"/>\n<line x1=\"104\" y1=\"54\" x2=\"104\" y2=\"90\" stroke=\"var(--primary)\" stroke-width=\"1.4\"/><line x1=\"264\" y1=\"54\" x2=\"264\" y2=\"90\" stroke=\"var(--primary)\" stroke-width=\"1.4\"/><line x1=\"104\" y1=\"90\" x2=\"172\" y2=\"90\" stroke=\"var(--primary)\" stroke-width=\"1.4\"/><line x1=\"196\" y1=\"90\" x2=\"264\" y2=\"90\" stroke=\"var(--primary)\" stroke-width=\"1.4\"/>\n<circle cx=\"184\" cy=\"90\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.7\"/><text x=\"184\" y=\"94\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">V</text>\n<line x1=\"306\" y1=\"54\" x2=\"306\" y2=\"82\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><circle cx=\"306\" cy=\"94\" r=\"12\" fill=\"var(--card)\" stroke=\"var(--ok)\" stroke-width=\"1.7\"/><text x=\"306\" y=\"98\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--ok)\">A</text><line x1=\"306\" y1=\"106\" x2=\"306\" y2=\"140\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/>\n<line x1=\"68\" y1=\"54\" x2=\"68\" y2=\"140\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/>\n<line x1=\"68\" y1=\"140\" x2=\"102\" y2=\"140\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><line x1=\"102\" y1=\"128\" x2=\"102\" y2=\"152\" stroke=\"var(--primary)\" stroke-width=\"2\"/><line x1=\"112\" y1=\"133\" x2=\"112\" y2=\"147\" stroke=\"var(--fg)\" stroke-width=\"3\"/><text x=\"107\" y=\"122\" text-anchor=\"middle\" class=\"lbl\">E</text>\n<line x1=\"112\" y1=\"140\" x2=\"156\" y2=\"140\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><line x1=\"156\" y1=\"140\" x2=\"180\" y2=\"140\" stroke=\"var(--primary)\" stroke-width=\"2\"/><text x=\"168\" y=\"132\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--muted)\">S</text><line x1=\"182\" y1=\"140\" x2=\"216\" y2=\"140\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/>\n<rect x=\"216\" y=\"133\" width=\"56\" height=\"14\" fill=\"var(--card)\" stroke=\"var(--fg)\" stroke-width=\"1.6\"/><line x1=\"244\" y1=\"120\" x2=\"244\" y2=\"132\" stroke=\"var(--err)\" stroke-width=\"1.7\"/><polygon points=\"241,129 247,129 244,134\" fill=\"var(--err)\"/><line x1=\"244\" y1=\"120\" x2=\"290\" y2=\"120\" stroke=\"var(--err)\" stroke-width=\"1.7\"/><line x1=\"290\" y1=\"120\" x2=\"290\" y2=\"140\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><line x1=\"290\" y1=\"140\" x2=\"306\" y2=\"140\" stroke=\"var(--fg)\" stroke-width=\"1.7\"/><text x=\"276\" y=\"156\" text-anchor=\"end\" class=\"kl\" fill=\"var(--muted)\">Rₚ</text>\n<text x=\"18\" y=\"174\" class=\"kl\" fill=\"var(--muted)\">金属丝长 L=1.00 m，d=0.500 mm，电阻 R=5.0 Ω</text>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S044
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"40\" y1=\"60\" x2=\"170\" y2=\"60\" stroke=\"var(--muted)\" stroke-width=\"2\"/>\n<line x1=\"40\" y1=\"120\" x2=\"170\" y2=\"120\" stroke=\"var(--muted)\" stroke-width=\"2\"/>\n<text x=\"44\" y=\"52\" class=\"lbl\">U₁</text>\n<line x1=\"180\" y1=\"52\" x2=\"300\" y2=\"52\" stroke=\"var(--primary)\" stroke-width=\"2.4\"/>\n<line x1=\"180\" y1=\"128\" x2=\"300\" y2=\"128\" stroke=\"var(--primary)\" stroke-width=\"2.4\"/>\n<text x=\"186\" y=\"44\" class=\"lbl\">+</text><text x=\"186\" y=\"144\" class=\"lbl\">−</text>\n<text x=\"204\" y=\"78\" class=\"lbl\">U₂</text>\n<path d=\"M50 90 L180 90 Q240 90 268 74\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2\"/>\n<circle cx=\"50\" cy=\"90\" r=\"4\" fill=\"var(--accent)\"/>\n<text x=\"118\" y=\"82\" class=\"kl\" fill=\"var(--accent)\">电子束</text>\n<text x=\"240\" y=\"102\" class=\"lbl\">d</text>\n<text x=\"24\" y=\"170\" class=\"kl\" fill=\"var(--muted)\">电子经 U₁ 加速后沿中线射入偏转电场，板长 L，板间距 d</text>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 185\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"58\" y1=\"42\" x2=\"58\" y2=\"132\" stroke=\"var(--muted)\" stroke-width=\"2.6\"/>\n<line x1=\"126\" y1=\"42\" x2=\"126\" y2=\"80\" stroke=\"var(--muted)\" stroke-width=\"2.6\"/><line x1=\"126\" y1=\"94\" x2=\"126\" y2=\"132\" stroke=\"var(--muted)\" stroke-width=\"2.6\"/>\n<text x=\"92\" y=\"34\" text-anchor=\"middle\" class=\"lbl\">加速电场 U₁</text>\n<line x1=\"158\" y1=\"46\" x2=\"294\" y2=\"46\" stroke=\"var(--primary)\" stroke-width=\"2.6\"/><text x=\"164\" y=\"38\" class=\"lbl\">+</text><text x=\"298\" y=\"50\" class=\"lbl\">L</text>\n<line x1=\"158\" y1=\"128\" x2=\"294\" y2=\"128\" stroke=\"var(--primary)\" stroke-width=\"2.6\"/><text x=\"164\" y=\"144\" class=\"lbl\">−</text>\n<text x=\"224\" y=\"38\" text-anchor=\"middle\" class=\"lbl\">偏转电场 U₂</text>\n<line x1=\"60\" y1=\"87\" x2=\"298\" y2=\"87\" stroke=\"var(--muted)\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/>\n<path d=\"M58 87 L158 87 Q226 87 294 60\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2.2\"/>\n<circle cx=\"58\" cy=\"87\" r=\"4\" fill=\"var(--accent)\"/><text x=\"94\" y=\"79\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--accent)\">电子</text>\n<line x1=\"306\" y1=\"46\" x2=\"306\" y2=\"128\" stroke=\"var(--err)\" stroke-width=\"1.2\" marker-start=\"url(#m44a)\" marker-end=\"url(#m44a)\"/><text x=\"316\" y=\"92\" class=\"lbl\">d</text>\n<text x=\"18\" y=\"174\" class=\"kl\" fill=\"var(--muted)\">经 U₁ 加速后沿中线垂直射入 U₂，板长 L，板距 d</text>\n<defs><marker id=\"m44a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#e05252\"/></marker></defs>\n</svg>"
+@@@ END
+
+@@@ RULE v41-simq-fix-S045
+@@@ FROM
+"<svg class=\"kpfig\" viewBox=\"0 0 360 175\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"50\" y1=\"60\" x2=\"300\" y2=\"60\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<line x1=\"50\" y1=\"126\" x2=\"300\" y2=\"126\" stroke=\"var(--muted)\" stroke-width=\"1.6\"/>\n<rect x=\"176\" y=\"72\" width=\"18\" height=\"42\" fill=\"var(--warn)\" stroke=\"var(--fg)\" stroke-width=\"1\"/>\n<line x1=\"176\" y1=\"60\" x2=\"194\" y2=\"60\" stroke=\"var(--warn)\" stroke-width=\"4\"/>\n<line x1=\"180\" y1=\"93\" x2=\"238\" y2=\"93\" stroke=\"var(--ok)\" stroke-width=\"2\" marker-end=\"url(#m45a)\"/>\n<text x=\"198\" y=\"85\" class=\"kl\" fill=\"var(--ok)\">v</text>\n<rect x=\"70\" y=\"102\" width=\"30\" height=\"16\" fill=\"none\" stroke=\"var(--primary)\" stroke-width=\"1.6\"/>\n<text x=\"74\" y=\"114\" class=\"kl\" fill=\"var(--primary)\">R</text>\n<line x1=\"85\" y1=\"102\" x2=\"85\" y2=\"60\" stroke=\"var(--muted)\" stroke-width=\"1.4\"/>\n<line x1=\"85\" y1=\"118\" x2=\"85\" y2=\"126\" stroke=\"var(--muted)\" stroke-width=\"1.4\"/>\n<text x=\"24\" y=\"170\" class=\"kl\" fill=\"var(--muted)\">m=0.2 kg，L=0.5 m，R=0.5 Ω，B=0.4 T，v=2 m/s</text>\n<defs><marker id=\"m45a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#2f9e44\"/></marker></defs>\n</svg>"
+@@@ TO
+"<svg class=\"kpfig\" viewBox=\"0 0 360 185\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"题目配图\">\n<line x1=\"70\" y1=\"54\" x2=\"310\" y2=\"54\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<line x1=\"70\" y1=\"130\" x2=\"310\" y2=\"130\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<line x1=\"70\" y1=\"54\" x2=\"70\" y2=\"74\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<rect x=\"61\" y=\"74\" width=\"18\" height=\"36\" fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.8\"/><text x=\"70\" y=\"96\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">R</text>\n<line x1=\"70\" y1=\"110\" x2=\"70\" y2=\"130\" stroke=\"var(--fg)\" stroke-width=\"2\"/>\n<g fill=\"var(--muted)\" font-size=\"13\"><text x=\"108\" y=\"76\">×     ×     ×     ×</text><text x=\"108\" y=\"118\">×     ×     ×     ×</text></g>\n<rect x=\"190\" y=\"50\" width=\"10\" height=\"84\" rx=\"2\" fill=\"var(--warn)\" stroke=\"var(--fg)\" stroke-width=\"1.2\"/>\n<line x1=\"200\" y1=\"92\" x2=\"262\" y2=\"92\" stroke=\"var(--ok)\" stroke-width=\"2.2\" marker-end=\"url(#m45a)\"/><text x=\"230\" y=\"83\" class=\"kl\" fill=\"var(--ok)\">v=2 m/s</text>\n<text x=\"24\" y=\"172\" class=\"kl\" fill=\"var(--muted)\">m=0.2 kg，L=0.5 m，R=0.5 Ω，B=0.4 T</text>\n<defs><marker id=\"m45a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L6 3 L0 6 z\" fill=\"#2f9e44\"/></marker></defs>\n</svg>"
+@@@ END
+
+@@@ RULE v41-anim-circuit-fix
+@@@ FROM
+MODELS.circuit={
+    dur:function(c){return 3.0;},
+    draw:function(c){
+      var h='';
+      if(c.mode==="meter"){
+        h+='<line x1="60" y1="90" x2="150" y2="90" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<line x1="190" y1="90" x2="300" y2="90" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<circle cx="170" cy="90" r="20" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/>';
+        h+='<text x="164" y="96" class="kl" fill="var(--primary)">G</text>';
+        h+='<rect x="210" y="74" width="56" height="32" rx="4" fill="var(--card)" stroke="var(--muted)" stroke-width="2"/>';
+        h+='<text x="222" y="96" class="kl" fill="var(--muted)">R=? </text>';
+        h+='<path d="M60 130 q18 -10 36 0" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#ar-y)"/>';
+        h+='<text x="60" y="150" class="kl" fill="var(--muted)">通满偏电流 Ig 时，表头电压 Ug=IgRg</text>';
+        h+='<text x="60" y="172" class="kl" fill="var(--fg)">串联分压：R = U/Ig − Rg</text>';
+        h+='<text x="60" y="196" class="kl" fill="var(--primary)">R = 3/0.001 − 100 = 2900 Ω</text>';
+        return h;
+      }
+      if(c.mode==="fault"){
+        h+='<rect x="70" y="66" width="230" height="100" fill="none" stroke="var(--muted)" stroke-width="1.6"/>';
+        h+='<circle cx="130" cy="66" r="12" fill="var(--card)" stroke="var(--err)" stroke-width="2"/><text x="125" y="71" class="kl" fill="var(--err)">L1</text>';
+        h+='<circle data-k="l2" cx="210" cy="66" r="12" fill="var(--card)" stroke="var(--err)" stroke-width="2"/><text x="205" y="71" class="kl" fill="var(--err)">L2</text>';
+        h+='<line data-k="cut" x1="204" y1="56" x2="216" y2="76" stroke="var(--err)" stroke-width="2.4"/>';
+        h+='<line x1="70" y1="118" x2="52" y2="118" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<line x1="52" y1="108" x2="52" y2="128" stroke="var(--primary)" stroke-width="2.6"/>';
+        h+='<line x1="42" y1="113" x2="42" y2="123" stroke="var(--muted)" stroke-width="2.2"/>';
+        h+='<line x1="42" y1="118" x2="26" y2="118" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<line x1="26" y1="118" x2="26" y2="66" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<circle cx="210" cy="142" r="16" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="205" y="147" class="kl" fill="var(--primary)">V</text>';
+        h+='<line x1="210" y1="126" x2="210" y2="66" stroke="var(--primary)" stroke-width="1.4" stroke-dasharray="4 3"/>';
+        h+='<line x1="210" y1="158" x2="210" y2="166" stroke="var(--primary)" stroke-width="1.4"/>';
+        h+='<text x="232" y="147" class="kl" fill="var(--fg)">电压表跨 L2，有明显示数</text>';
+        h+='<text x="60" y="192" class="kl" fill="var(--err)">→ L2 断路：电压表串入回路，测得接近电源电压</text>';
+        return h;
+      }
+      h+='<rect x="70" y="70" width="220" height="100" fill="none" stroke="var(--muted)" stroke-width="1.6"/>';
+      h+='<rect x="140" y="62" width="52" height="16" rx="3" fill="var(--card)" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<text x="152" y="74" class="kl" fill="var(--muted)">R₁</text>';
+      h+='<line x1="70" y1="106" x2="55" y2="106" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<line x1="55" y1="96" x2="55" y2="116" stroke="var(--primary)" stroke-width="2.8"/>';
+      h+='<line x1="44" y1="101" x2="44" y2="111" stroke="var(--muted)" stroke-width="2.4"/>';
+      h+='<text x="34" y="132" class="kl" fill="var(--muted)">E,r</text>';
+      h+='<rect x="284" y="96" width="16" height="50" rx="3" fill="var(--card)" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<text x="302" y="120" class="kl" fill="var(--muted)">R₂</text>';
+      h+='<polygon data-k="slide" points="0,0" fill="var(--err)"/>';
+      h+='<circle cx="180" cy="170" r="13" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="175" y="175" class="kl" fill="var(--primary)">A</text>';
+      h+='<circle cx="332" cy="120" r="15" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="327" y="125" class="kl" fill="var(--primary)">V</text>';
+      h+='<line x1="300" y1="104" x2="332" y2="105" stroke="var(--primary)" stroke-width="1.2"/>';
+      h+='<line x1="300" y1="138" x2="332" y2="135" stroke="var(--primary)" stroke-width="1.2"/>';
+      h+='<text data-k="ii" x="86" y="196" class="kl" fill="var(--fg)">I = 0.00 A</text>';
+      h+='<text data-k="uu" x="220" y="196" class="kl" fill="var(--fg)">U₂ = 0.00 V</text>';
+      h+='<text x="86" y="214" class="kl" fill="var(--muted)">滑片右移：R₂↑ → I↓ → U₂↑</text>';
+      return h;
+    },
+    step:function(t,c){
+      if(c.mode!=="dyn") return {t:t};
+      var u=0.15+t/3.0*0.7;
+      var R2=0.5+7.5*u;
+      var I=c.E/(c.r+c.R1+R2);
+      var U2=I*R2;
+      return {t:t,u:u,R2:R2,I:I,U2:U2,P:c.E*I};
+    },
+    pose:function(s,c,set){
+      if(c.mode!=="dyn") return;
+      var y=98+s.u*46;
+      set("slide",{points:(278)+","+y+" "+(272)+","+(y-5)+" "+(272)+","+(y+5)});
+      set("ii",{});
+      var ii=document.querySelector("[data-k='ii']"),uu=document.querySelector("[data-k='uu']");
+      if(ii) ii.textContent="I = "+s.I.toFixed(2)+" A";
+      if(uu) uu.textContent="U₂ = "+s.U2.toFixed(2)+" V";
+    },
+    read:function(s,c){
+      if(c.mode==="meter") return [["满偏电流","1 mA"],["表头内阻","100 Ω"],["量程","3 V"],["串联电阻","2900 Ω"]];
+      if(c.mode==="fault") return [["故障","L2 断路"],["电压表","有示数"],["电流","几乎为零"],["结论","电压表内阻很大"]];
+      return [["R₂",s.R2.toFixed(1)+" Ω"],["电流 I",s.I.toFixed(2)+" A"],["电压 U₂",s.U2.toFixed(2)+" V"],["总功率",s.P.toFixed(1)+" W"]];
+    }
+  };
+
+  
+@@@ TO
+MODELS.circuit={
+    dur:function(c){return 3.0;},
+    draw:function(c){
+      var h='';
+      if(c.mode==="meter"){
+        h+='<line x1="48" y1="88" x2="112" y2="88" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<circle cx="136" cy="88" r="22" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/>';
+        h+='<text x="136" y="94" text-anchor="middle" class="kl" fill="var(--primary)">G</text>';
+        h+='<line x1="158" y1="88" x2="206" y2="88" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<rect x="206" y="74" width="60" height="28" rx="4" fill="var(--card)" stroke="var(--warn)" stroke-width="2"/>';
+        h+='<text x="236" y="93" text-anchor="middle" class="kl" fill="var(--warn)">R</text>';
+        h+='<line x1="266" y1="88" x2="314" y2="88" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<circle cx="48" cy="88" r="3.5" fill="var(--fg)"/><circle cx="314" cy="88" r="3.5" fill="var(--fg)"/>';
+        h+='<path d="M60 130 q18 -10 36 0" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#ar-y)"/>';
+        h+='<text x="60" y="150" class="kl" fill="var(--muted)">通满偏电流 Ig 时，表头电压 Ug=IgRg</text>';
+        h+='<text x="60" y="172" class="kl" fill="var(--fg)">串联分压：R = U/Ig − Rg</text>';
+        h+='<text x="60" y="196" class="kl" fill="var(--primary)">R = 3/0.001 − 100 = 2900 Ω</text>';
+        return h;
+      }
+      if(c.mode==="fault"){
+        h+='<line x1="66" y1="62" x2="110" y2="62" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<circle cx="124" cy="62" r="14" fill="var(--card)" stroke="var(--err)" stroke-width="2"/><text x="124" y="67" text-anchor="middle" class="kl" fill="var(--err)">L1</text>';
+        h+='<line x1="138" y1="62" x2="212" y2="62" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<circle data-k="l2" cx="226" cy="62" r="14" fill="var(--card)" stroke="var(--err)" stroke-width="2"/><text x="226" y="67" text-anchor="middle" class="kl" fill="var(--err)">L2</text>';
+        h+='<line data-k="cut" x1="218" y1="50" x2="234" y2="74" stroke="var(--err)" stroke-width="2.4"/>';
+        h+='<line x1="240" y1="62" x2="298" y2="62" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<line x1="298" y1="62" x2="298" y2="160" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<line x1="66" y1="160" x2="298" y2="160" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<line x1="66" y1="62" x2="66" y2="100" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<line x1="52" y1="100" x2="80" y2="100" stroke="var(--primary)" stroke-width="2.6"/><line x1="58" y1="112" x2="74" y2="112" stroke="var(--fg)" stroke-width="3.2"/>';
+        h+='<line x1="66" y1="112" x2="66" y2="160" stroke="var(--muted)" stroke-width="1.8"/>';
+        h+='<circle cx="182" cy="62" r="3" fill="var(--fg)"/><circle cx="270" cy="62" r="3" fill="var(--fg)"/>';
+        h+='<line x1="182" y1="62" x2="182" y2="114" stroke="var(--primary)" stroke-width="1.6"/>';
+        h+='<line x1="270" y1="62" x2="270" y2="114" stroke="var(--primary)" stroke-width="1.6"/>';
+        h+='<line x1="182" y1="114" x2="210" y2="114" stroke="var(--primary)" stroke-width="1.6"/>';
+        h+='<line x1="242" y1="114" x2="270" y2="114" stroke="var(--primary)" stroke-width="1.6"/>';
+        h+='<circle cx="226" cy="114" r="16" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="226" y="119" text-anchor="middle" class="kl" fill="var(--primary)">V</text>';
+        h+='<text x="16" y="192" class="kl" fill="var(--err)">→ L2 断路：电压表经 L1 串入，示数近电源电压</text>';
+        return h;
+      }
+      h+='<line x1="68" y1="64" x2="132" y2="64" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<rect x="132" y="56" width="52" height="16" rx="2" fill="var(--card)" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<text x="158" y="68" text-anchor="middle" class="kl" fill="var(--muted)">R₁</text>';
+      h+='<line x1="184" y1="64" x2="276" y2="64" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<line x1="276" y1="64" x2="276" y2="88" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<rect x="268" y="88" width="16" height="50" rx="2" fill="var(--card)" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<text x="291" y="96" class="kl" fill="var(--muted)">R₂</text>';
+      h+='<line data-k="slideWire" x1="254" y1="112" x2="254" y2="168" stroke="var(--err)" stroke-width="1.8"/>';
+      h+='<polygon data-k="slide" points="0,0" fill="var(--err)"/>';
+      h+='<line x1="68" y1="168" x2="166" y2="168" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<circle cx="180" cy="168" r="14" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="180" y="173" text-anchor="middle" class="kl" fill="var(--primary)">A</text>';
+      h+='<line x1="194" y1="168" x2="256" y2="168" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<line x1="68" y1="64" x2="68" y2="104" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<line x1="54" y1="104" x2="82" y2="104" stroke="var(--primary)" stroke-width="2.6"/><line x1="60" y1="114" x2="76" y2="114" stroke="var(--fg)" stroke-width="3.2"/>';
+      h+='<line x1="68" y1="114" x2="68" y2="168" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<text x="48" y="116" text-anchor="end" class="kl" fill="var(--muted)">E,r</text>';
+      h+='<circle cx="276" cy="76" r="2.8" fill="var(--fg)"/><circle cx="254" cy="154" r="2.8" fill="var(--fg)"/>';
+      h+='<line x1="276" y1="76" x2="322" y2="76" stroke="var(--primary)" stroke-width="1.4"/><line x1="322" y1="76" x2="322" y2="99" stroke="var(--primary)" stroke-width="1.4"/>';
+      h+='<circle cx="322" cy="114" r="15" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="322" y="119" text-anchor="middle" class="kl" fill="var(--primary)">V</text>';
+      h+='<line x1="322" y1="129" x2="322" y2="154" stroke="var(--primary)" stroke-width="1.4"/><line x1="322" y1="154" x2="254" y2="154" stroke="var(--primary)" stroke-width="1.4"/>';
+      h+='<text data-k="ii" x="68" y="198" class="kl" fill="var(--fg)">I = 0.00 A</text>';
+      h+='<text data-k="uu" x="210" y="198" class="kl" fill="var(--fg)">U₂ = 0.00 V</text>';
+      h+='<text x="68" y="216" class="kl" fill="var(--muted)">滑片下移：R₂↑ → I↓ → U₂↑</text>';
+      return h;
+    },
+    step:function(t,c){
+      if(c.mode!=="dyn") return {t:t};
+      var u=0.15+t/3.0*0.7;
+      var R2=0.5+7.5*u;
+      var I=c.E/(c.r+c.R1+R2);
+      var U2=I*R2;
+      return {t:t,u:u,R2:R2,I:I,U2:U2,P:c.E*I};
+    },
+    pose:function(s,c,set){
+      if(c.mode!=="dyn") return;
+      var y=90+s.u*46;
+      set("slideWire",{x1:254,y1:y.toFixed(1),x2:254,y2:168});
+      set("slide",{points:(267)+","+y+" "+(259)+","+(y-5)+" "+(259)+","+(y+5)});
+      var ii=document.querySelector("[data-k='ii']"),uu=document.querySelector("[data-k='uu']");
+      if(ii) ii.textContent="I = "+s.I.toFixed(2)+" A";
+      if(uu) uu.textContent="U₂ = "+s.U2.toFixed(2)+" V";
+    },
+    read:function(s,c){
+      if(c.mode==="meter") return [["满偏电流","1 mA"],["表头内阻","100 Ω"],["量程","3 V"],["串联电阻","2900 Ω"]];
+      if(c.mode==="fault") return [["故障","L2 断路"],["电压表","有示数"],["电流","几乎为零"],["结论","电压表内阻很大"]];
+      return [["R₂",s.R2.toFixed(1)+" Ω"],["电流 I",s.I.toFixed(2)+" A"],["电压 U₂",s.U2.toFixed(2)+" V"],["总功率",s.P.toFixed(1)+" W"]];
+    }
+  };
+
+  
+@@@ END
+
+@@@ RULE v41-anim-transformer-transmission-fix
+@@@ FROM
+MODELS.transformer={
+    dur:function(c){return 3.0;},
+    draw:function(c){
+      var h='';
+      h+='<rect x="140" y="60" width="80" height="110" fill="none" stroke="var(--muted)" stroke-width="2"/>';
+      h+='<rect x="146" y="66" width="68" height="98" fill="none" stroke="var(--muted)" stroke-width="1" opacity=".5"/>';
+      for(var i=0;i<6;i++){h+='<path d="M132 '+(72+i*15)+' q10 7 0 14" fill="none" stroke="var(--primary)" stroke-width="2"/>';}
+      for(var j=0;j<2;j++){h+='<path d="M228 '+(96+j*22)+' q10 10 0 20" fill="none" stroke="var(--err)" stroke-width="2.2"/>';}
+      h+='<line x1="120" y1="80" x2="120" y2="150" stroke="var(--err)" stroke-width="1.6" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="0" to="-20" dur="1s" repeatCount="indefinite"/></line>';
+      h+='<text x="104" y="128" class="kl" fill="var(--primary)">n₁=10</text>';
+      h+='<text x="236" y="150" class="kl" fill="var(--err)">n₂=1</text>';
+      h+='<text x="26" y="30" class="kl" fill="var(--muted)">理想变压器：U₁/U₂ = n₁/n₂，P 不变</text>';
+      h+='<text x="26" y="200" class="kl" fill="var(--fg)">220 V → 22 V；I₂=1 A → I₁=0.1 A</text>';
+      h+='<text x="26" y="222" class="kl" fill="var(--primary)">P = 22 W</text>';
+      return h;
+    },
+    step:function(t,c){return {t:t};},
+    pose:function(s,c,set){},
+    read:function(s,c){return [["U₁","220 V"],["U₂","22 V"],["I₁","0.1 A"],["输入功率","22 W"]];}
+  };
+
+  /* ---------- 30. 远距离输电 ---------- */
+  MODELS.transmission={
+    dur:function(c){return 3.0;},
+    draw:function(c){
+      var h='';
+      var xs=[50,130,230,310];
+      var labels=["发电机","升压","输电线 R","降压"];
+      for(var i=0;i<4;i++){
+        h+='<rect x="'+(xs[i]-30)+'" y="88" width="60" height="38" rx="6" fill="var(--card)" stroke="var(--muted)" stroke-width="1.6"/>';
+        h+='<text x="'+(xs[i]-26)+'" y="112" class="kl" fill="var(--muted)">'+labels[i]+'</text>';
+        if(i<3) h+='<line x1="'+(xs[i]+30)+'" y1="107" x2="'+(xs[i+1]-30)+'" y2="107" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ar-g)"/>';
+      }
+      h+='<line x1="158" y1="120" x2="202" y2="120" stroke="var(--err)" stroke-width="1.8" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="0" to="-20" dur="0.9s" repeatCount="indefinite"/></line>';
+      h+='<text x="196" y="82" class="kl" fill="var(--err)">I线</text>';
+      h+='<text x="26" y="30" class="kl" fill="var(--muted)">输送功率不变，电压升高 10 倍</text>';
+      h+='<text x="26" y="164" class="kl" fill="var(--fg)">P损 = I²R，I 变为 1/10 → P损 变为 1/100</text>';
+      h+='<text x="26" y="190" class="kl" fill="var(--primary)">U 升 10 倍 → 线损降至 1%</text>';
+      return h;
+    },
+    step:function(t,c){return {t:t};},
+    pose:function(s,c,set){},
+    read:function(s,c){return [["输电电压","10 U"],["线路电流","I/10"],["线损功率","P/100"],["结论","高压输电省电"]];}
+  };
+
+  
+@@@ TO
+MODELS.transformer={
+    dur:function(c){return 3.0;},
+    draw:function(c){
+      var h='';
+      h+='<circle cx="62" cy="112" r="14" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><path d="M54 112 q4 -6 8 0 q4 6 8 0" fill="none" stroke="var(--primary)" stroke-width="1.8"/>';
+      h+='<line x1="62" y1="98" x2="62" y2="70" stroke="var(--muted)" stroke-width="1.8"/><line x1="62" y1="70" x2="146" y2="70" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<line x1="62" y1="126" x2="62" y2="154" stroke="var(--muted)" stroke-width="1.8"/><line x1="62" y1="154" x2="146" y2="154" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<path d="M146 70 q-10 7 0 14 q-10 7 0 14 q-10 7 0 14 q-10 7 0 14 q-10 7 0 14 q-10 7 0 14" fill="none" stroke="var(--primary)" stroke-width="2.2"/>';
+      h+='<line x1="172" y1="62" x2="172" y2="162" stroke="var(--muted)" stroke-width="2.4"/><line x1="182" y1="62" x2="182" y2="162" stroke="var(--muted)" stroke-width="2.4"/>';
+      h+='<path d="M208 70 q10 21 0 42 q10 21 0 42" fill="none" stroke="var(--err)" stroke-width="2.2"/>';
+      h+='<line x1="208" y1="70" x2="296" y2="70" stroke="var(--muted)" stroke-width="1.8"/><line x1="208" y1="154" x2="296" y2="154" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<line x1="296" y1="70" x2="296" y2="92" stroke="var(--muted)" stroke-width="1.8"/><rect x="288" y="92" width="16" height="40" fill="var(--card)" stroke="var(--err)" stroke-width="1.8"/><text x="310" y="116" class="kl" fill="var(--err)">R</text><line x1="296" y1="132" x2="296" y2="154" stroke="var(--muted)" stroke-width="1.8"/>';
+      h+='<text x="108" y="116" text-anchor="middle" class="kl" fill="var(--primary)">n₁=10</text><text x="242" y="116" text-anchor="middle" class="kl" fill="var(--err)">n₂=1</text>';
+      h+='<text x="26" y="30" class="kl" fill="var(--muted)">理想变压器：U₁/U₂ = n₁/n₂，P 不变</text>';
+      h+='<text x="26" y="200" class="kl" fill="var(--fg)">220 V → 22 V；I₂=1 A → I₁=0.1 A</text>';
+      h+='<text x="26" y="222" class="kl" fill="var(--primary)">P = 22 W</text>';
+      return h;
+    },
+    step:function(t,c){return {t:t};},
+    pose:function(s,c,set){},
+    read:function(s,c){return [["U₁","220 V"],["U₂","22 V"],["I₁","0.1 A"],["输入功率","22 W"]];}
+  };
+
+  /* ---------- 30. 远距离输电 ---------- */
+  MODELS.transmission={
+    dur:function(c){return 3.0;},
+    draw:function(c){
+      var h='';
+      h+='<rect x="18" y="82" width="54" height="44" rx="5" fill="var(--card)" stroke="var(--muted)" stroke-width="1.6"/><text x="45" y="108" text-anchor="middle" class="kl" fill="var(--muted)">发电机</text>';
+      h+='<line x1="72" y1="94" x2="96" y2="94" stroke="var(--muted)" stroke-width="1.6"/><line x1="72" y1="114" x2="96" y2="114" stroke="var(--muted)" stroke-width="1.6"/>';
+      h+='<rect x="96" y="78" width="52" height="52" rx="5" fill="var(--card)" stroke="var(--primary)" stroke-width="1.6"/><text x="122" y="108" text-anchor="middle" class="kl" fill="var(--primary)">升压</text>';
+      h+='<line x1="148" y1="90" x2="180" y2="90" stroke="var(--muted)" stroke-width="1.6"/>';
+      h+='<rect x="180" y="82" width="32" height="16" fill="var(--card)" stroke="var(--err)" stroke-width="1.6"/><text x="196" y="94" text-anchor="middle" class="kl" fill="var(--err)">R</text>';
+      h+='<line x1="212" y1="90" x2="244" y2="90" stroke="var(--muted)" stroke-width="1.6"/>';
+      h+='<line x1="148" y1="118" x2="244" y2="118" stroke="var(--muted)" stroke-width="1.6"/>';
+      h+='<line x1="156" y1="128" x2="236" y2="128" stroke="var(--err)" stroke-width="1.6" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="0" to="-20" dur="0.9s" repeatCount="indefinite"/></line>';
+      h+='<text x="196" y="74" text-anchor="middle" class="kl" fill="var(--err)">I线</text>';
+      h+='<rect x="244" y="78" width="52" height="52" rx="5" fill="var(--card)" stroke="var(--ok)" stroke-width="1.6"/><text x="270" y="108" text-anchor="middle" class="kl" fill="var(--ok)">降压</text>';
+      h+='<line x1="296" y1="94" x2="316" y2="94" stroke="var(--muted)" stroke-width="1.6"/><line x1="296" y1="114" x2="316" y2="114" stroke="var(--muted)" stroke-width="1.6"/>';
+      h+='<text x="318" y="108" class="kl" fill="var(--fg)">用户</text>';
+      h+='<text x="26" y="30" class="kl" fill="var(--muted)">输送功率不变，电压升高 10 倍</text>';
+      h+='<text x="26" y="164" class="kl" fill="var(--fg)">P损 = I²R，I 变为 1/10 → P损 变为 1/100</text>';
+      h+='<text x="26" y="190" class="kl" fill="var(--primary)">U 升 10 倍 → 线损降至 1%</text>';
+      return h;
+    },
+    step:function(t,c){return {t:t};},
+    pose:function(s,c,set){},
+    read:function(s,c){return [["输电电压","10 U"],["线路电流","I/10"],["线损功率","P/100"],["结论","高压输电省电"]];}
+  };
+
+  
+@@@ END
+
+@@@ RULE v41-restore-R007-R008
+@@@ FROM
+{
+   "id": "R006",
+   "type": "single",
+   "k": [
+    "B2U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "在竖直平面内，截面为三角形的小积木悬挂在离地足够高处，一玩具枪的枪口与小积木上 P 点等高且相距为 L。当玩具子弹以水平速度 v 从枪口向 P 点射出时，小积木恰好由静止释放，子弹从射出至击中积木所用时间为 t。不计空气阻力。下列关于子弹的说法正确的是",
+   "opts": [
+    "将击中 P 点，t 大于 L/v",
+    "将击中 P 点，t 等于 L/v",
+    "将击中 P 点上方，t 大于 L/v",
+    "将击中 P 点下方，t 等于 L/v"
+   ],
+   "ans": "B",
+   "exp": "枪口与 P 点等高，子弹和小积木在竖直方向都做自由落体，相同时间内下落高度相同，所以子弹击中 P 点。水平方向子弹做匀速直线运动，t=L÷v，故选 B。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R006",
+   "type": "single",
+   "k": [
+    "B2U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "在竖直平面内，截面为三角形的小积木悬挂在离地足够高处，一玩具枪的枪口与小积木上 P 点等高且相距为 L。当玩具子弹以水平速度 v 从枪口向 P 点射出时，小积木恰好由静止释放，子弹从射出至击中积木所用时间为 t。不计空气阻力。下列关于子弹的说法正确的是",
+   "opts": [
+    "将击中 P 点，t 大于 L/v",
+    "将击中 P 点，t 等于 L/v",
+    "将击中 P 点上方，t 大于 L/v",
+    "将击中 P 点下方，t 等于 L/v"
+   ],
+   "ans": "B",
+   "exp": "枪口与 P 点等高，子弹和小积木在竖直方向都做自由落体，相同时间内下落高度相同，所以子弹击中 P 点。水平方向子弹做匀速直线运动，t=L÷v，故选 B。",
+   "real": true
+  },
+  {
+   "id": "R007",
+   "type": "single",
+   "k": [
+    "X2U1S1K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "如图所示，一个立方体空间被对角平面 MNPQ 划分成两个区域，两区域分布有磁感应强度大小相等、方向相反且与 z 轴平行的匀强磁场。一质子以某一速度从立方体左侧垂直 Oyz 平面进入磁场，并穿过两个磁场区域。下列关于质子运动轨迹在不同坐标平面的投影中，可能正确的是（　　）",
+   "opts": [
+    "如图 A 所示",
+    "如图 B 所示",
+    "如图 C 所示",
+    "如图 D 所示"
+   ],
+   "ans": "A",
+   "exp": "质子以速度 v 沿 x 轴正方向进入左侧区域，洛伦兹力与 z 轴垂直，z 方向不受力、坐标不变，C、D 错误；在左侧区域受洛伦兹力沿 y 轴正方向偏转，进入对角平面 MNPQ 右侧后磁场反向，洛伦兹力变为沿 y 轴负方向（与 v 垂直），轨迹拐向切线平缓、y 坐标仍单调增大但向上弯曲转为向下弯曲，故 A 正确、B 错误。",
+   "real": true
+  },
+  {
+   "id": "R008",
+   "type": "multi",
+   "k": [
+    "B3U1S1K2",
+    "X2U1S1K1"
+   ],
+   "d": 5,
+   "src": "2022·广东",
+   "stem": "如图所示，磁控管内局部区域分布有水平向右的匀强电场和垂直纸面向里的匀强磁场。电子从 M 点由静止释放，沿图中所示轨迹依次经过 N、P 两点。已知 M、P 在同一等势面上，下列说法正确的有（　　）",
+   "opts": [
+    "电子从 N 到 P，电场力做正功",
+    "N 点的电势高于 P 点的电势",
+    "电子从 M 到 N，洛伦兹力不做功",
+    "电子在 M 点所受的合力大于在 P 点所受的合力"
+   ],
+   "ans": "BC",
+   "exp": "电子带负电，所受电场力水平向左，从 N 到 P 电场力做负功，A 错；沿电场线方向电势降低，N 点在左侧故电势高于 P 点，B 对；洛伦兹力始终与速度垂直，不做功，C 对；M、P 在同一等势面上且 M 点初速度为零，到 P 点速度也为零，两点都只受相同大小的电场力，合力相等，D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-restore-R015
+@@@ FROM
+{
+   "id": "R014",
+   "type": "single",
+   "k": [
+    "X1U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "1932 年，查德威克用未知射线轰击氢核，发现这种射线是由质量与质子大致相等的中性粒子（即中子）组成。中子以速度 v₀ 分别碰撞静止的氢核和氮核，碰撞后氢核和氮核的速度分别为 v_H 和 v_N。设碰撞为弹性正碰，不考虑相对论效应，下列说法正确的是（　　）",
+   "opts": [
+    "碰撞后氮核的动量比氢核的小",
+    "碰撞后氮核的动能比氢核的小",
+    "v_H 大于 v₀",
+    "v_N 大于 v_H"
+   ],
+   "ans": "B",
+   "exp": "设中子质量为 m，氢核质量 m，氮核质量 14m。弹性正碰中，中子撞质量相等的氢核时把全部动量和动能传给氢核，v_H=v₀；撞氮核时 v_N=2m v₀÷(m+14m)=2v₀÷15<v₀。氢核动量 mv₀，氮核动量 14m·(2v₀÷15)=28mv₀÷15>mv₀，A 错；氢核动能 \\frac12mv₀²，氮核动能 \\frac12·14m·(\\frac{2v_0}{15})^2=\\frac{28}{225}mv_0^2<\\frac12mv_0^2，B 对；CD 错。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R014",
+   "type": "single",
+   "k": [
+    "X1U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "1932 年，查德威克用未知射线轰击氢核，发现这种射线是由质量与质子大致相等的中性粒子（即中子）组成。中子以速度 v₀ 分别碰撞静止的氢核和氮核，碰撞后氢核和氮核的速度分别为 v_H 和 v_N。设碰撞为弹性正碰，不考虑相对论效应，下列说法正确的是（　　）",
+   "opts": [
+    "碰撞后氮核的动量比氢核的小",
+    "碰撞后氮核的动能比氢核的小",
+    "v_H 大于 v₀",
+    "v_N 大于 v_H"
+   ],
+   "ans": "B",
+   "exp": "设中子质量为 m，氢核质量 m，氮核质量 14m。弹性正碰中，中子撞质量相等的氢核时把全部动量和动能传给氢核，v_H=v₀；撞氮核时 v_N=2m v₀÷(m+14m)=2v₀÷15<v₀。氢核动量 mv₀，氮核动量 14m·(2v₀÷15)=28mv₀÷15>mv₀，A 错；氢核动能 \\frac12mv₀²，氮核动能 \\frac12·14m·(\\frac{2v_0}{15})^2=\\frac{28}{225}mv_0^2<\\frac12mv_0^2，B 对；CD 错。",
+   "real": true
+  },
+  {
+   "id": "R015",
+   "type": "single",
+   "k": [
+    "X2U3S1K1",
+    "X2U3S1KY1"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "如图，理想变压器原、副线圈总匝数相同，滑动触头 P₁ 初始位置在副线圈正中间，输入端接入电压有效值恒定的交变电源。定值电阻 R₁ 的阻值为 R，滑动变阻器 R₂ 的最大阻值为 9R，滑片 P₂ 初始位置在最右端。理想电压表 V 的示数为 U，理想电流表 A 的示数为 I。下列说法正确的是（　　）",
+   "opts": [
+    "保持 P₁ 位置不变，P₂ 向左缓慢滑动的过程中，I 减小，U 不变",
+    "保持 P₁ 位置不变，P₂ 向左缓慢滑动的过程中，R₁ 消耗的功率增大",
+    "保持 P₂ 位置不变，P₁ 向下缓慢滑动的过程中，I 减小，U 增大",
+    "保持 P₂ 位置不变，P₁ 向下缓慢滑动的过程中，R₁ 消耗的功率减小"
+   ],
+   "ans": "B",
+   "exp": "设原、副线圈匝数比 \\(k=\\frac{n_{1}}{n_{2}}\\)，副线圈电阻等效到原线圈为 \\(R_{\\text{等效}}=k^{2}R\\)。保持 P₁ 不变（k=2 不变）且 P₂ 向左滑时，R₂ 接入阻值减小，原线圈总电阻 \\(R_{\\text{总}}=R_{2}+k^{2}R\\) 减小，故原线圈电流 I 增大、副线圈电流 \\(I_{2}=kI\\) 增大，R₁ 消耗的功率增大，B 对 A 错；保持 P₂ 在最右端（\\(R_{2}=9R\\)），P₁ 向下滑时 k 增大、\\(R_{\\text{等效}}\\) 从 4R 增大并可能超过 9R，原线圈电流 I 减小且 \\(U=IR_{2}\\) 减小，R₁ 功率先增大后减小，C、D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R003
+@@@ FROM
+{
+   "id": "R003",
+   "type": "single",
+   "k": [
+    "B1U1S2K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "滑雪道由斜坡段 MN、水平段 NP 和空中飞行段组成。可视为质点的运动员从斜坡上的 M 点由静止自由滑下，经过水平 NP 段后飞入空中，在 Q 点落地。不计运动员经过 N 点的机械能损失，不计摩擦力和空气阻力。下列能表示该过程运动员速度大小 v 或加速度大小 a 随时间 t 变化的图像是",
+   "opts": [
+    "斜坡段匀加速，水平段匀速，平抛段速度随时间线性增大",
+    "斜坡段匀加速，水平段匀速，平抛段速度保持不变",
+    "斜坡段匀加速，水平段匀速，平抛段速度随时间非线性增大",
+    "斜坡段匀加速，水平段匀减速，平抛段速度随时间非线性增大"
+   ],
+   "ans": "C",
+   "exp": "设斜坡倾角为 \\theta。MN 段由牛顿第二定律 a₁=g\\sin\\theta，匀加速；NP 段匀速，a₂=0；从 P 点飞出后做平抛，a₃=g，速度大小 v=\\sqrt{v_{0}^{2}+(gt)^{2}} 随时间非线性增大，故 v-t 图像在平抛段为曲线，C 正确。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R003",
+   "type": "single",
+   "k": [
+    "B1U1S2K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "如图是滑雪道的示意图。可视为质点的运动员从斜坡上的 M 点由静止自由滑下，经过水平 NP 段后飞入空中，在 Q 点落地。不计运动员经过 N 点的机械能损失，不计摩擦力和空气阻力。下列能表示该过程运动员速度大小 v 或加速度大小 a 随时间 t 变化的图像是",
+   "opts": [
+    "如图 A 所示",
+    "如图 B 所示",
+    "如图 C 所示",
+    "如图 D 所示"
+   ],
+   "ans": "C",
+   "exp": "设斜坡倾角为 θ。在斜坡 MN 段受恒力做匀加速直线运动，加速度大小 a₁=gsinθ；在水平 NP 段匀速，加速度 a₂=0；飞出 P 点做平抛运动，加速度大小恒为 g（且 g>gsinθ）。因平抛段速度大小 \\(v=\\sqrt{v_{0}^{2}+(gt)^{2}}\\) 为向上弯曲的曲线而非折线，故 v-t 图像 A、B 错；结合 g>gsinθ，C 对 D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R022
+@@@ FROM
+{
+   "id": "R022",
+   "type": "single",
+   "k": [
+    "B1U2S2K2",
+    "B1U1S2K2"
+   ],
+   "d": 4,
+   "src": "2023·广东",
+   "stem": "铯原子喷泉钟是定标「秒」的装置。在喷泉钟的真空系统中，可视为质点的铯原子团在激光的推动下获得一定的初速度。随后激光关闭，铯原子团仅在重力作用下做竖直上抛运动，到达最高点后再做一段自由落体运动。取竖直向上为正方向。下列可能表示激光关闭后铯原子团速度 v 或加速度 a 随时间 t 变化的图像是",
+   "opts": [
+    "v-t 图线是斜率逐渐减小的曲线",
+    "v-t 图线是斜率逐渐增大的曲线",
+    "a-t 图线是位于时间轴上方的水平线",
+    "a-t 图线是位于时间轴下方的水平线"
+   ],
+   "ans": "D",
+   "exp": "激光关闭后铯原子团只受重力，加速度恒为 -g、方向竖直向下，故 a-t 图像是位于时间轴下方的水平线，D 对、C 错；v-t 图像应为斜率为 -g 的倾斜直线，A、B 均错。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R022",
+   "type": "single",
+   "k": [
+    "B1U2S2K2",
+    "B1U1S2K2"
+   ],
+   "d": 4,
+   "src": "2023·广东",
+   "stem": "铯原子喷泉钟是定标「秒」的装置。在喷泉钟的真空系统中，可视为质点的铯原子团在激光的推动下获得一定的初速度。随后激光关闭，铯原子团仅在重力作用下做竖直上抛运动，到达最高点后再做一段自由落体运动。取竖直向上为正方向。下列可能表示激光关闭后铯原子团速度 v 或加速度 a 随时间 t 变化的图像是",
+   "opts": [
+    "如图 A 所示",
+    "如图 B 所示",
+    "如图 C 所示",
+    "如图 D 所示"
+   ],
+   "ans": "D",
+   "exp": "取竖直向上为正方向，激光关闭后铯原子团仅受重力，加速度恒为 −g，即 a-t 图像是位于时间轴下方的水平直线，故 D 正确、C 错误；速度随时间均匀变化，v-t 图像应为斜率为负的连续直线，故 A、B 错误。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R103
+@@@ FROM
+{
+   "id": "R103",
+   "type": "experiment",
+   "k": [
+    "X1U4S1K1"
+   ],
+   "d": 5,
+   "src": "2023·广东",
+   "stem": "某同学用激光笔和透明长方体玻璃砖测量玻璃的折射率。激光从玻璃砖上 O 点水平入射，到达面上 A 点后反射到 B 点射出。移走玻璃砖后，作 AO 连线的延长线与界面交于 C 点。用刻度尺测得 d₁=2.25 cm、d₂=1.51 cm。写出玻璃砖折射率表达式并计算折射率（保留 3 位有效数字）；为减小相对误差，激光在 O 点入射时应尽量使入射角____。",
+   "opts": [],
+   "ans": "入射角尽量小",
+   "exp": "设 OA=d，则 MQ 与界面夹角 \\alpha 的余弦 cos\\alpha=\\frac{d}{d_{1}}，折射线 MO 与界面夹角 \\beta 的余弦 cos\\beta=\\frac{d}{d_{2}}，折射率 n=\\frac{\\sin\\beta}{\\sin\\alpha}=\\frac{d_{1}}{d_{2}}=\\frac{2.25}{1.51}≈1.49。相对误差表达式中分母为 d₁-d₂，为使差值相对更大，应使入射角尽量小一些。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R103",
+   "type": "experiment",
+   "k": [
+    "X1U4S1K1"
+   ],
+   "d": 5,
+   "src": "2023·广东",
+   "stem": "某同学用激光笔和透明长方体玻璃砖测量玻璃的折射率。激光笔发出的激光从玻璃砖上的 M 点水平入射，到达 ef 面上的 O 点后反射到 N 点射出；移走玻璃砖后作 QM 连线的延长线与 ef 面的边界交于 P 点，如图（a）所示。用刻度尺测得 PM 和 OM 的长度分别为 d₁ 和 d₂，图（b）为测 d₁ 时的刻度尺示数（d₁=2.25 cm），测得 d₂=3.40 cm。写出玻璃砖折射率表达式并计算折射率（保留 3 位有效数字）；为减小相对误差，激光在 M 点入射时应尽量使入射角____。",
+   "opts": [],
+   "ans": "n=d₂÷d₁，1.51；小一些",
+   "exp": "设 M 点到 ef 面的垂线距离为 d，则入射角 i 与折射角 r 满足 \\(\\sin i=\\frac{d}{d_{1}}\\)、\\(\\sin r=\\frac{d}{d_{2}}\\)（光路可逆与几何直角三角形关系），故玻璃折射率 \\(n=\\frac{\\sin i}{\\sin r}=\\frac{d_{2}}{d_{1}}=\\frac{3.40}{2.25}\\approx1.51\\)。由相对误差公式，使入射角尽量小一些，可使 \\(d_{1}\\)、\\(d_{2}\\) 相对更大以减小长度测量误差。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R108
+@@@ FROM
+{
+   "id": "R108",
+   "type": "calculation",
+   "k": [
+    "B3U1S2K1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "两个定值电阻 R₁、R₂，直流电源内阻不计，平行板电容器两极板水平放置，板间距离 d，板长 L，极板间存在方向水平向里的匀强磁场。质量为 m、带电量为 q 的小球以初速度 v₀ 沿水平方向从下板左侧边缘 A 点进入电容器，做匀速圆周运动，恰从上板右侧边缘离开电容器。小球未与极板碰撞，重力加速度为 g。求：（1）直流电源的电动势 E；（2）两极板间磁场的磁感应强度 B。",
+   "opts": [],
+   "ans": "(1) E=\\frac{mgd(R_{1}+R_{2})}{qR_{2}}；(2) B=\\frac{mv_{0}^{2}}{qd}\\cdot\\frac{1}{v_{0}}（依几何关系确定半径）",
+   "exp": "（1）小球在复合场中做匀速圆周运动，说明电场力与重力平衡：q\\frac{U}{d}=mg，得极板间电压 U=\\frac{mgd}{q}。由电路分压关系 U=\\frac{R_{2}}{R_{1}+R_{2}}E，得 E=\\frac{mgd(R_{1}+R_{2})}{qR_{2}}。（2）小球只受洛伦兹力提供向心力，qv₀B=m\\frac{v_{0}^{2}}{R}，由几何关系（从下板左边缘到上板右边缘）确定轨道半径 R，代入得 B=\\frac{mv_{0}}{qR}。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R108",
+   "type": "calculation",
+   "k": [
+    "B3U1S2K1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "如图，两个定值电阻的阻值分别为 R₁ 和 R₂，直流电源的内阻不计，平行板电容器两极板水平放置，板间距离为 d，板长为 \\(\\sqrt{3}d\\)，极板间存在方向水平向里的匀强磁场。质量为 m、带电量为 q 的小球以初速度 v₀ 沿水平方向从电容器下板左侧边缘 A 点进入电容器，做匀速圆周运动，恰从上板右侧边缘离开电容器。小球未与极板碰撞，重力加速度为 g。求：（1）直流电源的电动势 E₀；（2）两极板间磁场的磁感应强度 B。",
+   "opts": [],
+   "ans": "（1）E₀=mgd(R₁+R₂)÷(qR₂)；（2）B=mv₀÷(2qd)",
+   "exp": "（1）小球做匀速圆周运动说明电场力与重力平衡：\\(q\\frac{U}{d}=mg\\) 得 \\(U=\\frac{mgd}{q}\\)；由电阻分压 \\(U=\\frac{R_{2}}{R_{1}+R_{2}}E_{0}\\)，解得 \\(E_{0}=\\frac{mgd(R_{1}+R_{2})}{qR_{2}}\\)。（2）由几何关系 \\(R^{2}=(R-d)^{2}+(\\sqrt{3}d)^{2}\\) 解得轨道半径 \\(R=2d\\)；洛伦兹力提供向心力 \\(qv_{0}B=m\\frac{v_{0}^{2}}{R}\\)，故 \\(B=\\frac{mv_{0}}{2qd}\\)。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R118
+@@@ FROM
+{
+ "id": "R118",
+ "type": "single",
+ "k": [
+  "B3U1S1K1",
+  "B3U1SX3K1"
+ ],
+ "d": 5,
+ "src": "2023·湖南",
+ "stem": "真空中三个点电荷固定在同一直线上，电荷量分别为 Q1、Q2、Q3，P 点和三个点电荷的连线与点电荷所在直线的夹角分别为 90°、60° 和 30°。若 P 点处的电场强度为零，q>0，则三个点电荷的电荷量可能为",
+ "opts": [
+  "Q1=q，Q2=q，Q3=q",
+  "Q1=-q，Q2=-q，Q3=-4q",
+  "Q1=-q，Q2=q，Q3=-q",
+  "Q1=q，Q2=-q，Q3=4q"
+ ],
+ "ans": "D",
+ "exp": "P 点场强为零，要求三个电荷在 P 点产生的场强矢量和为零。若三者同号，场强方向不可能两两抵消，A、B 错；由几何关系，Q1 与 Q3 在 P 点的场强夹角为 120°，二者合力与 Q2 在 P 点的场强等大反向，故 Q1、Q3 同号而 Q2 反号，且电荷量满足 |Q1|:|Q2|:|Q3|=1:1:4。只有 D 同时满足电性关系与比例关系，故选 D。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R118",
+   "type": "single",
+   "k": [
+    "B3U1S1K1",
+    "B3U1SX3K1"
+   ],
+   "d": 5,
+   "src": "2023·湖南",
+   "stem": "如图，真空中三个点电荷固定在同一直线上，电荷量分别为 Q₁、Q₂、Q₃，P 点和三个点电荷的连线与点电荷所在直线的夹角分别为 90°、60° 和 30°。若 P 点处的电场强度为零，q>0，则三个点电荷的电荷量可能为",
+   "opts": [
+    "Q₁=q，Q₂=q，Q₃=q",
+    "Q₁=−q，Q₂=−q，Q₃=−4q",
+    "Q₁=−q，Q₂=q，Q₃=−q",
+    "Q₁=q，Q₂=−\\(\\frac{4\\sqrt{3}}{3}\\)q，Q₃=4q"
+   ],
+   "ans": "D",
+   "exp": "P 点场强为零要求三电荷产生场强的矢量和为零。由直角三角形几何关系，P 到 Q₁、Q₂、Q₃ 距离之比为 \\(1:\\frac{2\\sqrt{3}}{3}:2\\)。若 Q₁=q、Q₃=4q，则 \\(E_{1}=E_{3}\\) 且夹角为 60°，二者合力大小为 \\(\\sqrt{3}E_{1}\\) 恰好沿 Q₂→P 方向；由 Q₂ 提供等大反向场强需满足 \\(Q_{2}=-\\frac{4\\sqrt{3}}{3}q\\)，故选 D。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R025
+@@@ FROM
+{
+   "id": "R025",
+   "type": "multi",
+   "k": [
+    "B2U4S2K1",
+    "B2U2SX2KD1"
+   ],
+   "d": 6,
+   "src": "2023·广东",
+   "stem": "人们用滑道从高处向低处运送货物。可看作质点的货物从圆弧滑道顶端 A 点静止释放，沿滑道运动到圆弧末端 B 点时速度大小为 6 m/s。已知货物质量 m=20 kg，滑道高度 h=4 m，圆弧半径 R=4 m，且过 B 点的切线水平，重力加速度 g 取 10 m/s²。关于货物从 A 点运动到 B 点的过程，下列说法正确的有",
+   "opts": [
+    "重力做的功为 720 J",
+    "克服阻力做的功为 440 J",
+    "经过 B 点时向心加速度大小为 9 m/s²",
+    "经过 B 点时对轨道的压力大小为 380 N"
+   ],
+   "ans": "BCD",
+   "exp": "重力做功 W_G=mgh=20×10×4=800 J，A 错；由动能定理 mgh-W_f=½mv²，得 W_f=800-½×20×36=440 J，B 对；向心加速度 a=v²÷R=36÷4=9 m/s²，C 对；在 B 点由 F-mg=ma 得 F=380 N，由牛顿第三定律，货物对轨道的压力为 380 N，D 对。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R025",
+   "type": "multi",
+   "k": [
+    "B2U4S2K1",
+    "B2U2SX2KD1"
+   ],
+   "d": 6,
+   "src": "2023·广东",
+   "stem": "人们用滑道从高处向低处运送货物。可看作质点的货物从如图所示圆弧滑道顶端 P（即 A 点）静止释放，沿滑道运动到圆弧末端 Q（即 B 点）时速度大小为 6 m/s。已知货物质量 m=20 kg，滑道高度 h=4 m，圆弧半径 R=4 m，且过 B 点的切线水平，重力加速度 g 取 10 m/s²。关于货物从 A 点运动到 B 点的过程，下列说法正确的有",
+   "opts": [
+    "重力做的功为 720 J",
+    "克服阻力做的功为 440 J",
+    "经过 B 点时向心加速度大小为 9 m/s²",
+    "经过 B 点时对轨道的压力大小为 380 N"
+   ],
+   "ans": "BCD",
+   "exp": "重力做功 W_G=mgh=20×10×4=800 J，A 错；由动能定理 mgh-W_f=½mv²，得 W_f=800-½×20×36=440 J，B 对；向心加速度 a=v²÷R=36÷4=9 m/s²，C 对；在 B 点由 F-mg=ma 得 F=380 N，由牛顿第三定律，货物对轨道的压力为 380 N，D 对。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R107
+@@@ FROM
+{
+   "id": "R107",
+   "type": "calculation",
+   "k": [
+    "B1U4S1K1"
+   ],
+   "d": 5,
+   "src": "2023·广东",
+   "stem": "人们用滑道从高处向低处运送货物。可看作质点的货物从圆弧滑道顶端 A 点静止释放，沿滑道运动到圆弧末端 B 点，速度大小为 6 m/s。已知货物质量 m=20 kg，滑道高度 h=4 m，过 B 点切线水平，圆弧半径 R=4 m，g 取 10 m/s²。求：（1）货物从 A 到 B 克服阻力做的功；（2）经过 B 点时货物对轨道的压力大小。",
+   "opts": [],
+   "ans": "(1) 440 J；(2) 380 N",
+   "exp": "（1）由动能定理 mgh-W_{f}=\\frac12mv^{2}，W_{f}=20×10×4-\\frac12×20×36=800-360=440 J。（2）在 B 点由牛顿第二定律 F-mg=m\\frac{v^{2}}{R}=20×\\frac{36}{4}=180 N，故 F=200+180=380 N，由牛顿第三定律货物对轨道压力为 380 N。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R107",
+   "type": "calculation",
+   "k": [
+    "B1U4S1K1"
+   ],
+   "d": 5,
+   "src": "2023·广东",
+   "stem": "人们用滑道从高处向低处运送货物。可看作质点的货物从如图所示圆弧滑道顶端 P（即 A 点）静止释放，沿滑道运动到圆弧末端 Q（即 B 点），速度大小为 6 m/s。已知货物质量 m=20 kg，滑道高度 h=4 m，过 B 点切线水平，圆弧半径 R=4 m，g 取 10 m/s²。求：（1）货物从 A 到 B 克服阻力做的功；（2）经过 B 点时货物对轨道的压力大小。",
+   "opts": [],
+   "ans": "(1) 440 J；(2) 380 N",
+   "exp": "（1）由动能定理 mgh-W_{f}=\\frac12mv^{2}，W_{f}=20×10×4-\\frac12×20×36=800-360=440 J。（2）在 B 点由牛顿第二定律 F-mg=m\\frac{v^{2}}{R}=20×\\frac{36}{4}=180 N，故 F=200+180=380 N，由牛顿第三定律货物对轨道压力为 380 N。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R109
+@@@ FROM
+{
+   "id": "R109",
+   "type": "multi",
+   "k": [
+    "X1U4S1K1"
+   ],
+   "d": 5,
+   "src": "2023·广东",
+   "stem": "某种防窥屏由透明介质和对光完全吸收的屏障构成，屏障垂直于屏幕平行排列，可实现对像素单元可视角度的控制。透明介质折射率 n=1.5，屏障间隙 a=2 mm，发光像素单元紧贴屏下位于相邻两屏障正中间，不考虑光的衍射。下列说法正确的是（　　）",
+   "opts": [
+    "若把发光像素单元视为点光源，要求可视角度控制为 60°，则屏障高度 d 约为 1.55 mm",
+    "若屏障高度 d=2 mm 且像素宽度不可忽略，像素宽度最小约 0.35 mm 时可视角度扩为 180°",
+    "增大屏障高度可减小可视角度",
+    "减小介质折射率可增大可视角度"
+   ],
+   "ans": "ABC",
+   "exp": "由折射定律 n=\\frac{\\sin\\theta}{\\sin i}，可视角 60° 即 \\theta=30°，得介质中入射角 i 满足 \\sin i=\\frac{\\sin30°}{1.5}=\\frac13，结合几何关系 \\tan i=\\frac{\\frac{a}{2}}{d}，解得 d≈1.55 mm，A 对。可视角 180° 对应临界角，sinC=\\frac{1}{n}=\\frac23，C=30°，由几何关系得像素宽度最小约 0.35 mm，B 对。屏障越高，光线被遮挡越多，可视角越小，C 对；折射率减小则临界角增大，可视角变化需具体分析，D 不成立。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R109",
+   "type": "multi",
+   "k": [
+    "X1U4S1K1"
+   ],
+   "d": 5,
+   "src": "2023·广东",
+   "stem": "某种防窥屏由透明介质和对光完全吸收的屏障构成，屏障垂直于屏幕平行排列，可实现对像素单元可视角度的控制。透明介质折射率 n=1.5，如图所示，屏障间隙为 a=2 mm（图中间隙记为 L），发光像素单元紧贴屏下位于相邻两屏障正中间，不考虑光的衍射。下列说法正确的是（　　）",
+   "opts": [
+    "若把发光像素单元视为点光源，要求可视角度控制为 60°，则屏障高度 d 约为 1.55 mm",
+    "若屏障高度 d=2 mm 且像素宽度不可忽略，像素宽度最小约 0.35 mm 时可视角度扩为 180°",
+    "增大屏障高度可减小可视角度",
+    "减小介质折射率可增大可视角度"
+   ],
+   "ans": "ABC",
+   "exp": "由折射定律 n=\\frac{\\sin\\theta}{\\sin i}，可视角 60° 即 \\theta=30°，得介质中入射角 i 满足 \\sin i=\\frac{\\sin30°}{1.5}=\\frac13，结合几何关系 \\tan i=\\frac{\\frac{a}{2}}{d}，解得 d≈1.55 mm，A 对。可视角 180° 对应临界角，sinC=\\frac{1}{n}=\\frac23，C=30°，由几何关系得像素宽度最小约 0.35 mm，B 对。屏障越高，光线被遮挡越多，可视角越小，C 对；折射率减小则临界角增大，可视角变化需具体分析，D 不成立。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R140
+@@@ FROM
+{
+ "id": "R140",
+ "type": "calculation",
+ "k": [
+  "X1U4S1K1"
+ ],
+ "d": 3,
+ "src": "2021·广东",
+ "stem": "一种光学传感器通过接收器 Q 接收到光的强度变化而触发工作。光从挡风玻璃内侧 P 点射向外侧 M 点再折射到空气中，测得入射角为 α、折射角为 β；光从 P 点射向外侧 N 点，刚好发生全反射并被 Q 接收。求光从玻璃射向空气时临界角 θ 的正弦表达式。",
+ "opts": [],
+ "ans": "sinθ=sinα/sinβ",
+ "exp": "由折射定律，玻璃对空气的折射率 n=sinβ÷sinα；全反射临界角满足 sinθ=1÷n，故 sinθ=sinα÷sinβ。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R140",
+   "type": "calculation",
+   "k": [
+    "X1U4S1K1"
+   ],
+   "d": 3,
+   "src": "2021·广东",
+   "stem": "如图所示，一种光学传感器通过接收器 Q 接收到光的强度变化而触发工作。光从挡风玻璃内侧 P 点射向外侧 M 点再折射到空气中，测得入射角为 α、折射角为 β；光从 P 点射向外侧 N 点，刚好发生全反射并被 Q 接收。求光从玻璃射向空气时临界角 θ 的正弦表达式。",
+   "opts": [],
+   "ans": "sinθ=sinα/sinβ",
+   "exp": "由折射定律，玻璃对空气的折射率 n=sinβ÷sinα；全反射临界角满足 sinθ=1÷n，故 sinθ=sinα÷sinβ。",
+   "real": true,
+   "figSvg": "<svg class=\"kpfig\" viewBox=\"0 0 360 165\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"2021广东光学传感器\"><line x1=\"28\" y1=\"48\" x2=\"332\" y2=\"48\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><line x1=\"28\" y1=\"126\" x2=\"332\" y2=\"126\" stroke=\"var(--fg)\" stroke-width=\"1.8\"/><text x=\"326\" y=\"40\" text-anchor=\"end\" class=\"lbl\">外侧（空气）</text><text x=\"326\" y=\"142\" text-anchor=\"end\" class=\"lbl\">内侧</text><text x=\"296\" y=\"92\" text-anchor=\"middle\" class=\"kl\" fill=\"var(--primary)\">挡风玻璃</text><circle cx=\"96\" cy=\"126\" r=\"3.6\" fill=\"var(--primary)\"/><text x=\"72\" y=\"142\" class=\"lbl\">光源 P</text><line x1=\"122\" y1=\"22\" x2=\"122\" y2=\"126\" stroke=\"var(--muted)\" stroke-width=\"1.1\" stroke-dasharray=\"4 3\"/><line x1=\"184\" y1=\"22\" x2=\"184\" y2=\"126\" stroke=\"var(--muted)\" stroke-width=\"1.1\" stroke-dasharray=\"4 3\"/><line x1=\"96\" y1=\"126\" x2=\"122\" y2=\"48\" stroke=\"var(--ok)\" stroke-width=\"1.9\" marker-end=\"url(#r140a)\"/><line x1=\"122\" y1=\"48\" x2=\"162\" y2=\"22\" stroke=\"var(--ok)\" stroke-width=\"1.9\" marker-end=\"url(#r140a)\"/><text x=\"108\" y=\"42\" class=\"lbl\">M</text><text x=\"111\" y=\"88\" class=\"kl\" fill=\"var(--ok)\">α</text><text x=\"128\" y=\"34\" class=\"kl\" fill=\"var(--ok)\">β</text><line x1=\"96\" y1=\"126\" x2=\"184\" y2=\"48\" stroke=\"var(--accent)\" stroke-width=\"1.9\" marker-end=\"url(#r140a)\"/><line x1=\"184\" y1=\"48\" x2=\"268\" y2=\"126\" stroke=\"var(--accent)\" stroke-width=\"1.9\" marker-end=\"url(#r140a)\"/><text x=\"188\" y=\"42\" class=\"lbl\">N</text><text x=\"170\" y=\"76\" class=\"kl\" fill=\"var(--accent)\">θ</text><rect x=\"256\" y=\"122\" width=\"24\" height=\"6\" fill=\"var(--accent)\"/><text x=\"268\" y=\"142\" text-anchor=\"middle\" class=\"lbl\">接收器 Q</text><defs><marker id=\"r140a\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\"><path d=\"M0 0 L5 3 L0 6 z\" fill=\"#6b7288\"/></marker></defs></svg>"
+  }
+@@@ END
+
+@@@ RULE v41-q-R001
+@@@ FROM
+{
+   "id": "R001",
+   "type": "single",
+   "k": [
+    "B1U3S2K1",
+    "B1U3SX3KD1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "制作豆腐的石磨上，木柄 AB 静止时，连接 AB 的轻绳处于绷紧状态。O 点是三根轻绳的结点，F、F₁ 和 F₂ 分别表示三根绳的拉力大小，F₁=F₂ 且 ∠AOB=60°。下列关系式正确的是",
+   "opts": [
+    "F=F₁",
+    "F=2F₁",
+    "F=3F₁",
+    "F=\\sqrt{3}F₁"
+   ],
+   "ans": "D",
+   "exp": "以 O 点为研究对象，受力分析如图。由几何关系可知两绳拉力夹角为 60°，由平衡条件可得 F=2F₁cos30°=\\sqrt{3}F₁，故 D 正确，ABC 错误。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R001",
+   "type": "single",
+   "k": [
+    "B1U3S2K1",
+    "B1U3SX3KD1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "如图，制作豆腐的石磨上，木柄 AB 静止时，连接 AB 的轻绳处于绷紧状态。O 点是三根轻绳的结点，F、F₁ 和 F₂ 分别表示三根绳的拉力大小，F₁=F₂ 且 ∠AOB=60°。下列关系式正确的是",
+   "opts": [
+    "F=F₁",
+    "F=2F₁",
+    "F=3F₁",
+    "F=\\sqrt{3}F₁"
+   ],
+   "ans": "D",
+   "exp": "以 O 点为研究对象，受力分析如图。由几何关系可知两绳拉力夹角为 60°，由平衡条件可得 F=2F₁cos30°=\\sqrt{3}F₁，故 D 正确，ABC 错误。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R004
+@@@ FROM
+{
+   "id": "R004",
+   "type": "single",
+   "k": [
+    "X2U3S1K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "某种旋转磁极式发电机中，定子是仅匝数 n 不同的两线圈，二者轴线在同一平面内且相互垂直，两线圈到其轴线交点 O 的距离相等，且均连接阻值为 R 的电阻；转子是中心在 O 点的条形磁铁，绕 O 点在该平面内匀速转动时，两线圈输出正弦式交变电流。不计线圈电阻、自感及两线圈间的相互影响，下列说法正确的是",
+   "opts": [
+    "两线圈产生的电动势的有效值相等",
+    "两线圈产生的交变电流频率相等",
+    "两线圈产生的电动势同时达到最大值",
+    "两电阻消耗的电功率相等"
+   ],
+   "ans": "B",
+   "exp": "两线圈中磁通量变化率相等但匝数不等，由 E=n\\frac{\\Delta\\Phi}{\\Delta t} t 知电动势有效值不等，功率 P=E²÷R 也不等，AD 错；两线圈处于同一旋转磁铁旁，交流电频率由转动周期决定，频率相等，B 对；磁铁磁极到达一线圈附近时该线圈磁通量最大、电动势为零，另一线圈磁通量最小、电动势最大，不可能同时最大，C 错。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R004",
+   "type": "single",
+   "k": [
+    "X2U3S1K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "如图所示，某种旋转磁极式发电机中，定子是仅匝数 n 不同的两线圈，二者轴线在同一平面内且相互垂直，两线圈到其轴线交点 O 的距离相等，且均连接阻值为 R 的电阻；转子是中心在 O 点的条形磁铁，绕 O 点在该平面内匀速转动时，两线圈输出正弦式交变电流。不计线圈电阻、自感及两线圈间的相互影响，下列说法正确的是",
+   "opts": [
+    "两线圈产生的电动势的有效值相等",
+    "两线圈产生的交变电流频率相等",
+    "两线圈产生的电动势同时达到最大值",
+    "两电阻消耗的电功率相等"
+   ],
+   "ans": "B",
+   "exp": "两线圈中磁通量变化率相等但匝数不等，由 E=n\\frac{\\Delta\\Phi}{\\Delta t} t 知电动势有效值不等，功率 P=E²÷R 也不等，AD 错；两线圈处于同一旋转磁铁旁，交流电频率由转动周期决定，频率相等，B 对；磁铁磁极到达一线圈附近时该线圈磁通量最大、电动势为零，另一线圈磁通量最小、电动势最大，不可能同时最大，C 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R006
+@@@ FROM
+{
+   "id": "R006",
+   "type": "single",
+   "k": [
+    "B2U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "在竖直平面内，截面为三角形的小积木悬挂在离地足够高处，一玩具枪的枪口与小积木上 P 点等高且相距为 L。当玩具子弹以水平速度 v 从枪口向 P 点射出时，小积木恰好由静止释放，子弹从射出至击中积木所用时间为 t。不计空气阻力。下列关于子弹的说法正确的是",
+   "opts": [
+    "将击中 P 点，t 大于 L/v",
+    "将击中 P 点，t 等于 L/v",
+    "将击中 P 点上方，t 大于 L/v",
+    "将击中 P 点下方，t 等于 L/v"
+   ],
+   "ans": "B",
+   "exp": "枪口与 P 点等高，子弹和小积木在竖直方向都做自由落体，相同时间内下落高度相同，所以子弹击中 P 点。水平方向子弹做匀速直线运动，t=L÷v，故选 B。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R006",
+   "type": "single",
+   "k": [
+    "B2U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "如图所示，在竖直平面内，截面为三角形的小积木悬挂在离地足够高处，一玩具枪的枪口与小积木上 P 点等高且相距为 L。当玩具子弹以水平速度 v 从枪口向 P 点射出时，小积木恰好由静止释放，子弹从射出至击中积木所用时间为 t。不计空气阻力。下列关于子弹的说法正确的是",
+   "opts": [
+    "将击中 P 点，t 大于 L/v",
+    "将击中 P 点，t 等于 L/v",
+    "将击中 P 点上方，t 大于 L/v",
+    "将击中 P 点下方，t 等于 L/v"
+   ],
+   "ans": "B",
+   "exp": "枪口与 P 点等高，子弹和小积木在竖直方向都做自由落体，相同时间内下落高度相同，所以子弹击中 P 点。水平方向子弹做匀速直线运动，t=L÷v，故选 B。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R009
+@@@ FROM
+{
+   "id": "R009",
+   "type": "multi",
+   "k": [
+    "B2U4SX3K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "载有防疫物资的无人驾驶小车，在水平 MN 段以恒定功率 200 W、速度 5 m/s 匀速行驶，在斜坡 PQ 段以恒定功率 570 W、速度 2 m/s 匀速行驶。已知小车总质量为 50 kg，MN=PQ=20 m，PQ 段倾角为 30°，重力加速度 g 取 10 m/s²，不计空气阻力。下列说法正确的有",
+   "opts": [
+    "从 M 到 N，小车牵引力大小为 40 N",
+    "从 M 到 N，小车克服摩擦力做功 800 J",
+    "从 P 到 Q，小车重力势能增加 1×10⁴ J",
+    "从 P 到 Q，小车克服摩擦力做功 700 J"
+   ],
+   "ans": "ABD",
+   "exp": "MN 段匀速，由 P₁=Fv₁ 得 F=200÷5=40 N，A 对；MN 段阻力 f₁=F=40 N，克服摩擦力做功 W₁=f₁·MN=40×20=800 J，B 对；PQ 段重力势能增加 ΔEp=mg·PQ·sin30°=50×10×20×0.5=5000 J，C 错；PQ 段匀速，f₂+mgsin30°=P₂÷v₂=285 N，得 f₂=35 N，克服摩擦力做功 W₂=f₂·PQ=700 J，D 对。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R009",
+   "type": "multi",
+   "k": [
+    "B2U4SX3K1"
+   ],
+   "d": 4,
+   "src": "2022·广东",
+   "stem": "如图所示，载有防疫物资的无人驾驶小车，在水平 MN 段以恒定功率 200 W、速度 5 m/s 匀速行驶，在斜坡 PQ 段以恒定功率 570 W、速度 2 m/s 匀速行驶。已知小车总质量为 50 kg，MN=PQ=20 m，PQ 段倾角为 30°，重力加速度 g 取 10 m/s²，不计空气阻力。下列说法正确的有",
+   "opts": [
+    "从 M 到 N，小车牵引力大小为 40 N",
+    "从 M 到 N，小车克服摩擦力做功 800 J",
+    "从 P 到 Q，小车重力势能增加 1×10⁴ J",
+    "从 P 到 Q，小车克服摩擦力做功 700 J"
+   ],
+   "ans": "ABD",
+   "exp": "MN 段匀速，由 P₁=Fv₁ 得 F=200÷5=40 N，A 对；MN 段阻力 f₁=F=40 N，克服摩擦力做功 W₁=f₁·MN=40×20=800 J，B 对；PQ 段重力势能增加 ΔEp=mg·PQ·sin30°=50×10×20×0.5=5000 J，C 错；PQ 段匀速，f₂+mgsin30°=P₂÷v₂=285 N，得 f₂=35 N，克服摩擦力做功 W₂=f₂·PQ=700 J，D 对。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R010
+@@@ FROM
+{
+   "id": "R010",
+   "type": "multi",
+   "k": [
+    "B3U3SX2KD1",
+    "B3U3SX2KD1"
+   ],
+   "d": 5,
+   "src": "2022·广东",
+   "stem": "水平地面（xOy 平面）下有一根平行于 y 轴且通有恒定电流 I 的长直导线。P、M 和 N 为地面上的三点，P 点位于导线正上方，PM 平行于 y 轴，PN 平行于 x 轴。一闭合的圆形金属线圈，圆心在 P 点，可沿不同方向以相同的速率做匀速直线运动，运动过程中线圈平面始终与地面平行。下列说法正确的有",
+   "opts": [
+    "N 点与 M 点的磁感应强度大小相等，方向相同",
+    "线圈沿 PN 方向运动时，穿过线圈的磁通量不变",
+    "线圈从 P 点开始竖直向上运动时，线圈中无感应电流",
+    "线圈从 P 到 M 过程的感应电动势与从 P 到 N 过程的感应电动势相等"
+   ],
+   "ans": "AC",
+   "exp": "M、N 两点与导线距离相同且连线平行导线，由右手螺旋定则知磁感应强度等大同向，A 对；线圈在 P 点时磁感线穿进穿出对称、磁通量为零，向 N 平移过程中不再对称、磁通量变化，B 错；竖直向上运动时穿进穿出始终对称、磁通量恒为零，无感应电流，C 对；P→M 与 P→N 磁通量变化量相同但时间不同（PM 平行导线，位移不同），感应电动势不等，D 错。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R010",
+   "type": "multi",
+   "k": [
+    "B3U3SX2KD1",
+    "B3U3SX2KD1"
+   ],
+   "d": 5,
+   "src": "2022·广东",
+   "stem": "如图所示，水平地面（xOy 平面）下有一根平行于 y 轴且通有恒定电流 I 的长直导线。P、M 和 N 为地面上的三点，P 点位于导线正上方，PM 平行于 y 轴，PN 平行于 x 轴。一闭合的圆形金属线圈，圆心在 P 点，可沿不同方向以相同的速率做匀速直线运动，运动过程中线圈平面始终与地面平行。下列说法正确的有",
+   "opts": [
+    "N 点与 M 点的磁感应强度大小相等，方向相同",
+    "线圈沿 PN 方向运动时，穿过线圈的磁通量不变",
+    "线圈从 P 点开始竖直向上运动时，线圈中无感应电流",
+    "线圈从 P 到 M 过程的感应电动势与从 P 到 N 过程的感应电动势相等"
+   ],
+   "ans": "AC",
+   "exp": "M、N 两点与导线距离相同且连线平行导线，由右手螺旋定则知磁感应强度等大同向，A 对；线圈在 P 点时磁感线穿进穿出对称、磁通量为零，向 N 平移过程中不再对称、磁通量变化，B 错；竖直向上运动时穿进穿出始终对称、磁通量恒为零，无感应电流，C 对；P→M 与 P→N 磁通量变化量相同但时间不同（PM 平行导线，位移不同），感应电动势不等，D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R012
+@@@ FROM
+{
+   "id": "R012",
+   "type": "single",
+   "k": [
+    "B3U1S1K1",
+    "B3U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "四根完全相同的均匀带正电绝缘长棒对称放置在长方体的四条长边 a、b、c、d 上。移去 a 处的绝缘棒，假定另外三根绝缘棒电荷分布不变。关于长方体几何中心 O 点处电场强度方向和电势的变化，下列说法正确的是",
+   "opts": [
+    "电场强度方向垂直指向 a，电势减小",
+    "电场强度方向垂直指向 c，电势减小",
+    "电场强度方向垂直指向 a，电势增大",
+    "电场强度方向垂直指向 c，电势增大"
+   ],
+   "ans": "A",
+   "exp": "由对称性，四根棒在 O 点场强矢量和为零。移去 a 处棒后，其余三根棒在 O 点的合场强与 a 棒原来产生的场强等大反向，故方向垂直指向 a。电势是标量，撤去一根带正电棒后 O 点电势减小，故选 A。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R012",
+   "type": "single",
+   "k": [
+    "B3U1S1K1",
+    "B3U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "如图，四根完全相同的均匀带正电绝缘长棒对称放置在长方体的四条长边 a、b、c、d 上。移去 a 处的绝缘棒，假定另外三根绝缘棒电荷分布不变。关于长方体几何中心 O 点处电场强度方向和电势的变化，下列说法正确的是",
+   "opts": [
+    "电场强度方向垂直指向 a，电势减小",
+    "电场强度方向垂直指向 c，电势减小",
+    "电场强度方向垂直指向 a，电势增大",
+    "电场强度方向垂直指向 c，电势增大"
+   ],
+   "ans": "A",
+   "exp": "由对称性，四根棒在 O 点场强矢量和为零。移去 a 处棒后，其余三根棒在 O 点的合场强与 a 棒原来产生的场强等大反向，故方向垂直指向 a。电势是标量，撤去一根带正电棒后 O 点电势减小，故选 A。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R013
+@@@ FROM
+{
+   "id": "R013",
+   "type": "single",
+   "k": [
+    "X2U1S1K1"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "直导线 MN 被两等长且平行的绝缘轻绳悬挂于水平轴 OO′ 上，其所在区域存在方向垂直指向 OO′ 的磁场，与 OO′ 距离相等位置的磁感应强度大小相等且不随时间变化。导线通以电流 I，静止后，悬线偏离竖直方向的夹角为 θ。下列说法正确的是",
+   "opts": [
+    "当导线静止在图（a）右侧位置时，导线中电流方向由 N 指向 M",
+    "电流 I 增大，静止后，导线对悬线的拉力不变",
+    "tan\\theta 与电流 I 成正比",
+    "sin\\theta 与电流 I 成正比"
+   ],
+   "ans": "D",
+   "exp": "导线静止在右侧时，由左手定则知电流方向应由 M 指向 N，A 错。设悬线长 L、导线质量 m，安培力 F=BIL，平衡时 F=mgtan\\theta，故 tan\\theta 与 I 不成正比（B 随位置变化），C 错；由几何关系与 F=BIL 可得 sin\\theta 与 I 成正比，D 对；I 增大时 \\theta 增大，拉力 F_T=\\frac{mg}{\\cos\\theta} 增大，B 错。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R013",
+   "type": "single",
+   "k": [
+    "X2U1S1K1"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "如图（a），直导线 MN 被两等长且平行的绝缘轻绳悬挂于水平轴 OO′ 上，截面图如图（b）所示，其所在区域存在方向垂直指向 OO′ 的磁场，与 OO′ 距离相等位置的磁感应强度大小相等且不随时间变化。导线通以电流 I，静止后，悬线偏离竖直方向的夹角为 θ。下列说法正确的是",
+   "opts": [
+    "当导线静止在图（a）右侧位置时，导线中电流方向由 N 指向 M",
+    "电流 I 增大，静止后，导线对悬线的拉力不变",
+    "tan\\theta 与电流 I 成正比",
+    "sin\\theta 与电流 I 成正比"
+   ],
+   "ans": "D",
+   "exp": "导线静止在右侧时，由左手定则知电流方向应由 M 指向 N，A 错。设悬线长 L、导线质量 m，安培力 F=BIL，平衡时 F=mgtan\\theta，故 tan\\theta 与 I 不成正比（B 随位置变化），C 错；由几何关系与 F=BIL 可得 sin\\theta 与 I 成正比，D 对；I 增大时 \\theta 增大，拉力 F_T=\\frac{mg}{\\cos\\theta} 增大，B 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R014
+@@@ FROM
+{
+   "id": "R014",
+   "type": "single",
+   "k": [
+    "X1U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "1932 年，查德威克用未知射线轰击氢核，发现这种射线是由质量与质子大致相等的中性粒子（即中子）组成。中子以速度 v₀ 分别碰撞静止的氢核和氮核，碰撞后氢核和氮核的速度分别为 v_H 和 v_N。设碰撞为弹性正碰，不考虑相对论效应，下列说法正确的是（　　）",
+   "opts": [
+    "碰撞后氮核的动量比氢核的小",
+    "碰撞后氮核的动能比氢核的小",
+    "v_H 大于 v₀",
+    "v_N 大于 v_H"
+   ],
+   "ans": "B",
+   "exp": "设中子质量为 m，氢核质量 m，氮核质量 14m。弹性正碰中，中子撞质量相等的氢核时把全部动量和动能传给氢核，v_H=v₀；撞氮核时 v_N=2m v₀÷(m+14m)=2v₀÷15<v₀。氢核动量 mv₀，氮核动量 14m·(2v₀÷15)=28mv₀÷15>mv₀，A 错；氢核动能 \\frac12mv₀²，氮核动能 \\frac12·14m·(\\frac{2v_0}{15})^2=\\frac{28}{225}mv_0^2<\\frac12mv_0^2，B 对；CD 错。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R014",
+   "type": "single",
+   "k": [
+    "X1U1S1K2"
+   ],
+   "d": 4,
+   "src": "2022·湖南",
+   "stem": "1932 年，查德威克用未知射线轰击氢核，发现这种射线是由质量与质子大致相等的中性粒子（即中子）组成。如图，中子以速度 v₀ 分别碰撞静止的氢核和氮核，碰撞后氢核和氮核的速度分别为 v_H 和 v_N。设碰撞为弹性正碰，不考虑相对论效应，下列说法正确的是（　　）",
+   "opts": [
+    "碰撞后氮核的动量比氢核的小",
+    "碰撞后氮核的动能比氢核的小",
+    "v_H 大于 v₀",
+    "v_N 大于 v_H"
+   ],
+   "ans": "B",
+   "exp": "设中子质量为 m，氢核质量 m，氮核质量 14m。弹性正碰中，中子撞质量相等的氢核时把全部动量和动能传给氢核，v_H=v₀；撞氮核时 v_N=2m v₀÷(m+14m)=2v₀÷15<v₀。氢核动量 mv₀，氮核动量 14m·(2v₀÷15)=28mv₀÷15>mv₀，A 错；氢核动能 \\frac12mv₀²，氮核动能 \\frac12·14m·(\\frac{2v_0}{15})^2=\\frac{28}{225}mv_0^2<\\frac12mv_0^2，B 对；CD 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R016
+@@@ FROM
+{
+   "id": "R016",
+   "type": "multi",
+   "k": [
+    "B2U4SX3K1",
+    "B2U4S2K2"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "神舟十三号返回舱进入大气层一段时间后，逐一打开引导伞、减速伞、主伞，最后启动反冲装置，实现软着陆。某兴趣小组研究了减速伞打开后返回舱的运动情况，将其运动简化为竖直方向的直线运动，其 v-t 图像特征为：0~t₁ 时间内速度快速减小，t₁~t₂ 时间内继续缓慢减小，t₂~t₃ 时间内保持不变。设该过程中重力加速度不变，返回舱质量不变，下列说法正确的是",
+   "opts": [
+    "在 0~t₁ 时间内，返回舱重力的功率随时间减小",
+    "在 0~t₁ 时间内，返回舱的加速度不变",
+    "在 t₁~t₂ 时间内，返回舱的动量随时间减小",
+    "在 t₂~t₃ 时间内，返回舱的机械能不变"
+   ],
+   "ans": "AC",
+   "exp": "重力功率 P=mgv，0~t₁ 内速度随时间减小，故重力功率减小，A 对；v-t 图斜率表示加速度，0~t₁ 内斜率变化，加速度变化，B 错；t₁~t₂ 内速度减小，动量 mv 减小，C 对；t₂~t₃ 内速度不变（动能不变）但高度下降（重力势能减小），机械能减小，D 错。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R016",
+   "type": "multi",
+   "k": [
+    "B2U4SX3K1",
+    "B2U4S2K2"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "神舟十三号返回舱进入大气层一段时间后，逐一打开引导伞、减速伞、主伞，最后启动反冲装置，实现软着陆。某兴趣小组研究了减速伞打开后返回舱的运动情况，将其运动简化为竖直方向的直线运动，其 v-t 图像如图所示（特征为：0~t₁ 时间内速度快速减小，t₁~t₂ 时间内继续缓慢减小，t₂~t₃ 时间内保持不变）。设该过程中重力加速度不变，返回舱质量不变，下列说法正确的是",
+   "opts": [
+    "在 0~t₁ 时间内，返回舱重力的功率随时间减小",
+    "在 0~t₁ 时间内，返回舱的加速度不变",
+    "在 t₁~t₂ 时间内，返回舱的动量随时间减小",
+    "在 t₂~t₃ 时间内，返回舱的机械能不变"
+   ],
+   "ans": "AC",
+   "exp": "重力功率 P=mgv，0~t₁ 内速度随时间减小，故重力功率减小，A 对；v-t 图斜率表示加速度，0~t₁ 内斜率变化，加速度变化，B 错；t₁~t₂ 内速度减小，动量 mv 减小，C 对；t₂~t₃ 内速度不变（动能不变）但高度下降（重力势能减小），机械能减小，D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R017
+@@@ FROM
+{
+   "id": "R017",
+   "type": "multi",
+   "k": [
+    "B2U3S1K1",
+    "B2U3S1KD1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "火星与地球近似在同一平面内，绕太阳沿同一方向做匀速圆周运动，火星的轨道半径大约是地球的 1.5 倍。地球上的观测者在大多数时间内观测到火星相对于恒星背景由西向东运动，称为顺行；有时观测到火星由东向西运动，称为逆行。当火星、地球、太阳三者在同一直线上，且太阳和火星位于地球两侧时，称为火星冲日。忽略地球自转，只考虑太阳对行星的引力，下列说法正确的是",
+   "opts": [
+    "火星的公转周期大约是地球的 1.5 倍",
+    "在冲日处，地球上的观测者观测到火星的运动为顺行",
+    "在冲日处，地球上的观测者观测到火星的运动为逆行",
+    "在冲日处，火星相对于地球的速度最小"
+   ],
+   "ans": "CD",
+   "exp": "由开普勒第三定律 T²∝r³，火星周期为地球的 1.5^{3÷2}≈1.84 倍，A 错；由 v=\\sqrt{\\frac{GM}{r}} 知火星线速度小于地球，冲日处火星相对地球由东向西运动，为逆行，B 错 C 对；冲日处火星与地球速度方向相同，相对速度最小，D 对。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R017",
+   "type": "multi",
+   "k": [
+    "B2U3S1K1",
+    "B2U3S1KD1"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "如图，火星与地球近似在同一平面内，绕太阳沿同一方向做匀速圆周运动，火星的轨道半径大约是地球的 1.5 倍。地球上的观测者在大多数时间内观测到火星相对于恒星背景由西向东运动，称为顺行；有时观测到火星由东向西运动，称为逆行。当火星、地球、太阳三者在同一直线上，且太阳和火星位于地球两侧时，称为火星冲日。忽略地球自转，只考虑太阳对行星的引力，下列说法正确的是",
+   "opts": [
+    "火星的公转周期大约是地球的 1.5 倍",
+    "在冲日处，地球上的观测者观测到火星的运动为顺行",
+    "在冲日处，地球上的观测者观测到火星的运动为逆行",
+    "在冲日处，火星相对于地球的速度最小"
+   ],
+   "ans": "CD",
+   "exp": "由开普勒第三定律 T²∝r³，火星周期为地球的 1.5^{3÷2}≈1.84 倍，A 错；由 v=\\sqrt{\\frac{GM}{r}} 知火星线速度小于地球，冲日处火星相对地球由东向西运动，为逆行，B 错 C 对；冲日处火星与地球速度方向相同，相对速度最小，D 对。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R019
+@@@ FROM
+{
+   "id": "R019",
+   "type": "multi",
+   "k": [
+    "X3U1S1K2"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "利用\"涡流效应\"可实现冷热气体的分离。高压氮气由喷嘴切向流入涡流室中，然后以螺旋方式在环形管中向右旋转前进，分子热运动速率较小的气体分子将聚集到环形管中心部位，而速率较大的气体分子将聚集到环形管边缘部位。气流到达分离挡板处时，中心部位气流与分离挡板碰撞后反向，从 A 端流出，边缘部位气流从 B 端流出。下列说法正确的是（　　）",
+   "opts": [
+    "A 端为冷端，B 端为热端",
+    "A 端流出的气体分子热运动平均速率一定小于 B 端流出的",
+    "A 端流出的气体内能一定大于 B 端流出的",
+    "该装置气体进出过程满足能量守恒定律，但违背了热力学第二定律",
+    "该装置气体进出的过程既满足能量守恒定律，也满足热力学第二定律"
+   ],
+   "ans": "ABE",
+   "exp": "中心部位为热运动速率较低的气体，从 A 端流出，故 A 端为冷端、B 端为热端，A 对；A 端流出气体分子热运动平均速率小于 B 端，B 对；内能还与分子数有关，不能判断大小，C 错；该装置靠喷嘴处高压（外界做功）实现分离，并非自发过程，不违背热力学第二定律，D 错 E 对。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R019",
+   "type": "multi",
+   "k": [
+    "X3U1S1K2"
+   ],
+   "d": 5,
+   "src": "2022·湖南",
+   "stem": "如图，利用\"涡流效应\"可实现冷热气体的分离。高压氮气由喷嘴切向流入涡流室中，然后以螺旋方式在环形管中向右旋转前进，分子热运动速率较小的气体分子将聚集到环形管中心部位，而速率较大的气体分子将聚集到环形管边缘部位。气流到达分离挡板处时，中心部位气流与分离挡板碰撞后反向，从 A 端流出，边缘部位气流从 B 端流出。下列说法正确的是（　　）",
+   "opts": [
+    "A 端为冷端，B 端为热端",
+    "A 端流出的气体分子热运动平均速率一定小于 B 端流出的",
+    "A 端流出的气体内能一定大于 B 端流出的",
+    "该装置气体进出过程满足能量守恒定律，但违背了热力学第二定律",
+    "该装置气体进出的过程既满足能量守恒定律，也满足热力学第二定律"
+   ],
+   "ans": "ABE",
+   "exp": "中心部位为热运动速率较低的气体，从 A 端流出，故 A 端为冷端、B 端为热端，A 对；A 端流出气体分子热运动平均速率小于 B 端，B 对；内能还与分子数有关，不能判断大小，C 错；该装置靠喷嘴处高压（外界做功）实现分离，并非自发过程，不违背热力学第二定律，D 错 E 对。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R026
+@@@ FROM
+{
+   "id": "R026",
+   "type": "multi",
+   "k": [
+    "X1U1S1KD1",
+    "X1U1S1K2"
+   ],
+   "d": 6,
+   "src": "2023·广东",
+   "stem": "某同学受电动窗帘的启发，设计了简化模型：多个质量均为 m=2 kg 的滑块可在水平滑轨上滑动，忽略阻力。开窗帘过程中，电机对滑块 1 施加一个水平向右的恒力，推动滑块 1 以 v₀=0.2 m/s 的速度与静止的滑块 2 碰撞，碰撞时间为 Δt=0.04 s，碰撞结束后瞬间两滑块的共同速度为 v=0.11 m/s。关于两滑块的碰撞过程，下列说法正确的有",
+   "opts": [
+    "该过程动量守恒",
+    "滑块 1 受到合外力的冲量大小为 0.18 N·s",
+    "滑块 2 受到合外力的冲量大小为 0.22 N·s",
+    "滑块 2 受到滑块 1 的平均作用力大小为 5.5 N"
+   ],
+   "ans": "BD",
+   "exp": "碰撞过程中电机对系统施加恒力，合外力不为零，动量不守恒，A 错；对滑块 1 由动量定理 I₁=mv-mv₀=2×0.11-2×0.2=-0.18 N·s，冲量大小 0.18 N·s，B 对；对滑块 2，I₂=mv=2×0.11=0.22 N·s，但选项给出的是 0.22 N·s 与标准答案不符的表述，C 错；由 I₂=FΔt 得 F=0.22÷0.04=5.5 N，D 对。",
+   "real": true
+  }
+@@@ TO
+{
+   "id": "R026",
+   "type": "multi",
+   "k": [
+    "X1U1S1KD1",
+    "X1U1S1K2"
+   ],
+   "d": 6,
+   "src": "2023·广东",
+   "stem": "某同学受电动窗帘的启发，设计了如图所示的简化模型：多个质量均为 m=2 kg 的滑块可在水平滑轨上滑动，忽略阻力。开窗帘过程中，电机对滑块 1 施加一个水平向右的恒力，推动滑块 1 以 v₀=0.2 m/s 的速度与静止的滑块 2 碰撞，碰撞时间为 Δt=0.04 s，碰撞结束后瞬间两滑块的共同速度为 v=0.11 m/s。关于两滑块的碰撞过程，下列说法正确的有",
+   "opts": [
+    "该过程动量守恒",
+    "滑块 1 受到合外力的冲量大小为 0.18 N·s",
+    "滑块 2 受到合外力的冲量大小为 0.22 N·s",
+    "滑块 2 受到滑块 1 的平均作用力大小为 5.5 N"
+   ],
+   "ans": "BD",
+   "exp": "碰撞过程中电机对系统施加恒力，合外力不为零，动量不守恒，A 错；对滑块 1 由动量定理 I₁=mv-mv₀=2×0.11-2×0.2=-0.18 N·s，冲量大小 0.18 N·s，B 对；对滑块 2，I₂=mv=2×0.11=0.22 N·s，但选项给出的是 0.22 N·s 与标准答案不符的表述，C 错；由 I₂=FΔt 得 F=0.22÷0.04=5.5 N，D 对。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R112
+@@@ FROM
+{
+ "id": "R112",
+ "type": "single",
+ "k": [
+  "X1U4S1K1",
+  "X1U4SX2K2"
+ ],
+ "d": 4,
+ "src": "2024·广东",
+ "stem": "红、绿两束单色光同时从空气中沿同一路径以入射角 θ 从 MN 面射入某长方体透明均匀介质，折射光束在 NP 面发生全反射，反射光射向 PQ 面。若 θ 逐渐增大，两束光在 NP 面上的全反射现象会先后消失。已知在该介质中红光的折射率小于绿光的折射率。下列说法正确的是",
+ "opts": [
+  "在 PQ 面上，红光比绿光更靠近 P 点",
+  "θ 逐渐增大时，红光的全反射现象先消失",
+  "θ 逐渐增大时，入射光可能在 MN 面发生全反射",
+  "θ 逐渐减小时，两束光在 MN 面折射的折射角逐渐增大"
+ ],
+ "ans": "B",
+ "exp": "红光折射率小，在 MN 面入射角相同时折射角较大，由几何关系可知绿光更靠近 P 点，A 错；红光临界角较大，θ 增大使 NP 面入射角减小时，红光先不再满足全反射条件，即红光的全反射现象先消失，B 对；光从空气射入介质是由光疏到光密，MN 面不可能发生全反射，C 错；θ 减小时折射角随之减小，D 错。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R112",
+   "type": "single",
+   "k": [
+    "X1U4S1K1",
+    "X1U4SX2K2"
+   ],
+   "d": 4,
+   "src": "2024·广东",
+   "stem": "如图所示，红、绿两束单色光同时从空气中沿同一路径以入射角 θ 从 MN 面射入某长方体透明均匀介质，折射光束在 NP 面发生全反射，反射光射向 PQ 面。若 θ 逐渐增大，两束光在 NP 面上的全反射现象会先后消失。已知在该介质中红光的折射率小于绿光的折射率。下列说法正确的是",
+   "opts": [
+    "在 PQ 面上，红光比绿光更靠近 P 点",
+    "θ 逐渐增大时，红光的全反射现象先消失",
+    "θ 逐渐增大时，入射光可能在 MN 面发生全反射",
+    "θ 逐渐减小时，两束光在 MN 面折射的折射角逐渐增大"
+   ],
+   "ans": "B",
+   "exp": "红光折射率小，在 MN 面入射角相同时折射角较大，由几何关系可知绿光更靠近 P 点，A 错；红光临界角较大，θ 增大使 NP 面入射角减小时，红光先不再满足全反射条件，即红光的全反射现象先消失，B 对；光从空气射入介质是由光疏到光密，MN 面不可能发生全反射，C 错；θ 减小时折射角随之减小，D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R114
+@@@ FROM
+{
+ "id": "R114",
+ "type": "multi",
+ "k": [
+  "X1U1S1K2",
+  "X1U1SX2K2",
+  "B2U4S2K1"
+ ],
+ "d": 5,
+ "src": "2024·广东",
+ "stem": "光滑斜坡上，可视为质点的甲、乙两个相同滑块分别从 H甲、H乙 高度同时由静止下滑。斜坡与水平面在 O 处平滑相接，滑块与水平面间的动摩擦因数为 μ，乙在水平面上追上甲时发生弹性碰撞，忽略空气阻力。下列说法正确的有",
+ "opts": [
+  "甲在斜坡上运动时与乙相对静止",
+  "碰撞后瞬间甲的速度等于碰撞前瞬间乙的速度",
+  "乙的运动时间与 H乙 无关",
+  "甲最终停止位置与 O 处相距 H乙/μ"
+ ],
+ "ans": "ABD",
+ "exp": "两滑块在光滑斜坡上加速度均为 gsinθ，同时由静止下滑，速度始终相同，相对静止，A 对；两滑块质量相同且发生弹性碰撞，碰撞前后交换速度，B 对；乙在水平面上滑行的时间与其到达 O 点的速度有关，而该速度由 H乙 决定，故运动时间与 H乙 有关，C 错；甲最终停止位置到 O 的距离由能量关系 μmgx=mgH乙 得 x=H乙÷μ，D 对。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R114",
+   "type": "multi",
+   "k": [
+    "X1U1S1K2",
+    "X1U1SX2K2",
+    "B2U4S2K1"
+   ],
+   "d": 5,
+   "src": "2024·广东",
+   "stem": "如图所示，光滑斜坡上，可视为质点的甲、乙两个相同滑块分别从 H甲、H乙 高度同时由静止下滑。斜坡与水平面在 O 处平滑相接，滑块与水平面间的动摩擦因数为 μ，乙在水平面上追上甲时发生弹性碰撞，忽略空气阻力。下列说法正确的有",
+   "opts": [
+    "甲在斜坡上运动时与乙相对静止",
+    "碰撞后瞬间甲的速度等于碰撞前瞬间乙的速度",
+    "乙的运动时间与 H乙 无关",
+    "甲最终停止位置与 O 处相距 H乙/μ"
+   ],
+   "ans": "ABD",
+   "exp": "两滑块在光滑斜坡上加速度均为 gsinθ，同时由静止下滑，速度始终相同，相对静止，A 对；两滑块质量相同且发生弹性碰撞，碰撞前后交换速度，B 对；乙在水平面上滑行的时间与其到达 O 点的速度有关，而该速度由 H乙 决定，故运动时间与 H乙 有关，C 错；甲最终停止位置到 O 的距离由能量关系 μmgx=mgH乙 得 x=H乙÷μ，D 对。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R132
+@@@ FROM
+{
+ "id": "R132",
+ "type": "single",
+ "k": [
+  "B1U3SX3K2",
+  "B1U3S2K1"
+ ],
+ "d": 3,
+ "src": "2021·广东",
+ "stem": "唐代《耒耜经》记载了曲辕犁相对直辕犁的优势之一是起土省力。设牛用大小相等的拉力 F 通过耕索分别拉两种犁，F 与竖直方向的夹角分别为 α 和 β，α<β。忽略耕索质量，耕地过程中，下列说法正确的是",
+ "opts": [
+  "耕索对曲辕犁拉力的水平分力比对直辕犁的大",
+  "耕索对曲辕犁拉力的竖直分力比对直辕犁的大",
+  "曲辕犁匀速前进时，耕索对犁的拉力小于犁对耕索的拉力",
+  "直辕犁加速前进时，耕索对犁的拉力大于犁对耕索的拉力"
+ ],
+ "ans": "B",
+ "exp": "拉力的竖直分力分别为 Fcosα、Fcosβ，因 α<β 故 cosα>cosβ，曲辕犁的竖直分力更大，B 对；水平分力分别为 Fsinα、Fsinβ，曲辕犁更小，A 错；耕索对犁的拉力与犁对耕索的拉力是一对作用力与反作用力，大小始终相等，C、D 错。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R132",
+   "type": "single",
+   "k": [
+    "B1U3SX3K2",
+    "B1U3S2K1"
+   ],
+   "d": 3,
+   "src": "2021·广东",
+   "stem": "唐代《耒耜经》记载了曲辕犁相对直辕犁的优势之一是起土省力。设牛用大小相等的拉力 F 通过耕索分别拉两种犁，F 与竖直方向的夹角分别为 α 和 β，α<β，如图所示。忽略耕索质量，耕地过程中，下列说法正确的是",
+   "opts": [
+    "耕索对曲辕犁拉力的水平分力比对直辕犁的大",
+    "耕索对曲辕犁拉力的竖直分力比对直辕犁的大",
+    "曲辕犁匀速前进时，耕索对犁的拉力小于犁对耕索的拉力",
+    "直辕犁加速前进时，耕索对犁的拉力大于犁对耕索的拉力"
+   ],
+   "ans": "B",
+   "exp": "拉力的竖直分力分别为 Fcosα、Fcosβ，因 α<β 故 cosα>cosβ，曲辕犁的竖直分力更大，B 对；水平分力分别为 Fsinα、Fsinβ，曲辕犁更小，A 错；耕索对犁的拉力与犁对耕索的拉力是一对作用力与反作用力，大小始终相等，C、D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R133
+@@@ FROM
+{
+ "id": "R133",
+ "type": "single",
+ "k": [
+  "B2U2SX2K1",
+  "B2U1SX2K1"
+ ],
+ "d": 3,
+ "src": "2021·广东",
+ "stem": "由于高度限制，车库出入口采用曲杆道闸，道闸由转动杆 OP 与横杆 PQ 连接而成，P、Q 为横杆的两个端点。在道闸抬起过程中，杆 PQ 始终保持水平。杆 OP 绕 O 点从与水平方向成 30° 匀速转动到 60° 的过程中，下列说法正确的是",
+ "opts": [
+  "P 点的线速度大小不变",
+  "P 点的加速度方向不变",
+  "Q 点在竖直方向做匀速运动",
+  "Q 点在水平方向做匀速运动"
+ ],
+ "ans": "A",
+ "exp": "OP 匀速转动且半径不变，P 点线速度大小 v=ωr 不变，A 对；P 点加速度为向心加速度，方向始终指向 O，随杆转动而改变，B 错；Q 点随 P 点运动，其水平、竖直分速度随转角变化，均不是匀速运动，C、D 错。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R133",
+   "type": "single",
+   "k": [
+    "B2U2SX2K1",
+    "B2U1SX2K1"
+   ],
+   "d": 3,
+   "src": "2021·广东",
+   "stem": "由于高度限制，车库出入口采用如图所示的曲杆道闸，道闸由转动杆 OP 与横杆 PQ 连接而成，P、Q 为横杆的两个端点。在道闸抬起过程中，杆 PQ 始终保持水平。杆 OP 绕 O 点从与水平方向成 30° 匀速转动到 60° 的过程中，下列说法正确的是",
+   "opts": [
+    "P 点的线速度大小不变",
+    "P 点的加速度方向不变",
+    "Q 点在竖直方向做匀速运动",
+    "Q 点在水平方向做匀速运动"
+   ],
+   "ans": "A",
+   "exp": "OP 匀速转动且半径不变，P 点线速度大小 v=ωr 不变，A 对；P 点加速度为向心加速度，方向始终指向 O，随杆转动而改变，B 错；Q 点随 P 点运动，其水平、竖直分速度随转角变化，均不是匀速运动，C、D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R134
+@@@ FROM
+{
+ "id": "R134",
+ "type": "single",
+ "k": [
+  "X2U3S1KY1"
+ ],
+ "d": 3,
+ "src": "2021·广东",
+ "stem": "某同学设计了一个充电装置，永磁铁的往复运动在螺线管中产生近似正弦式交流电，周期为 0.2 s，电压最大值为 0.05 V。理想变压器原线圈接螺线管，副线圈接充电电路，原、副线圈匝数比为 1:60。下列说法正确的是",
+ "opts": [
+  "交流电的频率为 10 Hz",
+  "副线圈两端电压最大值为 3 V",
+  "变压器输入电压与永磁铁磁场强弱无关",
+  "充电电路的输入功率大于变压器的输入功率"
+ ],
+ "ans": "B",
+ "exp": "频率 f=1÷T=5 Hz，A 错；理想变压器电压比等于匝数比，U2m=60×0.05 V=3 V，B 对；输入电压由磁铁磁场强弱和运动快慢决定，C 错；理想变压器输入功率等于输出功率，D 错。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R134",
+   "type": "single",
+   "k": [
+    "X2U3S1KY1"
+   ],
+   "d": 3,
+   "src": "2021·广东",
+   "stem": "某同学设计了一个充电装置，如图所示，永磁铁的往复运动在螺线管中产生近似正弦式交流电，周期为 0.2 s，电压最大值为 0.05 V。理想变压器原线圈接螺线管，副线圈接充电电路，原、副线圈匝数比为 1:60。下列说法正确的是",
+   "opts": [
+    "交流电的频率为 10 Hz",
+    "副线圈两端电压最大值为 3 V",
+    "变压器输入电压与永磁铁磁场强弱无关",
+    "充电电路的输入功率大于变压器的输入功率"
+   ],
+   "ans": "B",
+   "exp": "频率 f=1÷T=5 Hz，A 错；理想变压器电压比等于匝数比，U2m=60×0.05 V=3 V，B 对；输入电压由磁铁磁场强弱和运动快慢决定，C 错；理想变压器输入功率等于输出功率，D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R135
+@@@ FROM
+{
+ "id": "R135",
+ "type": "multi",
+ "k": [
+  "B2U1S1K2",
+  "B2U4S2K2"
+ ],
+ "d": 4,
+ "src": "2021·广东",
+ "stem": "长征途中，战士在同一位置先后投出甲、乙两颗质量均为 m 的手榴弹，手榴弹从投出位置到落地点的高度差均为 h，在空中的运动可视为平抛运动，重力加速度为 g。下列说法正确的有",
+ "opts": [
+  "甲在空中的运动时间比乙的长",
+  "两颗手榴弹在落地前瞬间，重力的功率相等",
+  "从投出到落地，每颗手榴弹的重力势能减少 mgh",
+  "从投出到落地，每颗手榴弹的机械能变化量为 mgh"
+ ],
+ "ans": "BC",
+ "exp": "平抛运动时间由高度决定 t=√(2h÷g)，两弹高度差相同，运动时间相等，A 错；落地瞬间竖直分速度相同，重力功率 P=mg√(2gh) 相等，B 对；下降高度 h，重力势能减少 mgh，C 对；只有重力做功，机械能守恒，变化量为 0，D 错。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R135",
+   "type": "multi",
+   "k": [
+    "B2U1S1K2",
+    "B2U4S2K2"
+   ],
+   "d": 4,
+   "src": "2021·广东",
+   "stem": "长征途中，战士在同一位置先后投出甲、乙两颗质量均为 m 的手榴弹，手榴弹从投出位置到落地点的高度差均为 h，在空中的运动可视为平抛运动，轨迹如图所示，重力加速度为 g。下列说法正确的有",
+   "opts": [
+    "甲在空中的运动时间比乙的长",
+    "两颗手榴弹在落地前瞬间，重力的功率相等",
+    "从投出到落地，每颗手榴弹的重力势能减少 mgh",
+    "从投出到落地，每颗手榴弹的机械能变化量为 mgh"
+   ],
+   "ans": "BC",
+   "exp": "平抛运动时间由高度决定 t=√(2h÷g)，两弹高度差相同，运动时间相等，A 错；落地瞬间竖直分速度相同，重力功率 P=mg√(2gh) 相等，B 对；下降高度 h，重力势能减少 mgh，C 对；只有重力做功，机械能守恒，变化量为 0，D 错。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R136
+@@@ FROM
+{
+ "id": "R136",
+ "type": "multi",
+ "k": [
+  "X2U2S1K1",
+  "X2U2SX2K2"
+ ],
+ "d": 5,
+ "src": "2021·广东",
+ "stem": "水平放置的足够长光滑金属导轨 abc 和 de，ab 与 de 平行，be 是以 O 为圆心的圆弧导轨，圆弧 be 左侧和扇形 Obc 内有方向垂直纸面向里的匀强磁场。金属杆 OP 的 O 端与 c 点用导线相接，P 端与圆弧 bc 接触良好。初始时，可滑动的金属杆 MN 静止在平行导轨上。若杆 OP 绕 O 点在匀强磁场区内从 b 到 c 匀速转动，回路中始终有电流，则此过程中，下列说法正确的有",
+ "opts": [
+  "杆 OP 产生的感应电动势恒定",
+  "杆 OP 受到的安培力不变",
+  "杆 MN 做匀加速直线运动",
+  "杆 MN 中的电流减小"
+ ],
+ "ans": "AD",
+ "exp": "OP 匀速转动切割磁感线，产生的感应电动势 E=½BωL² 恒定，A 对；MN 受安培力向左运动并切割磁感线，产生与原来方向相反的电动势，使回路电流减小，故 MN 所受安培力减小、加速度减小，B、C 错，D 对。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R136",
+   "type": "multi",
+   "k": [
+    "X2U2S1K1",
+    "X2U2SX2K2"
+   ],
+   "d": 5,
+   "src": "2021·广东",
+   "stem": "如图所示，水平放置的足够长光滑金属导轨 abc 和 de，ab 与 de 平行，be 是以 O 为圆心的圆弧导轨，圆弧 be 左侧和扇形 Obc 内有方向垂直纸面向里的匀强磁场。金属杆 OP 的 O 端与 c 点用导线相接，P 端与圆弧 bc 接触良好。初始时，可滑动的金属杆 MN 静止在平行导轨上。若杆 OP 绕 O 点在匀强磁场区内从 b 到 c 匀速转动，回路中始终有电流，则此过程中，下列说法正确的有",
+   "opts": [
+    "杆 OP 产生的感应电动势恒定",
+    "杆 OP 受到的安培力不变",
+    "杆 MN 做匀加速直线运动",
+    "杆 MN 中的电流减小"
+   ],
+   "ans": "AD",
+   "exp": "OP 匀速转动切割磁感线，产生的感应电动势 E=½BωL² 恒定，A 对；MN 受安培力向左运动并切割磁感线，产生与原来方向相反的电动势，使回路电流减小，故 MN 所受安培力减小、加速度减小，B、C 错，D 对。",
+   "real": true
+  }
+@@@ END
+
+@@@ RULE v41-q-R138
+@@@ FROM
+{
+ "id": "R138",
+ "type": "calculation",
+ "k": [
+  "X1U1S1KD1",
+  "B2U4S2K1"
+ ],
+ "d": 4,
+ "src": "2021·广东",
+ "stem": "算盘是我国古老的计算工具，中心带孔的相同算珠可在算盘的固定导杆上滑动。水平放置的算盘中有甲、乙两颗算珠未在归零位置，甲靠边框 b，甲、乙相隔 3.5×10⁻² m，乙与边框 a 相隔 2.0×10⁻² m。算珠与导杆间的动摩擦因数 μ=0.1。现用手指将甲以 0.4 m/s 的初速度拨出，甲、乙碰撞后甲的速度大小为 0.1 m/s，方向不变，碰撞时间极短且不计，重力加速度 g 取 10 m/s²。（1）通过计算，判断乙算珠能否滑动到边框 a；（2）求甲算珠从拨出到停下所需的时间。",
+ "opts": [],
+ "ans": "（1）能；（2）0.2 s",
+ "exp": "（1）算珠滑动加速度 a=μg=1 m/s²。甲碰前速度 v1 满足 v1²=0.4²−2×1×0.035=0.09，得 v1=0.3 m/s；碰撞动量守恒 mv1=m×0.1+mv乙，得 v乙=0.2 m/s；乙滑行距离 s=v乙²÷(2a)=0.04÷2=0.02 m=2.0×10⁻² m，恰好到达边框 a，故能。（2）甲碰前时间 t1=(0.4−0.3)÷1=0.1 s，碰后停下时间 t2=0.1÷1=0.1 s，总时间 t=0.2 s。",
+ "real": true
+}
+@@@ TO
+{
+   "id": "R138",
+   "type": "calculation",
+   "k": [
+    "X1U1S1KD1",
+    "B2U4S2K1"
+   ],
+   "d": 4,
+   "src": "2021·广东",
+   "stem": "算盘是我国古老的计算工具，中心带孔的相同算珠可在算盘的固定导杆上滑动。如图所示，水平放置的算盘中有甲、乙两颗算珠未在归零位置，甲靠边框 b，甲、乙相隔 3.5×10⁻² m，乙与边框 a 相隔 2.0×10⁻² m。算珠与导杆间的动摩擦因数 μ=0.1。现用手指将甲以 0.4 m/s 的初速度拨出，甲、乙碰撞后甲的速度大小为 0.1 m/s，方向不变，碰撞时间极短且不计，重力加速度 g 取 10 m/s²。（1）通过计算，判断乙算珠能否滑动到边框 a；（2）求甲算珠从拨出到停下所需的时间。",
+   "opts": [],
+   "ans": "（1）能；（2）0.2 s",
+   "exp": "（1）算珠滑动加速度 a=μg=1 m/s²。甲碰前速度 v1 满足 v1²=0.4²−2×1×0.035=0.09，得 v1=0.3 m/s；碰撞动量守恒 mv1=m×0.1+mv乙，得 v乙=0.2 m/s；乙滑行距离 s=v乙²÷(2a)=0.04÷2=0.02 m=2.0×10⁻² m，恰好到达边框 a，故能。（2）甲碰前时间 t1=(0.4−0.3)÷1=0.1 s，碰后停下时间 t2=0.1÷1=0.1 s，总时间 t=0.2 s。",
+   "real": true
+  }
+@@@ END

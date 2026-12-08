@@ -1,0 +1,27 @@
+@@@ RULE 变式题记录来源题目 ID
+@@@ FROM
+        src:"AI 变式 · "+String((orig&&orig.src)||"原题").slice(0,40),real:false,
+@@@ TO
+        src:"AI 变式 · "+String((orig&&orig.id)||"")+" · "+String((orig&&orig.src)||"原题").slice(0,30),real:false,
+@@@ END
+
+@@@ RULE 再开变式题时自动恢复可练习版本
+@@@ FROM
+      UI.sheet={type:"variant"}; UI.variantQid=q.id; UI.variantId="";
+@@@ TO
+      UI.sheet={type:"variant"}; UI.variantQid=q.id; UI.variantId="";
+      var savedV=(S.getAiVariants()||[]).find(function(x){ return String(x.src||"").indexOf("· "+q.id+" ·")>=0; });
+      if(savedV) UI.variantId=savedV.id;
+@@@ END
+
+@@@ RULE 从 AI 记录恢复变式题时直接显示可练习卡片
+@@@ FROM
+      if(key.indexOf("variant:")===0){ UI.aiQid=id; return App.openVariant(); }
+@@@ TO
+      if(key.indexOf("variant:")===0){
+        UI.aiQid=id;
+        var v=(S.getAiVariants()||[]).find(function(x){return x.id===id;});
+        if(v){ UI.variantId=id; PhysEngine.addQuestion(v); UI.sheet={type:"variant"}; renderSheet(); return; }
+        return App.openVariant();
+      }
+@@@ END

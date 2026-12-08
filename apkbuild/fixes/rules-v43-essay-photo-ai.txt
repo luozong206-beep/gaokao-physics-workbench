@@ -1,0 +1,311 @@
+@@@ RULE v43-essay-photo-css
+@@@ FROM
+/* bars */
+@@@ TO
+/* ===== v5.0 纸上作答拍照 & AI 识图判分 ===== */
+.paper-box{margin-top:10px;padding:11px;border-radius:12px;border:1.5px dashed var(--primary);background:var(--primary-soft)}
+.paper-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-weight:750;font-size:13px;color:var(--fg)}
+.paper-hd .tag{white-space:nowrap;flex-shrink:0}
+.paper-tip{font-size:12px;color:var(--muted);line-height:1.55;margin-bottom:8px}
+.paper-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.paper-thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px}
+.paper-thumb{position:relative;flex:0 0 112px;border:1px solid var(--border);border-radius:10px;background:var(--card);padding:4px;text-align:center}
+.paper-thumb img{display:block;width:104px;height:126px;object-fit:cover;border-radius:6px;background:#fff}
+.paper-thumb-bar{display:flex;justify-content:space-between;gap:4px;margin-top:4px}
+.paper-thumb-btn{flex:1;font-size:11px;padding:3px 4px;border-radius:6px;border:1px solid var(--border);background:var(--card-alt);color:var(--fg);cursor:pointer}
+.paper-thumb-btn.del{color:var(--err)}
+.paper-fallback{margin-top:8px;border:1px solid var(--border);border-radius:10px;background:var(--card);padding:7px 10px}
+.paper-fallback summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);list-style:none}
+.ai-grade-card{margin-top:10px;border:1.5px solid var(--primary);border-radius:12px;background:var(--card);padding:12px}
+.ai-grade-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ai-grade-score{font-size:20px;font-weight:850;letter-spacing:-.02em}
+.ai-grade-err{background:var(--err-soft);border-left:3px solid var(--err);color:var(--err);padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.6;margin-bottom:8px;font-weight:650}
+.ai-grade-ok{background:var(--ok-soft);border-left:3px solid var(--ok);color:var(--ok);padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.6;margin-bottom:8px;font-weight:650}
+.ai-grade-steps{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.ai-grade-step{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12.5px;line-height:1.55}
+.ai-grade-pts{flex-shrink:0;font-weight:800;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:6px;font-size:11.5px}
+.ai-grade-pts.ok{background:var(--ok-soft);color:var(--ok)}
+.ai-grade-pts.bad{background:var(--err-soft);color:var(--err)}
+.ai-grade-ocr{background:var(--card-alt);border-radius:8px;padding:7px 9px;font-size:12px;line-height:1.6;margin:6px 0}
+.ai-grade-ocr summary{cursor:pointer;font-weight:700;color:var(--muted)}
+
+/* bars */
+@@@ END
+
+@@@ RULE v43-ai-grade-handwritten
+@@@ FROM
+  function hasVision(){ return !!visionConfig(); }
+  global.PhysAI={chat:aiChat,renderMd,cancel:cancelAi,visionConfig,hasVision,stream(messages,onDone,seed){
+@@@ TO
+  function hasVision(){ return !!visionConfig(); }
+
+  /* ---------- v5.0 纸面手写解答 AI 识图判分 ---------- */
+  function parseGradeJson(raw){
+    var s=String(raw||"").trim();
+    var cleaned=s.replace(/```[a-zA-Z]*\r?\n?/g,"").replace(/```/g,"").trim();
+    var i0=cleaned.indexOf("{"), i1=cleaned.lastIndexOf("}");
+    var obj=null;
+    if(i0>=0 && i1>i0){
+      try{ obj=JSON.parse(cleaned.slice(i0,i1+1)); }catch(_){ obj=null; }
+    }
+    if(!obj || typeof obj!=="object"){
+      return {ocr:"",score:null,maxScore:10,rate:null,firstErrorStep:"",steps:[],advice:s.slice(0,500)||"未能识别手写评分 JSON，请核对下方参考答案手动自评。",rawText:true};
+    }
+    var maxS=Number(obj.maxScore)>0?Number(obj.maxScore):10;
+    var sc=(obj.score!==undefined&&obj.score!==null&&!isNaN(Number(obj.score)))?Math.max(0,Math.min(maxS,Number(obj.score))):null;
+    var rt=(obj.rate!==undefined&&obj.rate!==null&&!isNaN(Number(obj.rate)))?Number(obj.rate):(sc!==null?(sc/maxS):null);
+    if(rt!==null) rt=Math.max(0,Math.min(1,Number(rt.toFixed(2))));
+    var steps=Array.isArray(obj.steps)?obj.steps.slice(0,8).map(function(st){
+      st=st||{};
+      var full=Number(st.full)>0?Number(st.full):2;
+      var got=Number(st.got)>=0?Math.min(full,Number(st.got)):0;
+      return {name:String(st.name||"解题步骤").slice(0,40),got:got,full:full,ok:(st.ok!==undefined?!!st.ok:(got>=full)),comment:String(st.comment||"").slice(0,180)};
+    }):[];
+    return {
+      ocr:String(obj.ocr||"").slice(0,1800),
+      score:sc,
+      maxScore:maxS,
+      rate:rt,
+      firstErrorStep:String(obj.firstErrorStep||"").slice(0,220),
+      steps:steps,
+      advice:String(obj.advice||"").slice(0,600),
+      rawText:false
+    };
+  }
+
+  async function gradeHandwritten(q,photos,opts){
+    var vcfg=visionConfig();
+    if(!vcfg) throw new Error("未配置 DeepSeek 视觉能力（或已关闭识图）");
+    var list=Array.isArray(photos)?photos.slice(0,3):[];
+    if(!list.length) throw new Error("请先拍摄或上传纸面解答照片");
+    var subText=(q.subs&&q.subs.length)?q.subs.map(function(sb){return sb.t+"（参考："+(sb.ans||"")+"）";}).join("\n"):"";
+    var sys="你是严厉而精准的高考物理阅卷老师。请先完整辨认学生手写答题纸照片中的受力、公式、代数与最终数值，再逐条对照标准解答与给分点判分。"+
+      "务必只输出严格 JSON 对象（不要输出 Markdown 以外的多余前缀），格式为："+
+      "{\"ocr\":\"识别出的完整手写步骤文本\",\"score\":8,\"maxScore\":10,\"rate\":0.8,\"firstErrorStep\":\"第2步某方程漏掉负号或无错留空字符串\",\"steps\":[{\"name\":\"核心物理方程\",\"got\":4,\"full\":4,\"ok\":true,\"comment\":\"列式正确\"}],\"advice\":\"规范化物理书写与计算改进建议\"}。";
+    var promptText="【题目】\n"+String(q.stem||"")+(subText?("\n【小问】\n"+subText):"")+
+      "\n【标准答案】\n"+String(q.ans||"")+
+      "\n【参考解析】\n"+String(q.exp||"")+
+      "\n请阅读附带的学生纸面手写解答照片并按步骤给分，准确定位首个出错步骤。";
+    var userParts=[{type:"text",text:promptText}];
+    for(var i=0;i<list.length;i++){
+      var url=(list[i]&&list[i].dataUrl)?list[i].dataUrl:"";
+      if(url) userParts.push({type:"image_url",image_url:{url:url}});
+    }
+    var raw=await aiChat([{role:"system",content:sys},{role:"user",content:userParts}],{
+      cfg:vcfg, noFormulaRule:true, maxTokens:(opts&&opts.maxTokens)||1600, timeout:(opts&&opts.timeout)||60000
+    });
+    return parseGradeJson(raw);
+  }
+
+  global.PhysAI={chat:aiChat,renderMd,cancel:cancelAi,visionConfig,hasVision,parseGradeJson,gradeHandwritten,stream(messages,onDone,seed){
+@@@ END
+
+@@@ RULE v43-session-essay-photo
+@@@ FROM
+    if(isEssay){
+      // 参考答案只在学生提交作答之后出现；考试模式交卷前一律不显示
+      if(ans.revealed&&!examMode){
+        reveal=`<div class="reveal-panel" style="background:var(--card-alt)">
+          <div style="font-weight:750;margin-bottom:6px">📖 参考答案与评分要点</div>
+          <div style="line-height:1.75">${rmt(q.exp)}</div>
+          <div class="mini-note" style="margin-top:8px">对照评分标准自评得分率（写入掌握度与复习调度）：</div>
+          <div class="cause-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip ${ans.rate===r?"on":""}" onclick="App.setEssayRate(${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+        </div>`;
+      }
+    }else if(ans.done&&!examMode){
+@@@ TO
+    if(isEssay){
+      // 参考答案与 AI 判分报告：提交或拍照 AI 判分后出现；考试模式交卷前一律不显示
+      if(ans.revealed&&!examMode){
+        const g=ans.aiGrade||null;
+        const gCard=g?`<div class="ai-grade-card">
+          <div class="ai-grade-hd">
+            <span style="font-weight:800">🤖 AI 手写纸面批改报告</span>
+            ${g.score!==null?`<span class="ai-grade-score" style="color:${(g.rate||0)>=0.85?"var(--ok)":((g.rate||0)>=0.6?"var(--warn)":"var(--err)")}">${g.score} / ${g.maxScore} <span class="tag">${Math.round((g.rate||0)*100)}%</span></span>`:""}
+          </div>
+          ${g.firstErrorStep?`<div class="ai-grade-err">🚩 首个出错步骤：${esc(g.firstErrorStep)}</div>`:`<div class="ai-grade-ok">✅ 关键物理规律、公式推导与数值结果基本无扣分</div>`}
+          ${(g.steps&&g.steps.length)?`<div class="ai-grade-steps">${g.steps.map(st=>`<div class="ai-grade-step"><div><b>${esc(st.name)}</b><div class="mini-note">${esc(st.comment)}</div></div><span class="ai-grade-pts ${st.ok?"ok":"bad"}">${st.got}/${st.full}</span></div>`).join("")}</div>`:""}
+          ${g.ocr?`<details class="ai-grade-ocr"><summary>👁 查看 AI 识别的手写步骤（OCR）</summary><div style="margin-top:5px;white-space:pre-wrap">${esc(g.ocr)}</div></details>`:""}
+          ${g.advice?`<div class="mini-note" style="margin-top:6px;color:var(--fg)"><b>💡 批改建议：</b>${rmt(g.advice)}</div>`:""}
+        </div>`:"";
+        reveal=`${gCard}<div class="reveal-panel" style="background:var(--card-alt)">
+          <div style="font-weight:750;margin-bottom:6px">📖 参考答案与评分要点</div>
+          <div style="line-height:1.75">${rmt(q.exp)}</div>
+          <div class="mini-note" style="margin-top:8px">${g?"AI 已按得分率自动记入掌握度，也可手动微调：":"对照评分标准自评得分率（写入掌握度与复习调度）："}</div>
+          <div class="cause-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip ${ans.rate===r?"on":""}" onclick="App.setEssayRate(${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+        </div>`;
+      }
+    }else if(ans.done&&!examMode){
+@@@ END
+
+@@@ RULE v43-essay-box-paper
+@@@ FROM
+    const stepLabels=["① 研究对象与受力/过程分析","② 关键物理规律与方程","③ 代入已知量求解","④ 结果检验（单位/方向/临界）"];
+    const essayBox=isEssay?`<div style="margin-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px">
+          <div class="exp-label" style="margin:0">✍️ 我的解答（先独立完成，再对照答案）</div>
+          <div style="display:flex;gap:6px">
+            ${(q.type==="calculation"&&!subList.length)?`<button type="button" class="btn sm ghost" style="min-height:30px;padding:2px 8px" onclick="App.toggleStepFrame()">${useFrame?"自由手写":"🪜 分步框架"}</button>`:""}
+            ${!subList.length&&!useFrame?`<button type="button" class="mic-btn" style="min-height:30px" onclick="PhysAudio.voiceInput('essay-answer')" aria-label="语音输入">🎤</button>`:""}
+          </div>
+        </div>
+        ${subList.length
+          ? subList.map((sb,i)=>`<div style="margin-bottom:9px"><div style="font-size:12.5px;line-height:1.6;margin-bottom:4px">${esc(sb.t)}</div><textarea id="sub-answer-${i}" rows="2" placeholder="写出这一问的解答" oninput="App.setSubAnswer(${i},this.value)">${esc(subVals[i]||"")}</textarea></div>`).join("")
+          : (useFrame
+            ? stepLabels.map((lb,i)=>`<div class="step-box"><div class="step-box-hd"><span>${lb}</span></div><textarea rows="2" placeholder="填写这一步思路或方程…" oninput="App.setCalcStep(${i},this.value)">${esc(stepVals[i]||"")}</textarea></div>`).join("")
+            : `<textarea id="essay-answer" rows="4" placeholder="${examMode?"写出解题过程、公式与结果，交卷后对照参考答案自评":"写出解题过程、公式与结果；可留空直接查看参考答案"}" oninput="App.setEssayAnswer(this.value)">${esc(ans.myAnswer||"")}</textarea>`)}
+      </div>`:"";
+@@@ TO
+    const stepLabels=["① 研究对象与受力/过程分析","② 关键物理规律与方程","③ 代入已知量求解","④ 结果检验（单位/方向/临界）"];
+    const paperList=(ss.paperPhotos&&ss.paperPhotos[q.id])||[];
+    const hasTyped=!!((ans.myAnswer&&ans.myAnswer.trim())||useFrame||(subVals&&subVals.some(x=>x)));
+    const essayBox=isEssay?`<div class="paper-box">
+        <div class="paper-hd"><span>📝 我的解答（纸上演算 → 拍照发给 AI 识图判分）</span><span class="tag pri">${paperList.length}/3 页</span></div>
+        <div class="paper-tip">推荐先在草稿纸完整写出公式、代入与结果，完成后直接拍下答题纸交由 AI 按高考采分点批改，定位首个出错步骤。</div>
+        <div class="paper-actions">
+          <button type="button" class="btn primary sm" onclick="App.triggerEssayCam()">📷 拍纸面解答</button>
+          <button type="button" class="btn sm" onclick="App.triggerEssayGal()">🖼 相册选答题纸</button>
+        </div>
+        <input id="essay-cam-in" type="file" accept="image/*" capture="environment" style="display:none" onchange="App.onEssayPhoto(this)">
+        <input id="essay-gal-in" type="file" accept="image/*" multiple style="display:none" onchange="App.onEssayPhoto(this)">
+        ${paperList.length?`<div class="paper-thumbs">${paperList.map((p,pi)=>`<div class="paper-thumb">
+            <img src="${p.dataUrl}" alt="答题纸第${pi+1}页">
+            <div class="paper-thumb-bar">
+              <button type="button" class="paper-thumb-btn" onclick="App.toggleEssayEnhance('${q.id}',${pi})">${p.enhanced?"✨ 已增强":"原图"}</button>
+              <button type="button" class="paper-thumb-btn del" onclick="App.removeEssayPhoto('${q.id}',${pi})">删</button>
+            </div>
+          </div>`).join("")}</div>
+          ${!examMode?`<button type="button" class="btn ok" style="width:100%;margin-top:8px" ${ans.grading?"disabled":""} onclick="App.gradeEssayPhoto('${q.id}')">${ans.grading?"⏳ AI 正在识别手写步骤并判分…":"🤖 AI 识图按步骤判分（自动记分）"}</button>`:""}`:""}
+        ${subList.length?`<div style="margin-top:8px">${subList.map((sb,i)=>`<div style="font-size:12.5px;line-height:1.55;color:var(--fg)">${rmt(sb.t)}</div>`).join("")}</div>`:""}
+        <details class="paper-fallback" ${hasTyped?"open":""}>
+          <summary>⌨️ 不便拍照？展开手打/语音/分步输入作答</summary>
+          <div style="margin-top:8px">
+            <div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:5px">
+              ${(q.type==="calculation"&&!subList.length)?`<button type="button" class="btn sm ghost" style="min-height:30px;padding:2px 8px" onclick="App.toggleStepFrame()">${useFrame?"自由手写":"🪜 分步框架"}</button>`:""}
+              ${!subList.length&&!useFrame?`<button type="button" class="mic-btn" style="min-height:30px" onclick="PhysAudio.voiceInput('essay-answer')" aria-label="语音输入">🎤</button>`:""}
+            </div>
+            ${subList.length
+              ? subList.map((sb,i)=>`<div style="margin-bottom:9px"><div style="font-size:12.5px;line-height:1.6;margin-bottom:4px">${esc(sb.t)}</div><textarea id="sub-answer-${i}" rows="2" placeholder="写出这一问的解答" oninput="App.setSubAnswer(${i},this.value)">${esc(subVals[i]||"")}</textarea></div>`).join("")
+              : (useFrame
+                ? stepLabels.map((lb,i)=>`<div class="step-box"><div class="step-box-hd"><span>${lb}</span></div><textarea rows="2" placeholder="填写这一步思路或方程…" oninput="App.setCalcStep(${i},this.value)">${esc(stepVals[i]||"")}</textarea></div>`).join("")
+                : `<textarea id="essay-answer" rows="3" placeholder="${examMode?"写出解题过程、公式与结果，交卷后对照参考答案自评":"可补充文字过程；也可直接上方拍照判分或查看参考答案"}" oninput="App.setEssayAnswer(this.value)">${esc(ans.myAnswer||"")}</textarea>`)}
+          </div>
+        </details>
+      </div>`:"";
+@@@ END
+
+@@@ RULE v43-essay-photo-methods
+@@@ FROM
+    setEssayRate(r){
+      const ss=UI.session; if(!ss)return; const q=ss.qs[ss.idx];
+      const prev=ss.answers[q.id]||{};
+      const ms=prev.ms||Math.max(1000,Math.min(1800000,Date.now()-(ss.qStart||Date.now())));
+      const a=Object.assign({},prev,{attemptId:prev.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6)),rate:r,done:true,correct:r>=0.85,ms:ms});
+      ss.answers[q.id]=a;
+      S.recordAttempt(q,a,r>=0.85,r>=0.85?"":"表述不规范或过程不完整",r);
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范",{confidence:a.confidence||"",hintLevel:Number(a.hintLevel)||0});
+      try{ App.syncReminderMeta(); }catch(_){}
+      persistSessionDraft(); renderView("none",true); toast("已记录自评 "+Math.round(r*100)+"%");
+    },
+@@@ TO
+    triggerEssayCam(){ const el=document.getElementById("essay-cam-in"); if(el) el.click(); },
+    triggerEssayGal(){ const el=document.getElementById("essay-gal-in"); if(el) el.click(); },
+    async onEssayPhoto(input){
+      const ss=UI.session; if(!ss||!input||!input.files||!input.files.length) return;
+      const q=ss.qs[ss.idx]; if(!q) return;
+      ss.paperPhotos=ss.paperPhotos||{};
+      const arr=(ss.paperPhotos[q.id]||[]).slice(0,3);
+      const files=Array.prototype.slice.call(input.files,0,3-arr.length);
+      if(!files.length){ toast("最多支持上传 3 页答题纸"); input.value=""; return; }
+      for(let i=0;i<files.length;i++){
+        const f=files[i];
+        try{
+          const origUrl=await (function(file){
+            return new Promise((res,rej)=>{
+              const rd=new FileReader();
+              rd.onerror=()=>rej(new Error("读取失败"));
+              rd.onload=async ()=>{
+                try{
+                  const im=await PhysScan.load(rd.result);
+                  let w=im.naturalWidth||im.width, h=im.naturalHeight||im.height, m=1400;
+                  if(w>m||h>m){ const r=Math.min(m/w,m/h); w=Math.round(w*r); h=Math.round(h*r); }
+                  const cv=document.createElement("canvas"); cv.width=w; cv.height=h;
+                  const cx=cv.getContext("2d"); cx.fillStyle="#fff"; cx.fillRect(0,0,w,h); cx.drawImage(im,0,0,w,h);
+                  res(cv.toDataURL("image/jpeg",0.84));
+                }catch(e){ rej(e); }
+              };
+              rd.readAsDataURL(file);
+            });
+          })(f);
+          let enhUrl=origUrl;
+          try{
+            const quad=await PhysScan.detect(origUrl);
+            enhUrl=await PhysScan.render(origUrl,quad,"auto",1400);
+          }catch(_){}
+          arr.push({origUrl:origUrl,enhUrl:enhUrl,dataUrl:enhUrl,enhanced:true});
+        }catch(e){ toast("照片读取失败："+(e&&e.message||e)); }
+      }
+      ss.paperPhotos[q.id]=arr;
+      input.value="";
+      renderView("none",true);
+      toast("已添加答题纸照片（"+arr.length+" 页）");
+    },
+    toggleEssayEnhance(qid,idx){
+      const ss=UI.session; if(!ss||!ss.paperPhotos||!ss.paperPhotos[qid]) return;
+      const p=ss.paperPhotos[qid][idx]; if(!p) return;
+      p.enhanced=!p.enhanced;
+      p.dataUrl=p.enhanced?(p.enhUrl||p.origUrl):(p.origUrl||p.enhUrl);
+      renderView("none",true);
+    },
+    removeEssayPhoto(qid,idx){
+      const ss=UI.session; if(!ss||!ss.paperPhotos||!ss.paperPhotos[qid]) return;
+      ss.paperPhotos[qid].splice(idx,1);
+      renderView("none",true);
+    },
+    async gradeEssayPhoto(qid){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx]; if(!q||q.id!==qid) return;
+      const photos=(ss.paperPhotos&&ss.paperPhotos[qid])||[];
+      if(!photos.length){ toast("请先拍纸面解答或选答题纸照片"); return; }
+      if(!PhysAI.hasVision()){
+        ss.answers[q.id]=Object.assign({},ss.answers[q.id],{revealed:true});
+        renderView("none",true);
+        toast("未启用 DeepSeek 识图（请在设置填 DeepSeek Key），已展开参考答案供核对自评");
+        return;
+      }
+      ss.answers[q.id]=Object.assign({},ss.answers[q.id],{grading:true});
+      renderView("none",true);
+      try{
+        const res=await PhysAI.gradeHandwritten(q,photos);
+        const curA=ss.answers[q.id]||{};
+        ss.answers[q.id]=Object.assign({},curA,{grading:false,revealed:true,aiGrade:res});
+        if(typeof res.rate==="number"){
+          const choices=[1,0.8,0.6,0.4,0.2,0];
+          let best=res.rate;
+          for(let i=0;i<choices.length;i++){ if(Math.abs(choices[i]-res.rate)<=0.08){ best=choices[i]; break; } }
+          this.setEssayRate(best,true);
+          toast("AI 批改完成：得分率 "+Math.round(best*100)+"%");
+        }else{
+          persistSessionDraft(); renderView("none",true);
+          toast("AI 批改完成，请对照下方建议选择得分率");
+        }
+      }catch(e){
+        ss.answers[q.id]=Object.assign({},ss.answers[q.id],{grading:false,revealed:true});
+        renderView("none",true);
+        toast("AI 识图判分失败："+(e&&e.message||"请检查网络与 Key")+"，已展开参考答案");
+      }
+    },
+    setEssayRate(r,silent){
+      const ss=UI.session; if(!ss)return; const q=ss.qs[ss.idx];
+      const prev=ss.answers[q.id]||{};
+      const ms=prev.ms||Math.max(1000,Math.min(1800000,Date.now()-(ss.qStart||Date.now())));
+      const g=prev.aiGrade||null;
+      const causeStr=(r>=0.85)?"":((g&&g.firstErrorStep)?("计算/推导："+g.firstErrorStep.slice(0,24)):"表述不规范或过程不完整");
+      const a=Object.assign({},prev,{attemptId:prev.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6)),rate:r,done:true,correct:r>=0.85,ms:ms});
+      ss.answers[q.id]=a;
+      S.recordAttempt(q,a,r>=0.85,causeStr,r);
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范",{confidence:a.confidence||"",hintLevel:Number(a.hintLevel)||0});
+      try{ App.syncReminderMeta(); }catch(_){}
+      persistSessionDraft(); renderView("none",true); if(!silent) toast("已记录自评 "+Math.round(r*100)+"%");
+    },
+@@@ END

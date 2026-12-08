@@ -1,0 +1,111 @@
+@@@ RULE App 增加费曼反讲与一题多解
+@@@ FROM
+    /* AI 变式题：把模型输出结构化后注入题库，可以直接作答 */
+@@@ TO
+    /* 费曼反讲：让学生讲，AI 挑错并追问 */
+    openFeynman(id){
+      if(!App.aiReady()) return;
+      var k=E.getKp(id); if(!k) return;
+      UI.sheet={type:"feynman",id,kpTitle:k.t};
+      var st=E.computeMastery().kpStatus[id]||{};
+      var msgs=[
+        {role:"system",content:"你是「费曼学习法」教练。学生要用自己的话讲知识点，你负责检验他是不是真懂。规则：1)先抛一个开放问题，要求他用自己的话和生活里的画面解释，不许背公式；2)他回答后，先肯定讲对的点，再明确指出哪句话只是背术语、没讲清机制，然后追问更深一层；3)给出「理解分」(0-100)和一条具体改进建议；4)每次以学生需要回答的问题结尾，引导他继续讲。用中文 Markdown，语气鼓励但严格，不要一次讲完。"},
+        {role:"user",content:"知识点：「"+k.t+"」\n要点："+k.p.join("；")+"\n当前掌握度："+(st.pct||0)+"%。\n请抛出第一个问题，让学生开始讲。"}
+      ];
+      App.restoreAi("feynman:"+id,"费曼反讲 · "+k.t,msgs);
+    },
+    feynmanFollowup(){
+      if(!App.aiReady()) return;
+      var el=document.getElementById("ai-follow"); var v=(el&&el.value||"").trim(); if(!v) return;
+      if(el) el.value="";
+      if(!UI.aiHist) UI.aiHist=[];
+      UI.aiHist.push({role:"user",content:v});
+      UI.aiBuf+="\n\n---\n**🗣 我的讲解：**"+v+"\n\n";
+      var out=document.getElementById("ai-out");
+      if(out) out.innerHTML=renderMd(UI.aiBuf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+      streamAi(UI.aiHist,function(){ App.persistAi(); },UI.aiBuf);
+    },
+    openAltSolution(){
+      if(!App.aiReady()) return;
+      var q=UI.aiQid?E.getQuestion(UI.aiQid):null;
+      if(!q){ toast("请先打开一道题的 AI 讲解"); return; }
+      UI.sheet={type:"aiexplain"};
+      var LETTERS="ABCDEFG";
+      var opts=(q.opts||[]).map(function(o,i){return (LETTERS[i]||String(i+1))+". "+o;}).join("\n");
+      var kps=(q.k||[]).map(function(id){return (E.getKp(id)||{}).t||id;}).join("、");
+      var msgs=[
+        {role:"system",content:"你是高中物理「一题多解」专家。请用与常规解法不同的思路再讲这道题：优先用能量观点、图像法或等效模型之一，说清为什么这种方法更快、适用条件是什么；最后对比两种方法各自什么时候好用。用中文 Markdown，不要再复述一遍标准答案。"},
+        {role:"user",content:"题目："+q.stem+"\n选项："+opts+"\n正确答案："+q.ans+"\n参考解析："+q.exp+"\n考点："+kps+"\n请给出另一种解法。"}
+      ];
+      App.restoreAi("alt:"+q.id,"一题多解 · "+q.id,msgs);
+    },
+    /* AI 变式题：把模型输出结构化后注入题库，可以直接作答 */
+@@@ END
+
+@@@ RULE 记录恢复支持费曼与多解
+@@@ FROM
+      if(key.indexOf("tutor:")===0) return App.openKpTutor(id);
+@@@ TO
+      if(key.indexOf("feynman:")===0) return App.openFeynman(id);
+      if(key.indexOf("alt:")===0){ UI.aiQid=id; return App.openAltSolution(); }
+      if(key.indexOf("tutor:")===0) return App.openKpTutor(id);
+@@@ END
+
+@@@ RULE AI 老师页加费曼入口
+@@@ FROM
+      body=`<div class="mini-note" style="margin-bottom:8px">${esc(sh.kpTitle||"")} · 有不懂的地方直接问，AI 老师会一步步讲</div>
+@@@ TO
+      body=`<div class="mini-note" style="margin-bottom:8px">${esc(sh.kpTitle||"")} · 有不懂的地方直接问，AI 老师会一步步讲</div>
+        <div class="btn-row" style="margin:0 0 9px"><button class="btn sm" onclick="App.closeSheet();App.openFeynman('${sh.id}')">🗣 反过来，我讲给它听（费曼模式）</button></div>
+@@@ END
+
+@@@ RULE 深度复习页加费曼入口
+@@@ FROM
+          <button class="btn primary" onclick="App.closeSheet();App.openKpTutor('${k.id}')">🤖 问 AI 老师（深入答疑）</button>
+@@@ TO
+          <button class="btn primary" onclick="App.closeSheet();App.openKpTutor('${k.id}')">🤖 问 AI 老师（深入答疑）</button>
+          <button class="btn" onclick="App.closeSheet();App.openFeynman('${k.id}')">🗣 我讲你听</button>
+@@@ END
+
+@@@ RULE 讲解页加一题多解入口
+@@@ FROM
+          <button class="btn sm" onclick="App.openVariant()">🎲 生成同类变式题</button>
+@@@ TO
+          <button class="btn sm" onclick="App.openAltSolution()">🔄 换种方法讲</button>
+          <button class="btn sm" onclick="App.openVariant()">🎲 生成同类变式题</button>
+@@@ END
+
+@@@ RULE 未配 Key 引导页补充费曼能力
+@@@ FROM
+          <div>📊 <b>学情报告</b>：按你的作答数据写诊断：先补哪一块、补几天。</div>
+@@@ TO
+          <div>📊 <b>学情报告</b>：按你的作答数据写诊断：先补哪一块、补几天。</div>
+          <div>🗣 <b>费曼反讲</b>：这次换你讲，AI 揪出"背了但没懂"的地方，再追问一层。</div>
+@@@ END
+
+@@@ RULE 新增费曼反讲弹层
+@@@ FROM
+    } else if(sh.type==="backup"){
+@@@ TO
+    } else if(sh.type==="feynman"){
+      title="🗣 费曼反讲 · "+esc(sh.kpTitle||"");
+      body=`<div class="mini-note">这次换你讲。别背公式——用你自己的话和生活里的画面解释，AI 会挑出"背了但没懂"的地方，再追问一层，最后给理解分。</div>
+        <div id="ai-out" class="rich-text" style="font-size:13.5px;line-height:1.8">${renderMd(UI.aiBuf||"")}<span class="ai-dots"><i></i><i></i><i></i></span></div>
+        <div class="mini-note" id="ai-err" style="color:var(--err)"></div>
+        <div class="mini-note" style="margin-top:10px">讲不清的时候，回到这个考点的图解再看一眼，然后用自己的话重讲一遍。</div>`;
+      footer=`<div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="ai-follow" style="flex:1;min-width:0" placeholder="用你自己的话讲给它听…" onkeydown="if(event.key==='Enter')App.feynmanFollowup()">
+        <button class="btn sm primary" style="flex-shrink:0;min-height:38px" onclick="App.feynmanFollowup()">发送</button></div>`;
+    } else if(sh.type==="backup"){
+@@@ END
+
+@@@ RULE 学生输入先落盘，AI 失败也不丢
+@@@ COUNT -1
+@@@ FROM
+      var out=document.getElementById("ai-out");
+      if(out) out.innerHTML=renderMd(UI.aiBuf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+@@@ TO
+      App.persistAi();
+      var out=document.getElementById("ai-out");
+      if(out) out.innerHTML=renderMd(UI.aiBuf)+'<span class="ai-dots"><i></i><i></i><i></i></span>';
+@@@ END

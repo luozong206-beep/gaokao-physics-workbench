@@ -1,0 +1,80 @@
+@@@ RULE 原生保存图片封装
+@@@ FROM
+  function nativeAutoBackup(name,content){
+@@@ TO
+  function nativeSaveImage(name,dataUrl){
+    return new Promise((resolve,reject)=>{
+      if(!global.PhysNative||!global.PhysNative.saveImage){ reject(new Error("当前环境不支持保存图片")); return; }
+      const id=++__fileSeq, key=String(id);
+      const timer=setTimeout(()=>{ if(__fileCb[key]){ delete __fileCb[key]; reject(new Error("保存图片超时")); } },20000);
+      __fileCb[key]=(ok,msg)=>{ clearTimeout(timer); ok?resolve(msg):reject(new Error(msg||"保存图片失败")); };
+      try{ global.PhysNative.saveImage(name,dataUrl,key); }catch(e){ clearTimeout(timer); delete __fileCb[key]; reject(e); }
+    });
+  }
+  function nativeAutoBackup(name,content){
+@@@ END
+
+@@@ RULE 周报图片生成
+@@@ FROM
+    async doAutoBackup(silent){
+@@@ TO
+    async weeklyPoster(){
+      try{
+        const ws=getWeeklyStats();
+        const now=new Date(); now.setHours(0,0,0,0);
+        const mon=new Date(now.getTime()-((now.getDay()+6)%7)*86400000);
+        const sun=new Date(mon.getTime()+6*86400000);
+        const fmt=d=>(d.getMonth()+1)+"月"+d.getDate()+"日";
+        const c=document.createElement("canvas"); c.width=1080; c.height=1350;
+        const x=c.getContext("2d");
+        const g=x.createLinearGradient(0,0,1080,1350);
+        g.addColorStop(0,"#101a3a"); g.addColorStop(1,"#232f6b");
+        x.fillStyle=g; x.fillRect(0,0,1080,1350);
+        x.fillStyle="#a5b4fc"; x.font="500 30px sans-serif"; x.fillText("PHYSICS WORKBENCH",72,110);
+        x.fillStyle="#ffffff"; x.font="bold 68px sans-serif"; x.fillText("物理学习周报",72,200);
+        x.fillStyle="#c7d2fe"; x.font="30px sans-serif"; x.fillText(fmt(mon)+" — "+fmt(sun),72,250);
+
+        const cells=[["本周做题",ws.n+" 道"],["正确率",ws.pct+"%"],["学习时长",fmtDur(ws.ms)],["错题次数",ws.missN+" 次"]];
+        cells.forEach((it,i)=>{
+          const cx=72+(i%2)*500, cy=330+Math.floor(i/2)*230;
+          x.fillStyle="rgba(255,255,255,.08)"; x.fillRect(cx,cy,456,190);
+          x.fillStyle="#c7d2fe"; x.font="30px sans-serif"; x.fillText(it[0],cx+34,cy+56);
+          x.fillStyle="#ffffff"; x.font="bold 72px sans-serif"; x.fillText(it[1],cx+34,cy+146,380);
+        });
+
+        x.fillStyle="#ffffff"; x.font="bold 38px sans-serif"; x.fillText("本周最薄弱考点",72,860);
+        if(ws.weak.length){
+          ws.weak.forEach((w,i)=>{
+            const y=930+i*92;
+            x.fillStyle="#c7d2fe"; x.font="32px sans-serif";
+            const nm=String(w.t||""); x.fillText((i+1)+". "+(nm.length>18?nm.slice(0,18)+"…":nm),72,y,760);
+            x.fillStyle="#fbbf24"; x.font="bold 32px sans-serif"; x.fillText(w.c+" 次",900,y);
+            x.fillStyle="rgba(255,255,255,.14)"; x.fillRect(72,y+18,880,8);
+            x.fillStyle="#fbbf24"; x.fillRect(72,y+18,Math.min(880,180+w.c*120),8);
+          });
+        }else{
+          x.fillStyle="#c7d2fe"; x.font="32px sans-serif"; x.fillText("本周没有明显薄弱点，保持节奏。",72,940,900);
+        }
+        x.fillStyle="rgba(255,255,255,.5)"; x.font="26px sans-serif"; x.fillText("物理工作台 · 每天 10 分钟，清掉一处漏洞",72,1260);
+        const data=c.toDataURL("image/png");
+        const stamp=new Date().toISOString().slice(0,10);
+        if(global.PhysNative&&global.PhysNative.saveImage){
+          const path=await nativeSaveImage("物理周报_"+stamp+".png",data);
+          toast("周报图片已保存："+(path||"Pictures 目录"));
+          return path;
+        }
+        const a=document.createElement("a"); a.href=data; a.download="物理周报_"+stamp+".png";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        toast("周报图片已生成");
+        return "";
+      }catch(e){ toast("生成图片失败："+(e&&e.message||e)); return ""; }
+    },
+    async doAutoBackup(silent){
+@@@ END
+
+@@@ RULE 周报卡片加入图片按钮
+@@@ FROM
+          <button class="btn sm ghost" style="width:100%;margin-top:9px" onclick="App.copyWeeklyReport()">📋 复制周报</button>`
+@@@ TO
+          <div class="btn-row" style="margin-top:9px"><button class="btn sm ghost" style="flex:1" onclick="App.copyWeeklyReport()">📋 复制周报</button><button class="btn sm ghost" style="flex:1" onclick="App.weeklyPoster()">🖼 生成图片</button></div>`
+@@@ END

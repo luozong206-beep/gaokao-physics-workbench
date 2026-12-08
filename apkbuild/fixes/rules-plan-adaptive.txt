@@ -1,0 +1,129 @@
+@@@ RULE 计划自适应引擎
+@@@ FROM
+  function planToday(plan){
+@@@ TO
+  // 某考点最近 N 天的正确率（用于判断“是否已达标”）
+  function planAccFor(kpId,days){
+    if(!kpId) return {n:0,pct:0};
+    const st=S.getStateSync?S.getStateSync():null; if(!st) return {n:0,pct:0};
+    const since=Date.now()-(Number(days)||14)*86400000;
+    const arr=(st.attempts||[]).filter(a=>a&&a.qid&&a.ts>=since&&((E.getQuestion(a.qid)||{}).k||[]).includes(kpId));
+    if(!arr.length) return {n:0,pct:0};
+    const ok=arr.filter(a=>Number(a.scoreRate)>=0.85).length;
+    return {n:arr.length,pct:Math.round(ok/arr.length*100)};
+  }
+  // 计划自适应：欠账顺延 / 欠账减量 / 达标升级 / 整卷提前进阶
+  // 每天只自动跑一次（planAdaptedOn），也可以手动强制重排
+  async function adaptPlan(force){
+    const p=S.getPlan(); if(!p||!Array.isArray(p.days)||!p.days.length) return {notes:[],changed:0};
+    const today=planDate(0);
+    const st=S.getSettingsSync?S.getSettingsSync():{};
+    if(!force&&st.planAdaptedOn===today) return {notes:p.adaptNotes||[],changed:0};
+    const notes=[]; let changed=0;
+    const days=p.days.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+    // A. 过期未完成 → 从今天（今天已完成则从明天）起每天一项重排
+    const overdue=days.filter(d=>!d.done&&String(d.date||"")<today);
+    if(overdue.length){
+      // 把「所有未完成任务」按原日期排序后从今天起每天一项重排，
+      // 避免只挪欠账任务、结果和今天原有任务撞在同一天
+      const pend=days.filter(d=>!d.done);
+      const todayDone=days.some(d=>d.date===today&&d.done);
+      const startOff=todayDone?1:0;
+      pend.forEach((d,i)=>{ d.date=planDate(startOff+i); });
+      changed+=overdue.length;
+      notes.push(`有 ${overdue.length} 天任务没完成，已从${startOff?"明天":"今天"}起每天一项重排`);
+      // B. 欠账 ≥2 天 → 今日减量，避免越欠越多
+      if(overdue.length>=2){
+        const first=overdue[0], nt=Math.max(6,Math.round((Number(first.target)||12)*0.7));
+        if(nt<Number(first.target)){ first.target=nt; notes.push(`连续欠账，题量降到 ${nt} 题先做完`); }
+      }
+    }
+    // C. 考点已达标（近 14 天 ≥3 次且正确率 ≥85%）→ 补漏任务改综合练习
+    const pending=p.days.filter(d=>!d.done);
+    let upgraded=0;
+    for(const d of pending){
+      if(upgraded>=3) break;
+      if(d.type!=="kp"||!d.kp) continue;
+      const acc=planAccFor(d.kp,14);
+      if(acc.n>=3&&acc.pct>=85){
+        d.type="free";
+        d.note=(d.note||"")+"（该考点近 14 天正确率 "+acc.pct+"%，改为综合练习）";
+        upgraded++; changed++;
+        notes.push(`${(E.getKp(d.kp)||{}).t||d.kp} 已达标，任务改为综合练习`);
+      }
+    }
+    // D. 整卷模拟 ≥80 分 → 提前进入综合训练
+    if(upgraded<3){
+      let last=null; try{ last=JSON.parse(sessionStorage.getItem("phys_last_result")||"null"); }catch(_){}
+      if(last&&/模拟/.test(String(last.title||""))&&Number(last.fullScore)>=100&&Number(last.score)>=80){
+        const t=pending.find(d=>d.type==="kp"&&!d.done);
+        if(t){
+          t.type="free";
+          t.note=(t.note||"")+"（整卷 "+last.score+"/100 已达标，提前进入综合训练）";
+          changed++;
+          notes.push("模拟卷 "+last.score+" 分已达标，剩余补漏改为综合训练");
+        }
+      }
+    }
+    p.adaptNotes=notes.slice(0,4); p.adaptedAt=Date.now();
+    await S.setPlan(p);
+    if(S.setSetting) await S.setSetting("planAdaptedOn",today);
+    return {notes:p.adaptNotes,changed};
+  }
+  function planToday(plan){
+@@@ END
+
+@@@ RULE 启动时跑一次计划自适应
+@@@ FROM
+    UI.ready=true;
+    renderView("view-fade");
+@@@ TO
+    UI.ready=true;
+    try{ await adaptPlan(false); }catch(_){}
+    renderView("view-fade");
+@@@ END
+
+@@@ RULE 打开计划页时顺带自适应
+@@@ FROM
+    openPlan(){ UI.sheet={type:"plan"}; renderSheet(); },
+@@@ TO
+    openPlan(){
+      UI.sheet={type:"plan"}; renderSheet();
+      adaptPlan(false).then(r=>{ if(r&&r.changed){ try{ renderSheet(); }catch(_){} } }).catch(()=>{});
+    },
+    async adaptNow(){
+      const r=await adaptPlan(true);
+      try{ renderSheet(); }catch(_){}
+      toast(r&&r.changed?("已按完成情况调整 "+r.changed+" 处"):"计划暂时不需要调整");
+    },
+@@@ END
+
+@@@ RULE 计划页展示自动调整说明
+@@@ FROM
+        body=`<div class="mini-note" style="margin-bottom:8px">${pl.source==="ai"?"AI 生成":"本地生成"} · 可直接修改标题、说明与题量，改动即时保存</div>
+          ${rows}
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn" onclick="App.planAdd()">＋ 添加一天</button>
+            <button class="btn ghost" onclick="App.regenPlan()">重新生成</button>
+          </div>
+@@@ TO
+        body=`<div class="mini-note" style="margin-bottom:8px">${pl.source==="ai"?"AI 生成":"本地生成"} · 可直接修改标题、说明与题量，改动即时保存</div>
+          ${(pl.adaptNotes&&pl.adaptNotes.length)?`<div class="note-box" style="border-color:var(--accent);background:var(--accent-soft);margin-bottom:9px">
+            <b style="font-size:12.5px">🤖 已按完成情况自动调整</b>
+            ${pl.adaptNotes.map(n=>`<div style="font-size:12.5px;margin-top:4px">· ${esc(n)}</div>`).join("")}
+          </div>`:""}
+          ${rows}
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn" onclick="App.planAdd()">＋ 添加一天</button>
+            <button class="btn ghost" onclick="App.regenPlan()">重新生成</button>
+          </div>
+          <button class="btn ghost" style="width:100%;margin-top:8px" onclick="App.adaptNow()">🔄 按最近完成情况重排</button>
+@@@ END
+
+@@@ RULE 暴露自适应接口（自检与外部调用）
+@@@ FROM
+    async adaptNow(){
+@@@ TO
+    planAdapt(force){ return adaptPlan(!!force); },
+    async adaptNow(){
+@@@ END

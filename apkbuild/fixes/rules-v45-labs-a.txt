@@ -1,0 +1,582 @@
+@@@ RULE v45-labs-a-css
+@@@ FROM
+.dpad-syn-badge{display:inline-block;margin:0 0 6px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:var(--primary-soft);color:var(--primary)}
+@@@ TO
+.dpad-syn-badge{display:inline-block;margin:0 0 6px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:var(--primary-soft);color:var(--primary)}
+/* ===== v6.0 全套高阶交互实验室样式 ===== */
+.eq-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;margin:3px;border-radius:9px;border:1.5px solid var(--border);background:var(--card-alt);color:var(--fg);font-size:12.5px;font-weight:650;cursor:pointer;text-align:left;line-height:1.55}
+.eq-chip.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
+.eq-chip.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.eq-chip.err{border-color:var(--err);background:var(--err-soft);color:var(--err)}
+.eq-chip-pool{display:flex;flex-wrap:wrap;margin:6px -3px 8px}
+.dom-chain{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.dom-node{position:relative;padding:8px 10px;border-radius:10px;border:1.5px solid var(--border);background:var(--card-alt);font-size:12.5px;line-height:1.65;transition:all .15s}
+.dom-node.on{border-color:var(--primary);background:var(--primary-soft)}
+.dom-node.warn{border-color:var(--warn);background:rgba(245,158,11,.13)}
+.dom-arrow{text-align:center;font-size:12px;font-weight:800;color:var(--primary);line-height:1}
+.vdiff-row{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:6px 0}
+.vdiff-col{padding:8px 9px;border-radius:9px;border:1px solid var(--border);background:var(--card-alt);font-size:12px;line-height:1.65}
+.vdiff-col.chg{border-color:var(--warn);background:rgba(245,158,11,.12)}
+.ref-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0}
+.ref-pane{border:1px solid var(--border);border-radius:10px;padding:7px 8px;background:var(--card-alt)}
+.ref-pane-hd{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;margin-bottom:4px;color:var(--fg)}
+.wave-svg-box{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:6px;margin:7px 0;text-align:center}
+.tri-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.tri-box{padding:6px;border-radius:9px;border:1px solid var(--border);background:var(--card-alt);text-align:center;font-size:11.5px}
+.tri-box b{display:block;font-size:15px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.fermi-anchors{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 8px}
+.fermi-anc{padding:2px 7px;border-radius:99px;font-size:11px;background:var(--primary-soft);color:var(--primary);font-weight:700}
+.app-opt .tag{white-space:nowrap;flex-shrink:0;margin-left:4px}
+@@@ END
+
+@@@ RULE v45-state-default
+@@@ FROM
+labHistory:[], fbdDone:{}, flawDone:{}, circuitDone:{}, methodDone:{}, conceptDone:{}, scratchpads:{}, modelStats:{} };
+@@@ TO
+labHistory:[], fbdDone:{}, flawDone:{}, circuitDone:{}, methodDone:{}, conceptDone:{}, scratchpads:{}, modelStats:{}, errorStepStats:{} };
+@@@ END
+
+@@@ RULE v45-state-migrate
+@@@ FROM
+    s.modelStats=Object.create(null);
+    if(raw.modelStats&&typeof raw.modelStats==="object"&&!Array.isArray(raw.modelStats)){
+      Object.keys(raw.modelStats).slice(0,24).forEach(k=>{
+        if(safeId(k)){ const v=raw.modelStats[k]||{}; s.modelStats[k]={ok:Math.max(0,Number(v.ok)||0),tot:Math.max(0,Number(v.tot)||0)}; }
+      });
+    }
+@@@ TO
+    s.modelStats=Object.create(null);
+    if(raw.modelStats&&typeof raw.modelStats==="object"&&!Array.isArray(raw.modelStats)){
+      Object.keys(raw.modelStats).slice(0,24).forEach(k=>{
+        if(safeId(k)){ const v=raw.modelStats[k]||{}; s.modelStats[k]={ok:Math.max(0,Number(v.ok)||0),tot:Math.max(0,Number(v.tot)||0)}; }
+      });
+    }
+    s.errorStepStats=Object.create(null);
+    if(raw.errorStepStats&&typeof raw.errorStepStats==="object"&&!Array.isArray(raw.errorStepStats)){
+      Object.keys(raw.errorStepStats).slice(0,24).forEach(k=>{
+        if(safeId(k)){ s.errorStepStats[k]=Math.max(0,Number(raw.errorStepStats[k])||0); }
+      });
+    }
+@@@ END
+
+@@@ RULE v45-store-errstep
+@@@ FROM
+    recordModelStat:(key,ok)=>{ if(!safeId(key)) return; const s=stateCache||defaultState(); s.modelStats=s.modelStats||{};
+      const cur=s.modelStats[key]||{ok:0,tot:0}; cur.tot++; if(ok) cur.ok++; s.modelStats[key]=cur; saveState(); },
+@@@ TO
+    recordModelStat:(key,ok)=>{ if(!safeId(key)) return; const s=stateCache||defaultState(); s.modelStats=s.modelStats||{};
+      const cur=s.modelStats[key]||{ok:0,tot:0}; cur.tot++; if(ok) cur.ok++; s.modelStats[key]=cur; saveState(); },
+    getErrorSteps:()=>{ const s=stateCache||defaultState(); return s.errorStepStats||{}; },
+    recordErrorStep:(tag)=>{ if(!safeId(tag)) return; const s=stateCache||defaultState(); s.errorStepStats=s.errorStepStats||{};
+      s.errorStepStats[tag]=(s.errorStepStats[tag]||0)+1; saveState(); },
+@@@ END
+
+@@@ RULE v45-classify-errstep
+@@@ FROM
+      const g=prev.aiGrade||null;
+      const causeStr=(r>=0.85)?"":((g&&g.firstErrorStep)?("计算/推导："+g.firstErrorStep.slice(0,24)):"表述不规范或过程不完整");
+@@@ TO
+      const g=prev.aiGrade||null;
+      const errTxt=(g&&g.firstErrorStep)?g.firstErrorStep:"";
+      const causeStr=(r>=0.85)?"":(errTxt?("计算/推导："+errTxt.slice(0,24)):"表述不规范或过程不完整");
+      if(r<0.85){
+        let eTag="crit_boundary";
+        if(/负号|方向|正交|分解|反了|夹角/.test(errTxt)) eTag="vector_sign";
+        else if(/安培力|洛伦兹|左手|右手|感生/.test(errTxt)) eTag="ampere_dir";
+        else if(/相对位移|划痕|传送带|木板|生热/.test(errTxt)) eTag="rel_motion";
+        else if(/刹车|停下|时间/.test(errTxt)) eTag="stop_time";
+        else if(/内接|外接|分压|限流|量程|内阻/.test(errTxt)) eTag="circuit_meter";
+        else if(/有效数字|单位|漏写/.test(errTxt)) eTag="sigfig_unit";
+        else if(/能量|机械能|动量守恒/.test(errTxt)) eTag="energy_loss";
+        S.recordErrorStep(eTag);
+      }
+@@@ END
+
+@@@ RULE v45-labs-a-modules
+@@@ FROM
+    return {render:render,setChain:setChain,CHAINS:CHAINS};
+  })();
+  const PhysLabs={
+@@@ TO
+    return {render:render,setChain:setChain,CHAINS:CHAINS};
+  })();
+
+  /* ==================== T. 计算大题「不硬算·只列核心方程」快训 (EqBuilderLab) ==================== */
+  const EqBuilderLab=(function(){
+    var SCENES=[
+      {id:"eq_inc",title:"1. 粗糙斜面向上匀加速",stem:"质量 m 的物块静置在倾角 θ 的斜面上，动摩擦因数 μ，受平行斜面向上的恒力 F 拉动上滑，经时间 t 撤去 F，求上滑总距离与速度。",
+       chips:[
+         {id:"c1",txt:"F − mgsinθ − μmgcosθ = ma₁",ok:true,pts:3,why:"采分核心：沿斜面正交分解列牛二律"},
+         {id:"c2",txt:"撤 F 后：mgsinθ + μmgcosθ = ma₂",ok:true,pts:3,why:"采分核心：重力分力与阻力同向阻碍上滑"},
+         {id:"c3",txt:"临界约束：F > mgsinθ + μmgcosθ（能启动）",ok:true,pts:2,why:"临界隐含：拉力必须克服向下合力才能向上滑"},
+         {id:"w1",txt:"F − μmg = ma₁",ok:false,pts:0,why:"易错：正压力 N = mgcosθ 而非 mg，且漏了 mgsinθ"},
+         {id:"w2",txt:"机械能守恒：½mv² = mgh",ok:false,pts:0,why:"错用条件：有外力 F 与摩擦力 μmgcosθ 做功，机械能不守恒"}
+       ]},
+      {id:"eq_belt",title:"2. 倾斜传送带无初速放物块",stem:"与水平面夹角 θ 的传送带以 v₀ 顺时针上行，底端轻放质量 m 物块（μ > tanθ），求共速前加速位移与摩擦生热。",
+       chips:[
+         {id:"c1",txt:"共速前：μmgcosθ − mgsinθ = ma",ok:true,pts:3,why:"采分核心：共速前物块滞后于带，滑动摩擦力沿斜面向上"},
+         {id:"c2",txt:"共速条件 t₁ = v₀ ÷ a，带移 x带 = v₀t₁",ok:true,pts:2,why:"时间与传送带位移"},
+         {id:"c3",txt:"生热 Q = μmgcosθ · (x带 − x块)",ok:true,pts:3,why:"采分核心：热能必须乘以相对滑动路程 Δx"},
+         {id:"w1",txt:"生热 Q = ½mv₀²",ok:false,pts:0,why:"大错特错：倾斜传送带摩擦热既含动能又含重力势能增量，绝不等于 ½mv₀²！"},
+         {id:"w2",txt:"共速后物块不再受力 a=0 且 f=0",ok:false,pts:0,why:"误区：倾斜面上共速后仍需静摩擦力 f = mgsinθ 维持匀速！"}
+       ]},
+      {id:"eq_circ",title:"3. 轻绳竖直圆周最高点接平抛",stem:"长 L 轻绳拉质量 m 小球恰好过竖直圆周最高点后立即断绳平抛，平台底端离地高 H，求落地水平位移。",
+       chips:[
+         {id:"c1",txt:"最高点临界：mg = mv₁² ÷ L",ok:true,pts:3,why:"绳最高点 T=0 时临界速度 v₁ = √(gL)"},
+         {id:"c2",txt:"平抛竖直方向：H + 2L = ½gt²",ok:true,pts:3,why:"最高点离地高度为 平台/底端高度 + 直径 2L"},
+         {id:"c3",txt:"水平射程 x = v₁ · t",ok:true,pts:2,why:"水平匀速运动"},
+         {id:"w1",txt:"最高点速度最小为 0",ok:false,pts:0,why:"混淆绳与杆：轻绳只能拉不能撑，最高点最小速率必须是 √(gL)"},
+         {id:"w2",txt:"平抛下落时间 H = ½gt²",ok:false,pts:0,why:"漏算几何高度：从圆最高点飞出，离圆最低点还高一个直径 2L"}
+       ]},
+      {id:"eq_bf",title:"4. 平行边界磁场粒子恰好穿出",stem:"宽 d 的垂直条形匀强磁场 B，正电荷 (q, m) 垂直左边界射入，要求恰好垂直或相切从右边界边界边角穿出（最大速度临界）。",
+       chips:[
+         {id:"c1",txt:"洛伦兹力充当向心力：qv₀B = mv₀² ÷ R",ok:true,pts:3,why:"基础动力学圆周方程"},
+         {id:"c2",txt:"相切几何约束：R = d（垂入射相切临界）",ok:true,pts:3,why:"核心几何关：圆轨迹与右边界相切意味着半径等于磁场宽度 d"},
+         {id:"c3",txt:"磁场内偏转时间 t = (θ ÷ 2π) · (2πm ÷ qB)",ok:true,pts:2,why:"由圆心角占周期比例求时间"},
+         {id:"w1",txt:"洛伦兹力做正功 W = ½mv² − ½mv₀²",ok:false,pts:0,why:"铁律：洛伦兹力始终垂直速度，永远不做功"},
+         {id:"w2",txt:"偏转直径 2R = d",ok:false,pts:0,why:"画图看清圆心位置：圆心在左边界上，向右延伸到右边界相切的距离是 1 个 R"}
+       ]},
+      {id:"eq_rod",title:"5. 双导轨单杆恒力拉动收尾态",stem:"宽 L 光滑水平导轨左端接电阻 R，置磁场 B 中，质量 m 金属棒受恒力 F 从静止拉动至稳定，求最大速度与热量 Q（已知位移 x）。",
+       chips:[
+         {id:"c1",txt:"瞬时电动势与电流：I = BLv ÷ (R + r)",ok:true,pts:2,why:"注意是否含棒内阻 r，总电阻相加"},
+         {id:"c2",txt:"收尾匀速临界：F = B²L²vₘ ÷ (R + r)",ok:true,pts:3,why:"a = 0 时外力与安培力平衡"},
+         {id:"c3",txt:"全程能量守恒：Fx = ½mvₘ² + Q总",ok:true,pts:3,why:"外力做功转化为棒动能与回路总焦耳热"},
+         {id:"w1",txt:"金属棒始终做匀加速直线运动 x = ½at²",ok:false,pts:0,why:"速度增大导致安培阻力增大，加速度逐渐减小为零，绝非匀加速"},
+         {id:"w2",txt:"安培力冲量仅由平均速度 ½vₘ 求得",ok:false,pts:0,why:"安培力冲量必须用电荷量法 B·L·q = B²L²x ÷ (R+r)，切勿直接套 ½vₘ"}
+       ]},
+      {id:"eq_star",title:"6. 宇宙双星系统求运转周期",stem:"恒星 A（质量 m₁）与恒星 B（质量 m₂）相距 L，在相互万有引力下组成稳定双星，求共同运转周期 T。",
+       chips:[
+         {id:"c1",txt:"对 A：Gm₁m₂ ÷ L² = m₁ω²r₁",ok:true,pts:3,why:"引力分母是两星间距 L²，向心半径是各绕质心半径 r₁"},
+         {id:"c2",txt:"对 B：Gm₁m₂ ÷ L² = m₂ω²r₂",ok:true,pts:3,why:"双星角速度 ω 与周期 T 严格相等"},
+         {id:"c3",txt:"几何耦合约束：r₁ + r₂ = L",ok:true,pts:2,why:"两圆心位于间距连线上，这是消去 r₁、r₂ 求 T 的必列约束"},
+         {id:"w1",txt:"Gm₁m₂ ÷ r₁² = m₁ω²r₁",ok:false,pts:0,why:"经典大错：引力公式分母必须填双星总间距 L，而非轨道半径 r₁"},
+         {id:"w2",txt:"m₁v₁² ÷ r₁ = m₂v₂² ÷ r₂，所以线速度 v₁ = v₂",ok:false,pts:0,why:"角速度相同，而 v = ωr 与质量成反比（m₁r₁=m₂r₂ ⇒ m₁v₁=m₂v₂）"}
+       ]},
+      {id:"eq_cir",title:"7. 闭合电路最大输出功率问题",stem:"电源电动势 E、内阻 r，外接滑动变阻器 R 与定值电阻 R₀ 串联，求电源最大输出功率及 R 上消耗最大功率的条件。",
+       chips:[
+         {id:"c1",txt:"全电路欧姆定律：I = E ÷ (R + R₀ + r)",ok:true,pts:2,why:"总内阻+总外阻串联"},
+         {id:"c2",txt:"电源输出最大条件：R + R₀ = r（仅外总阻等内阻）",ok:true,pts:3,why:"若 R+R₀ 无法等于 r，则越接近 r 输出越大"},
+         {id:"c3",txt:"R 本身最大功率：等效内阻 R = r + R₀",ok:true,pts:3,why:"把定值 R₀ 视作伪内阻 r' = r + R₀"},
+         {id:"w1",txt:"不论求什么功率最大，都是外阻无穷大最好",ok:false,pts:0,why:"外阻无穷大时效率虽近 100%，但电流为零，输出功率也趋近于 0"},
+         {id:"w2",txt:"电源效率越高输出功率一定越大",ok:false,pts:0,why:"η = R外÷(R外+r) 单调递增，输出功率在 R外=r 时才达峰值（此时效率仅 50%）"}
+       ]},
+      {id:"eq_gas",title:"8. 开口向上竖直气缸双态平衡",stem:"导热良好竖直气缸内活塞质量 m、截面 S，封闭高 h₁ 气柱（外界 p₀）。倒置气缸缓慢达新平衡，求末态气柱高度 h₂。",
+       chips:[
+         {id:"c1",txt:"初态平衡压强：p₁ = p₀ + mg ÷ S",ok:true,pts:3,why:"活塞重力向下压气体"},
+         {id:"c2",txt:"倒置末态压强：p₂ = p₀ − mg ÷ S",ok:true,pts:3,why:"倒置后重力向下拉开活塞，气体压强小于外界 p₀"},
+         {id:"c3",txt:"等温玻意耳定律：p₁·h₁·S = p₂·h₂·S",ok:true,pts:2,why:"导热缓慢即等温变化 p₁V₁=p₂V₂"},
+         {id:"w1",txt:"倒置后气体压强仍为 p₀ + mg ÷ S",ok:false,pts:0,why:"方向弄反！倒置后活塞重力阻碍向里压，使闭气压强减压"},
+         {id:"w2",txt:"直接使用 p₁ ÷ T₁ = p₂ ÷ T₂ 而漏了体积变化",ok:false,pts:0,why:"活塞可移动，体积并非恒定（不是等容变化！）"}
+       ]}
+    ];
+    var sIdx=0, picks={}, checked=false;
+    function setScene(i){ sIdx=((i%SCENES.length)+SCENES.length)%SCENES.length; picks={}; checked=false; renderView("none",true); }
+    function toggleChip(cid){ if(checked) return; picks[cid]=!picks[cid]; renderView("none",true); }
+    function submit(){
+      checked=true;
+      var sc=SCENES[sIdx], score=0, full=0, wrongPick=0;
+      for(var i=0;i<sc.chips.length;i++){
+        var c=sc.chips[i];
+        if(c.ok){ full+=c.pts; if(picks[c.id]) score+=c.pts; }
+        else if(picks[c.id]) wrongPick++;
+      }
+      var passed=(score>=full&&wrongPick===0);
+      global.PhysStore.recordConcept(sc.id, passed);
+      renderView("none",true);
+    }
+    function render(){
+      var sc=SCENES[sIdx], score=0, full=0, wrongList=[], missList=[];
+      for(var i=0;i<sc.chips.length;i++){
+        var c=sc.chips[i];
+        if(c.ok){ full+=c.pts; if(picks[c.id]) score+=c.pts; else missList.push(c); }
+        else if(picks[c.id]) wrongList.push(c);
+      }
+      var diag="";
+      if(checked){
+        var net=Math.max(0,score-wrongList.length*2);
+        diag='<div class="reveal-panel '+((score===full&&!wrongList.length)?"ok":"warn")+'" style="margin-top:8px">'
+          +'<div style="font-weight:800;margin-bottom:4px">⚖️ 方程采分评估：'+net+' / '+full+' 分'+(wrongList.length?('（错选伪方程倒扣 '+(wrongList.length*2)+' 分）'):'')+'</div>'
+          +(missList.length?missList.map(function(m){return '<div class="mini-note" style="color:var(--err);margin-top:3px">• <b>漏列 (+'+m.pts+'分)：</b>'+rmt(m.txt)+' → '+rmt(m.why)+'</div>';}).join(""):"")
+          +(wrongList.length?wrongList.map(function(w){return '<div class="mini-note" style="color:var(--warn);margin-top:3px">• <b>误列伪式：</b>'+rmt(w.txt)+' → '+rmt(w.why)+'</div>';}).join(""):"")
+          +(!missList.length&&!wrongList.length?'<div class="mini-note" style="color:var(--ok)">✅ 核心定律与隐藏边界条件一字不落，稳拿满分方程分！</div>':"")
+          +'</div>';
+      }
+      return '<div class="card">'
+        +'<div class="card-title"><span>📐 大题只列核心方程快训（不硬算）</span><span class="tag pri">'+(sIdx+1)+'/'+SCENES.length+'</span></div>'
+        +'<div class="mini-note">高考物理大题按关键方程与临界约束踩分。30秒只点选必备核心方程与隐藏边界，剔除错式伪公式：</div>'
+        +'<div class="seg v5-seg" style="margin:6px 0">'+SCENES.map(function(x,i){return '<button class="'+(i===sIdx?"on":"")+'" onclick="PhysLabs.ebScene('+i+')">'+(i+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:800;font-size:13.5px;margin-bottom:4px">'+esc(sc.title)+'</div>'
+        +'<div style="font-size:12.5px;line-height:1.65;padding:8px 9px;border-radius:9px;background:var(--card-alt);border:1px solid var(--border);margin-bottom:8px">'+rmt(sc.stem)+'</div>'
+        +'<div class="exp-label">点选此题必列的核心方程（含临界约束）：</div>'
+        +'<div class="eq-chip-pool">'
+        +sc.chips.map(function(c){
+          var cls="eq-chip";
+          if(checked){
+            if(c.ok&&picks[c.id]) cls+=" ok";
+            else if(!c.ok&&picks[c.id]) cls+=" err";
+            else if(c.ok) cls+=" on";
+          }else if(picks[c.id]) cls+=" on";
+          return '<button type="button" class="'+cls+'" onclick="PhysLabs.ebPick(\''+c.id+'\')"><span>'+rmt(c.txt)+(checked?' ['+(c.ok?('+'+c.pts+'分'):'错式')+']':'')+'</span></button>';
+        }).join("")
+        +'</div>'
+        +'<div class="btn-row">'
+        +(!checked?'<button type="button" class="btn primary" onclick="PhysLabs.ebCheck()">✅ 核对方程采分点</button>':'<button type="button" class="btn primary" onclick="PhysLabs.ebScene('+(sIdx+1)+')">下一道大题模型 ›</button>')
+        +'<button type="button" class="btn ghost" onclick="PhysLabs.ebScene('+sIdx+')">重置</button>'
+        +'</div>'
+        +diag
+        +'</div>';
+    }
+    return {render:render,setScene:setScene,toggleChip:toggleChip,submit:submit,SCENES:SCENES};
+  })();
+
+  /* ==================== U. AI 错步闭环「同病灶微特训」 (MicroDrillLab) ==================== */
+  const MicroDrillLab=(function(){
+    var PATHOLOGIES=[
+      {k:"vector_sign",title:"矢量正交分解与符号方向",badge:"高频第1名",
+       re:/负号|方向|正交|分解|斜面|分力|矢量|夹角/,kpRx:/^B1U3|^B1U4/,
+       badEq:"沿斜面只算 f = μmg，或合力方向默认正方向不做移项",
+       goodEq:"先建沿斜面与垂直斜面两轴：N = mgcosθ，再按运动趋势标定静/滑摩擦方向！"},
+      {k:"stop_time",title:"刹车/往返临界先判停下时间",badge:"必坑陷阱",
+       re:/刹车|停|时间|减速/,kpRx:/^B1U1|^B1U2/,
+       badEq:"直接把 t=6 s 代入 x = v₀t + ½at² 得出倒车位移",
+       goodEq:"见减速必先算 t停 = v₀ ÷ a：若 t ≥ t停，真实位移 = v₀² ÷ (2a)！"},
+      {k:"rel_motion",title:"传送带/木板相对滑动与生热",badge:"压轴高频",
+       re:/传送带|木板|相对|划痕|生热/,kpRx:/^B1U4|^B2U4/,
+       badEq:"摩擦生热写成 f·x物，或共速后仍继续加滑动摩擦力",
+       goodEq:"Q = f·Δx相（只乘位移差）；共速瞬间立即二次判定滑与静或共速匀速！"},
+      {k:"ampere_dir",title:"磁场左手与电磁右手定则",badge:"电学易混",
+       re:/左手|右手|洛伦兹|安培|圆心角|感生/,kpRx:/^B3U3|^X2U1/,
+       badEq:"磁感线穿过方向正负电荷没反转四指，或画圆心角忽略偏转半径垂直速度",
+       goodEq:"左手定力、右手定感生电；负电荷反向四指；圆心在入/出射速度的两条垂线交点！"},
+      {k:"crit_boundary",title:"圆周绳杆临界与脱轨判据",badge:"临界条件",
+       re:/临界|最高点|恰好|脱轨|不掉落/,kpRx:/^B2U2/,
+       badEq:"轻绳最高点最小速度错套为 0，或忽略向心力是所有合力而非独立力",
+       goodEq:"轻绳/内轨：v_min = √(gR)（N=0）；轻杆/圆管：v_min = 0（可支撑）！"},
+      {k:"circuit_meter",title:"电表内外接与分压限流偏角",badge:"实验重灾区",
+       re:/内接|外接|分压|限流|量程|内阻|偏转/,kpRx:/^B3U2/,
+       badEq:"不管 Rx 大小硬选内接，或未先选小于总阻 1/3 的分压小滑变",
+       goodEq:"比 Rx 与 √(R_A·R_V)：大内偏大、小外偏小；从零调压必选分压 + 小阻滑变！"},
+      {k:"energy_loss",title:"能量与动量守恒适用边界",badge:"多过程卡点",
+       re:/能量|机械能|动量|碰撞|守恒/,kpRx:/^B2U4|^X1U1/,
+       badEq:"碰撞直接默认机械能守恒，或弹簧拉动木板过程外力不为零硬套动量守恒",
+       goodEq:"无摩擦/无弹簧内损耗才机械能守恒；外力合力为零（或某轴合外力零）才列动量守恒！"},
+      {k:"sigfig_unit",title:"有效数字估读与单位换算",badge:"无辜扣分",
+       re:/有效数字|单位|cm|mm|科学/,kpRx:/^B3U2|^X1U3/,
+       badEq:"结果写成 2 A 忽略两位有效数字 2.0 A，或 cm 当 m 直接代入",
+       goodEq:"按题目已知量有效位数对齐（如 0.089 m），先全部化成国际单位制再代公式！"}
+    ];
+    function aggregate(){
+      var stats=(global.PhysStore&&global.PhysStore.getErrorSteps)?global.PhysStore.getErrorSteps():{};
+      var st=(global.PhysStore&&global.PhysStore.getStateSync)?(global.PhysStore.getStateSync()||{}):{};
+      var attempts=st.attempts||[];
+      var counts={};
+      for(var i=0;i<PATHOLOGIES.length;i++) counts[PATHOLOGIES[i].k]=Number(stats[PATHOLOGIES[i].k])||0;
+      for(var j=0;j<attempts.length;j++){
+        var a=attempts[j];
+        if(!a||Number(a.scoreRate)>=0.85) continue;
+        var txt=String(a.cause||"")+" "+String((E.getQuestion(a.qid)||{}).stem||"");
+        for(var p=0;p<PATHOLOGIES.length;p++){
+          if(PATHOLOGIES[p].re.test(txt)) counts[PATHOLOGIES[p].k]++;
+        }
+      }
+      return PATHOLOGIES.map(function(p){ return {def:p,cnt:counts[p.k]||0}; }).sort(function(a,b){ return b.cnt-a.cnt; });
+    }
+    var activeKey=null;
+    function select(k){ activeKey=k; renderView("none",true); }
+    function getDrillQids(k){
+      var p=PATHOLOGIES.find(function(x){return x.k===k;})||PATHOLOGIES[0];
+      var list=D.questions.filter(function(q){ return (q.k||[]).some(function(kid){ return p.kpRx.test(kid); })||p.re.test(q.stem||""); });
+      // Prefer real / sim / calc questions first
+      list.sort(function(a,b){
+        var sa=(a.real?2:(a.figSvg?1:0)), sb=(b.real?2:(b.figSvg?1:0));
+        return sb-sa;
+      });
+      return list.slice(0,3).map(function(q){return q.id;});
+    }
+    function startDrill(k){
+      var qids=getDrillQids(k);
+      if(!qids.length){ toast("未找到匹配题目"); return; }
+      App.navPush(); UI.tab="practice";
+      // Start 3-question focused micro-drill
+      var p=PATHOLOGIES.find(function(x){return x.k===k;})||PATHOLOGIES[0];
+      App.startCustomSet(qids, "同病灶微特训 · "+p.title);
+    }
+    function render(){
+      var ranked=aggregate();
+      var curKey=activeKey||ranked[0].def.k;
+      var cur=(ranked.find(function(x){return x.def.k===curKey;})||ranked[0]).def;
+      var totalHits=ranked.reduce(function(s,x){return s+x.cnt;},0);
+      var qids=getDrillQids(cur.k);
+      return '<div class="card">'
+        +'<div class="card-title"><span>🧬 AI 错步闭环 · 同病灶微特训</span><span class="tag pri">'+(totalHits?('捕获 '+totalHits+' 次错步'):'8大病灶图谱')+'</span></div>'
+        +'<div class="mini-note">自动聚合「纸面拍照 AI 判分（firstErrorStep）」与错因分布，点击病灶立刻对比纠偏并开练 3 道精选题：</div>'
+        +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0">'
+        +ranked.map(function(it){
+          var on=(it.def.k===cur.k);
+          return '<button type="button" class="app-opt '+(on?"on":"")+'" onclick="PhysLabs.mdPick(\''+it.def.k+'\')">'
+            +'<div style="display:flex;justify-content:space-between;align-items:center"><b>'+esc(it.def.title)+'</b>'+(it.cnt?'<span class="tag err">'+it.cnt+'次</span>':'<span class="tag">'+esc(it.def.badge)+'</span>')+'</div>'
+            +'</button>';
+        }).join("")
+        +'</div>'
+        +'<div class="reveal-panel" style="background:var(--card-alt);margin-top:4px">'
+        +'<div style="font-weight:800;margin-bottom:5px">🔬 病灶诊断对照：'+esc(cur.title)+'</div>'
+        +'<div class="vdiff-row">'
+        +'<div class="vdiff-col" style="border-color:var(--err);background:var(--err-soft)"><b style="color:var(--err)">❌ 典型错式</b><div>'+rmt(cur.badEq)+'</div></div>'
+        +'<div class="vdiff-col" style="border-color:var(--ok);background:var(--ok-soft)"><b style="color:var(--ok)">✅ 规范正式</b><div>'+rmt(cur.goodEq)+'</div></div>'
+        +'</div>'
+        +'<div class="mini-note" style="margin-top:4px">已匹配同病灶微特训题组：'+qids.join("、")+'</div>'
+        +'<button type="button" class="btn primary" style="width:100%;margin-top:7px" onclick="PhysLabs.mdStart(\''+cur.k+'\')">⚡ 启动 3 题同病灶靶向回炉</button>'
+        +'</div>'
+        +'</div>';
+    }
+    return {render:render,select:select,startDrill:startDrill,aggregate:aggregate,getDrillQids:getDrillQids,PATHOLOGIES:PATHOLOGIES};
+  })();
+
+  /* ==================== V. 实验异常现象反推故障台 (FaultLab) ==================== */
+  const FaultLab=(function(){
+    var SCENES=[
+      {id:"flt_open",title:"1. 伏安法测电阻：电表异常反差",symptom:"闭合开关瞬间：电流表 A 指针几乎不动（示数为 0），而电压表 V 指针偏转接近电源电动势 E！",
+       svg:'<svg viewBox="0 0 280 120" style="width:100%;max-width:300px;height:auto"><rect x="44" y="22" width="192" height="76" fill="none" stroke="#64748b" stroke-width="2"/><rect x="115" y="12" width="50" height="20" fill="var(--card)" stroke="#ef4444" stroke-width="2"/><text x="140" y="26" text-anchor="middle" font-size="11" font-weight="800" fill="#ef4444">Rx 断路?</text><path d="M 95 22 L 95 58 L 185 58 L 185 22" fill="none" stroke="#3b82f6" stroke-width="1.8"/><circle cx="140" cy="58" r="12" fill="var(--card)" stroke="#3b82f6" stroke-width="2"/><text x="140" y="62" text-anchor="middle" font-size="11" font-weight="800" fill="#3b82f6">V≈E</text><circle cx="62" cy="60" r="11" fill="var(--card)" stroke="#64748b" stroke-width="2"/><text x="62" y="64" text-anchor="middle" font-size="10" font-weight="800" fill="#ef4444">A=0</text></svg>',
+       opts:[
+         {k:"a",t:"与电压表 V 并联的待测电阻 Rx 发生断路（电压表串联进干路测得近电源电动势）",ok:true},
+         {k:"b",t:"待测电阻 Rx 发生局部短路",ok:false},
+         {k:"c",t:"电流表 A 内部烧毁断路",ok:false},
+         {k:"d",t:"滑动变阻器全部接入最大阻值",ok:false}
+       ],
+       fix:"Rx 断路后，高内阻电压表 V 串联进入主回路：R_V ≈ 3000 Ω 远大于外阻，分走几乎全部电源电动势 U ≈ E，电流 I ≈ E ÷ R_V 极微弱使电流表近 0！"},
+      {id:"flt_rheo",title:"2. 滑片移动时电压电流几乎不动",symptom:"串联限流电路中，把滑动变阻器从最左端拉到最右端，电流表和电压表示数几乎一动不动（且一直较大）！",
+       svg:'<svg viewBox="0 0 280 120" style="width:100%;max-width:300px;height:auto"><rect x="60" y="42" width="160" height="32" fill="none" stroke="#3b82f6" stroke-width="2.2"/><text x="140" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#3b82f6">滑动变阻器金属杆短接两端</text><circle cx="72" cy="36" r="5" fill="#ef4444"/><circle cx="208" cy="36" r="5" fill="#ef4444"/><text x="140" y="96" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ef4444">接入上方两接线柱（或均接下端变定值电阻）</text></svg>',
+       opts:[
+         {k:"a",t:"滑变同时接了上面两个接线柱（等效导线短路），或下面两柱且示数一直很小（等效定值最大阻）",ok:true},
+         {k:"b",t:"开关接触不良导致断路",ok:false},
+         {k:"c",t:"电压表内阻太小导致分流严重",ok:false},
+         {k:"d",t:"电流表量程选大了",ok:false}
+       ],
+       fix:"正确必须「一上一下」！同时接两上柱时电阻丝完全旁路（电流大且不可调）；同时接两下柱则全部电阻丝定死接入（电流小且不可调）。"},
+      {id:"flt_rev",title:"3. 通电瞬间表头指针向左反偏",symptom:"试触开关的一瞬间，电流表指针猛地向左打过零刻度线碰壁，随时可能弯针损坏！",
+       svg:'<svg viewBox="0 0 280 110" style="width:100%;max-width:300px;height:auto"><path d="M 70 86 A 70 70 0 0 1 210 86" fill="none" stroke="#94a3b8" stroke-width="6"/><line x1="140" y1="86" x2="72" y2="54" stroke="#ef4444" stroke-width="3"/><text x="140" y="102" text-anchor="middle" font-size="11" font-weight="800" fill="#ef4444">正负接线柱反接（电流从负流出正进错误）</text></svg>',
+       opts:[
+         {k:"a",t:"电表正、负接线柱接反了（应遵循「红进黑出 / 正入负出」）",ok:true},
+         {k:"b",t:"待测电阻阻值过大",ok:false},
+         {k:"c",t:"滑动变阻器阻值太小",ok:false},
+         {k:"d",t:"没有进行机械调零",ok:false}
+       ],
+       fix:"机械调零偏差只会偏移半格到一格；通电猛烈反偏到左尽头必是正负接线柱（或电池极性）反接，必须立刻断电对调接线。"},
+      {id:"flt_tick",title:"4. 打点计时器打出的不是圆点而是短线",symptom:"在研究匀变速直线运动实验中，纸带抽拉完取下一看，一个个计时点变成了长短不一的短横线甚至拖影划痕！",
+       svg:'<svg viewBox="0 0 280 95" style="width:100%;max-width:300px;height:auto"><rect x="20" y="25" width="240" height="44" fill="rgba(245,158,11,.1)" stroke="#64748b" stroke-width="1.5"/><line x1="42" y1="47" x2="58" y2="47" stroke="#ef4444" stroke-width="3.5"/><line x1="86" y1="47" x2="105" y2="47" stroke="#ef4444" stroke-width="3.5"/><line x1="140" y1="47" x2="162" y2="47" stroke="#ef4444" stroke-width="3.5"/><text x="140" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ef4444">振针过低（或复写纸压得太紧 / 电压过高）</text></svg>',
+       opts:[
+         {k:"a",t:"振针位置压得过低（撞击接触纸带时间过长），摩擦阻力变大且拖出短线",ok:true},
+         {k:"b",t:"改成了直流电源",ok:false},
+         {k:"c",t:"没有平衡小车摩擦力",ok:false},
+         {k:"d",t:"交流电源频率低于 50 Hz",ok:false}
+       ],
+       fix:"振针过高会漏点/打不出点；振针过低会一直压蹭纸带拉出短线且增大纸带阻尼导致加速度测量偏小！"},
+      {id:"flt_bulb",title:"5. 断开开关时小灯泡突然先闪亮一下再熄灭",symptom:"线圈 L 与灯泡 A 并联电路正常闭合稳定后，突然断开开关 S 的瞬间，灯泡反而比之前明显亮一下再熄灭！",
+       svg:'<svg viewBox="0 0 280 110" style="width:100%;max-width:300px;height:auto"><rect x="64" y="24" width="152" height="62" fill="none" stroke="#64748b" stroke-width="2"/><text x="140" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#3b82f6">线圈 R_L &lt; 灯泡 R_A ⇒ 稳态 I_L &gt; I_A</text><text x="140" y="60" text-anchor="middle" font-size="11.5" font-weight="800" fill="#f97316">断电自感：I_L 突过灯泡反向闪亮！</text></svg>',
+       opts:[
+         {k:"a",t:"并非故障，而是线圈直流电阻 R_L < 灯泡电阻 R_A（稳态时 I_L > I_A），断电自感电流流过灯泡所致",ok:true},
+         {k:"b",t:"灯泡灯丝瞬间烧断短路了",ok:false},
+         {k:"c",t:"电源突然输出了高压脉冲",ok:false},
+         {k:"d",t:"电容器瞬间反向放电击穿",ok:false}
+       ],
+       fix:"经典自感判定：只有当原稳态 I_L > I_A 时才会闪亮；若 R_L ≥ R_A（即 I_L ≤ I_A），断开只见逐渐熄灭而不会闪亮！"},
+      {id:"flt_af",title:"6. a-F 图像不过原点，在横轴 F 上有正截距",symptom:"探究牛顿第二定律保持小车质量 M 不变，作出的 a-F 图线向右平移，拉力大到一定值后才开始有加速度！",
+       svg:'<svg viewBox="0 0 260 110" style="width:100%;max-width:280px;height:auto"><line x1="40" y1="90" x2="230" y2="90" stroke="#64748b" stroke-width="1.8"/><line x1="40" y1="90" x2="40" y2="15" stroke="#64748b" stroke-width="1.8"/><line x1="88" y1="90" x2="215" y2="26" stroke="#ef4444" stroke-width="2.5"/><text x="160" y="103" font-size="10.5" fill="#ef4444" font-weight="700">未平衡摩擦力或垫高倾角过小</text></svg>',
+       opts:[
+         {k:"a",t:"未平衡摩擦力，或木板右端垫高倾角过小，必须先消耗一段拉力抵消摩擦",ok:true},
+         {k:"b",t:"木板右端垫得过高（平衡过度）",ok:false},
+         {k:"c",t:"未满足砝码质量 m 远小于小车质量 M（该失真使末端下弯而非截距）",ok:false},
+         {k:"d",t:"打点计时器电源电压过低",ok:false}
+       ],
+       fix:"横轴截距=欠平衡；纵轴截距（F=0 时已有 a）=木板垫太高过平衡；末端弯曲下垂=砝码质量 m 不再远小于 M！"},
+      {id:"flt_ohm",title:"7. 多用电表欧姆档测小电阻：指针几乎偏到右端尽头",symptom:"选 ×100 档刚调零测量一个未知电阻 Rₓ，指针咻地一声摆到了最右端 0 Ω 刻度线附近，刻度挤作一团根本读不准！",
+       svg:'<svg viewBox="0 0 280 110" style="width:100%;max-width:300px;height:auto"><path d="M 70 86 A 70 70 0 0 1 210 86" fill="none" stroke="#94a3b8" stroke-width="6"/><line x1="140" y1="86" x2="206" y2="54" stroke="#f59e0b" stroke-width="3"/><text x="140" y="102" text-anchor="middle" font-size="11" font-weight="800" fill="#f59e0b">偏角过大 → 电阻太小 → 应换更小倍率档后重欧姆调零</text></svg>',
+       opts:[
+         {k:"a",t:"所选倍率过大，被测电阻阻值小，应换用更小倍率（如 ×10 或 ×1）并重新进行欧姆调零",ok:true},
+         {k:"b",t:"所选倍率过小，应换用 ×1k 大倍率",ok:false},
+         {k:"c",t:"表内电池电动势变大",ok:false},
+         {k:"d",t:"红黑表笔正负插反了",ok:false}
+       ],
+       fix:"欧姆刻度「左大右小」！指针偏太右（近 0 Ω）说明实际电阻比中值电阻小得多，必须调小倍率并再次短接红黑表笔欧姆调零！"},
+      {id:"flt_micro",title:"8. 螺旋测微器未闭合时 0 刻线没对齐（零误差）",symptom:"测量小钢珠前先把测微螺杆旋紧闭合，发现可动刻度零线停在固定刻度横线上方第 2 格（显示 0.02 mm），之后读数为 3.45 mm。",
+       svg:'<svg viewBox="0 0 280 100" style="width:100%;max-width:300px;height:auto"><rect x="30" y="24" width="220" height="52" rx="6" fill="none" stroke="#64748b" stroke-width="1.8"/><text x="140" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#3b82f6">未夹物时已提前读出 +0.02 mm 正零差</text><text x="140" y="66" text-anchor="middle" font-size="11" font-weight="800" fill="#10b981">真实值 = 测量读数 3.45 − 0.02 = 3.43 mm</text></svg>',
+       opts:[
+         {k:"a",t:"存在正零点误差，真实直径应减去初读数：3.45 − 0.02 = 3.43 mm",ok:true},
+         {k:"b",t:"真实直径应再加上去：3.45 + 0.02 = 3.47 mm",ok:false},
+         {k:"c",t:"直接取平均读数不修正",ok:false},
+         {k:"d",t:"螺旋测微器估读到 0.1 mm 即可",ok:false}
+       ],
+       fix:"闭合时若多出 +0.02 mm，说明每次测量读数都会固定偏大 0.02 mm，因此真实值 = 测量值 − 零点初读数（若零线在下方 −0.02 则相减即加上去）。"}
+    ];
+    var sIdx=0, pick=null;
+    function setScene(i){ sIdx=((i%SCENES.length)+SCENES.length)%SCENES.length; pick=null; renderView("none",true); }
+    function choose(k){
+      if(pick) return;
+      pick=k;
+      var sc=SCENES[sIdx], opt=sc.opts.find(function(o){return o.k===k;});
+      global.PhysStore.recordConcept(sc.id, !!(opt&&opt.ok));
+      renderView("none",true);
+    }
+    function render(){
+      var sc=SCENES[sIdx], pickedOpt=pick?sc.opts.find(function(o){return o.k===pick;}):null;
+      return '<div class="card">'
+        +'<div class="card-title"><span>🛠 异常实验现象反推故障诊断台</span><span class="tag pri">'+(sIdx+1)+'/'+SCENES.length+'</span></div>'
+        +'<div class="mini-note">由考场真实异常表象反推断路/短路/错接根因，攻克近年新高考实验压轴失分问：</div>'
+        +'<div class="seg v5-seg" style="margin:6px 0">'+SCENES.map(function(x,i){return '<button class="'+(i===sIdx?"on":"")+'" onclick="PhysLabs.fltScene('+i+')">'+(i+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:800;font-size:13.5px">'+esc(sc.title)+'</div>'
+        +'<div style="font-size:12.5px;line-height:1.6;padding:8px 9px;margin:5px 0;border-radius:9px;background:rgba(245,158,11,.12);border-left:3px solid var(--warn)"><b>⚠️ 异常现象：</b>'+rmt(sc.symptom)+'</div>'
+        +'<div class="wave-svg-box">'+sc.svg+'</div>'
+        +'<div style="display:flex;flex-direction:column;gap:7px;margin-top:6px">'
+        +sc.opts.map(function(o){
+          var cls="opt-btn";
+          if(pick){ if(o.ok) cls+=" ok"; else if(o.k===pick) cls+=" err"; }
+          return '<button type="button" class="'+cls+'" onclick="PhysLabs.fltPick(\''+o.k+'\')"><span>'+rmt(o.t)+'</span></button>';
+        }).join("")
+        +'</div>'
+        +(pick?('<div class="reveal-panel '+(pickedOpt&&pickedOpt.ok?"ok":"err")+'" style="margin-top:9px">'
+          +'<div style="font-weight:800;margin-bottom:4px">'+(pickedOpt&&pickedOpt.ok?"✅ 故障定位精准！":"❌ 误诊提示")+'</div>'
+          +'<div class="mini-note" style="color:var(--fg)"><b>🔧 原理解析：</b>'+rmt(sc.fix)+'</div>'
+          +'<button type="button" class="btn sm primary" style="margin-top:7px" onclick="PhysLabs.fltScene('+(sIdx+1)+')">下一道故障场景 ›</button></div>'):"")
+        +'</div>';
+    }
+    return {render:render,setScene:setScene,choose:choose,SCENES:SCENES};
+  })();
+
+  /* ==================== W. 多过程因果多米诺推演器 (CausalDominoLab) ==================== */
+  const CausalDominoLab=(function(){
+    var CHAINS=[
+      {id:"dm_rod",title:"1. 单杆恒力切割收尾链",toggles:[{k:"constF",lbl:"恒定外力 F"},{k:"constP",lbl:"恒定功率 P"}],
+       branches:{
+         constF:{nodes:[
+           {t:"① 触发源：棒从静止受恒力 F 加速（初速度 v=0 → F合 = F）"},
+           {t:"② 电磁响应：速度 v 增大 ⇒ 感生电动势 E = BLv ↑ ⇒ I = BLv ÷ R总 ↑"},
+           {t:"③ 受力反馈：安培阻力 F安 = BIL = B²L²v ÷ R总 ↑（方向始终阻碍向右运动）"},
+           {t:"④ 拐点结果：a = (F − F安) ÷ m 渐减小；当 F安 = F 时 a = 0 达最大速度 vₘ = FR总 ÷ B²L² 并永远匀速！",warn:true}
+         ]},
+         constP:{nodes:[
+           {t:"① 触发源：电动机维持恒功率 P 牵引导体棒前进（F牵 = \\(\\frac{P}{v}\\)）"},
+           {t:"② 双重变化：随着 v ↑，一方面 F牵 = \\(\\frac{P}{v}\\) 减小，另一方面阻力 F安 = B²L²v ÷ R总 增大"},
+           {t:"③ 收尾拐点：当 P ÷ vₘ = B²L²vₘ ÷ R总 时 a = 0 ⇒ vₘ = √(P·R总) ÷ (BL)",warn:true},
+           {t:"④ 注意：恒功率下安培力冲量仍只用电量 B·L·q 算，但牵引功直接 W牵 = Pt 极简洁！"}
+         ]}
+       }},
+      {id:"dm_cap",title:"2. 平行板电容器动静边界链",toggles:[{k:"on",lbl:"一直闭合接电源 (U恒定)"},{k:"off",lbl:"充电后断开开关 (Q恒定)"}],
+       branches:{
+         on:{nodes:[
+           {t:"① 前提约束：电源锁死板间电压 U 不变（移动极板会有电荷充放电流）"},
+           {t:"② 改间距 d 缩小：C = εS ÷ (4πkd) ↑ ⇒ 带电量 Q = CU ↑（电源继续向极板充电）"},
+           {t:"③ 场强变化：E = U ÷ d ↑！悬浮带电油滴受向上电场力 qE > mg，立刻向上加速！",warn:true},
+           {t:"④ 电势坑：若下板接地，中间点 P 随 E 增大与地电势差 φ_P = E·h 变大（与接地极板距离决定）"}
+         ]},
+         off:{nodes:[
+           {t:"① 前提约束：断开开关后电荷无路可逃，极板总带电量 Q 严格守恒"},
+           {t:"② 改间距 d 缩小：C = εS ÷ (4πkd) ↑ ⇒ 电压 U = Q ÷ C ↓ 反而降低！"},
+           {t:"③ 惊人不变结论：E = 4πkQ ÷ (εS) 与板距 d 完全无关！只改 d 时 E 纹丝不动，油滴继续悬停静止！",warn:true},
+           {t:"④ 反常拐点：但若「插入电介质 ε↑」或「错开正对面积 S↓」，Q不变而 E 就会立刻改变！切勿把“E不变”乱套到 ε 或 S 变化里！"}
+         ]}
+       }},
+      {id:"dm_cir",title:"3. 闭合电路动态与“串反并同”边界",toggles:[{k:"rPos",lbl:"一般干路有内阻 (r>0)"},{k:"ideal",lbl:"理想电源无内阻 (r=0)"}],
+       branches:{
+         rPos:{nodes:[
+           {t:"① 触发源：某并联支路滑动变阻器 R 阻值减小"},
+           {t:"② 主干效应：外电路总电阻 R外 ↓ ⇒ 干路总电流 I总 = E ÷ (R外+r) ↑ ⇒ 内电压 Ir ↑ ⇒ 路端电压 U = E − Ir ↓"},
+           {t:"③ 串反并同检验：与 R 并联的支路电压同减 ⇒ 电流 I并 ↓；主干或串接分支电流 I串 ↑",warn:true},
+           {t:"④ 避坑提醒：口诀仅当「只有一个阻值变化、其余纯阻固定、电源 E/r 恒定」时严格成立！含二极管或非线性元件必须逐步按欧姆定律重推！"}
+         ]},
+         ideal:{nodes:[
+           {t:"① 前提突变：理想电压源 r = 0，无论外电路如何调整，路端电压始终被死死锁在 U = E！",warn:true},
+           {t:"② 分支独立：另一并联固定支路电压始终等于 E，其电流、功率纹丝不动（串反并同里的“电压变”彻底失效为 0 变化）"},
+           {t:"③ 总电流响应：改变 R 仅改变自身所在支路电流及总电流 I总 = I₁ + I₂"}
+         ]}
+       }},
+      {id:"dm_belt",title:"4. 传送带摩擦突变与能量拐点",toggles:[{k:"low",lbl:"物块 v₀ < v带（滞后加速）"},{k:"high",lbl:"物块 v₀ > v带（超前减速）"}],
+       branches:{
+         low:{nodes:[
+           {t:"① 初态相对滑动：物块比带慢，相对带向后滑 ⇒ 受到向前的滑动摩擦力 f = μmg ⇒ 匀加速 a = μg"},
+           {t:"② 共速拐点：当 v块 追上 v带 后，假设水平传送带 ⇒ 滑动摩擦力瞬间消失变为 0！",warn:true},
+           {t:"③ 能量账：之后匀速，生热 Q = f·(v带t − ½at²) = ½m(v带² − v₀²)（水平且 v₀=0 时正好多赚的动能等于耗散热量）"}
+         ]},
+         high:{nodes:[
+           {t:"① 初态相对滑动：物块比带快，相对带向前滑 ⇒ 受到向后的滑动摩擦力 f = μmg ⇒ 匀减速 a = −μg"},
+           {t:"② 共速拐点：物块减速到与带共速后若无其他外力则一同匀速；若带长不足以共速，则全程未停仍在向前滑离",warn:true},
+           {t:"③ 反直觉结论：高速物块减速时「传送带被拖着做正功」还是摩擦力对物块做负功？物块动能减少量 = 生热 Q + 对传送带做功/电动机少输出的电能！"}
+         ]}
+       }},
+      {id:"dm_two",title:"5. 不等宽双金属棒无外力滑行",toggles:[{k:"sameW",lbl:"等宽平行导轨 (L₁=L₂)"},{k:"diffW",lbl:"不等宽阶梯导轨 (L₁=2L₂)"}],
+       branches:{
+         sameW:{nodes:[
+           {t:"① 触发源：棒 1 以 v₀ 射入，切割产生电流使棒 1 减速、棒 2 受同大小反方向安培力加速"},
+           {t:"② 安培力等大反向：系统合外力严格为零 ⇒ 全程总动量守恒 m₁v₀ = (m₁+m₂)v共",warn:true},
+           {t:"③ 终态条件：最终两棒速度严格相等 E₁ = E₂ ⇒ 净电动势为 0，电流停在 0"}
+         ]},
+         diffW:{nodes:[
+           {t:"① 致命陷阱突变：宽 L₁ ≠ L₂ 时 F₁ = BI·2L₂ ≠ F₂ = BI·L₂！系统总合外力不再为零，总动量不守恒！",warn:true},
+           {t:"② 真正稳定条件：回路感生净电动势为零 ⇒ BL₁v₁ = BL₂v₂ ⇒ 稳态速度比 v₁ ÷ v₂ = L₂ ÷ L₁ = 1 ÷ 2（速度不再相等！）",warn:true},
+           {t:"③ 正确列式：利用全过程分别对两棒列动量定理冲量比 Δp₁ ÷ Δp₂ = −L₁ ÷ L₂ 联立消去 ∑BILΔt"}
+         ]}
+       }},
+      {id:"dm_self",title:"6. 通电/断电自感多米诺开关",toggles:[{k:"close",lbl:"闭合开关 S 接通瞬间"},{k:"open",lbl:"稳定后突然断开开关 S"}],
+       branches:{
+         close:{nodes:[
+           {t:"① 触发瞬间：开关刚接通，电感线圈磁通量突然从 0 剧增"},
+           {t:"② 自感抗拒：线圈产生极大反向自感电动势，相当于「瞬间断路」只走纯电阻/灯泡支路！",warn:true},
+           {t:"③ 最终演进：随电流接近稳态，变化率 ΔI÷Δt → 0，自感电动势消失，线圈变回仅算自身极小直流电阻"}
+         ]},
+         open:{nodes:[
+           {t:"① 触发瞬间：开关断开，电源切断；纯电阻支路原本的向右电流瞬间降为 0"},
+           {t:"② 线圈接管回路：电感极力维持原向右电流不变，把线圈 L 变成电源，驱动电流「反方向倒灌」过并联灯泡！",warn:true},
+           {t:"③ 闪亮充要条件：断开前稳态线圈电流必须严格大于灯泡电流（即 R_L < R_灯），才会先突闪后熄灭"}
+         ]}
+       }}
+    ];
+    var cIdx=0, modeMap={}, activeStep=99;
+    function setChain(i){ cIdx=((i%CHAINS.length)+CHAINS.length)%CHAINS.length; activeStep=99; renderView("none",true); }
+    function setMode(k){ var ch=CHAINS[cIdx]; modeMap[ch.id]=k; activeStep=0; renderView("none",true); }
+    function stepNext(){
+      var ch=CHAINS[cIdx], m=modeMap[ch.id]||ch.toggles[0].k;
+      var len=ch.branches[m].nodes.length;
+      activeStep=(activeStep>=len-1)?0:(activeStep+1);
+      renderView("none",true);
+    }
+    function showAll(){ activeStep=99; renderView("none",true); }
+    function render(){
+      var ch=CHAINS[cIdx], curMode=modeMap[ch.id]||ch.toggles[0].k;
+      var br=ch.branches[curMode];
+      return '<div class="card">'
+        +'<div class="card-title"><span>🔗 多过程因果多米诺推演器</span><span class="tag pri">'+(cIdx+1)+'/'+CHAINS.length+'</span></div>'
+        +'<div class="mini-note">点击上方模型与边界切换开关，顺着物理因果链步步推演，彻底告别死记“串反并同”：</div>'
+        +'<div class="seg v5-seg" style="margin:6px 0">'+CHAINS.map(function(x,i){return '<button class="'+(i===cIdx?"on":"")+'" onclick="PhysLabs.dmChain('+i+')">'+(i+1)+'</button>';}).join("")+'</div>'
+        +'<div style="font-weight:800;font-size:13.5px;margin-bottom:5px">'+esc(ch.title)+'</div>'
+        +'<div class="seg" style="margin-bottom:8px">'+ch.toggles.map(function(tg){return '<button class="'+(tg.k===curMode?"on":"")+'" onclick="PhysLabs.dmMode(\''+tg.k+'\')">'+esc(tg.lbl)+'</button>';}).join("")+'</div>'
+        +'<div class="dom-chain">'
+        +br.nodes.map(function(nd,ni){
+          var vis=(ni<=activeStep);
+          var cls="dom-node"+(vis?(nd.warn?" warn":" on"):"");
+          return (ni>0?'<div class="dom-arrow">'+(vis?'⬇ 因果触发':'⋮')+'</div>':'')
+            +'<div class="'+cls+'" style="'+(vis?'':'opacity:.38')+'">'+rmt(nd.t)+'</div>';
+        }).join("")
+        +'</div>'
+        +'<div class="btn-row">'
+        +'<button type="button" class="btn primary" onclick="PhysLabs.dmStep()">▶ 推进下一因果环节</button>'
+        +'<button type="button" class="btn ghost" onclick="PhysLabs.dmAll()">展开全链条</button>'
+        +'</div>'
+        +'</div>';
+    }
+    return {render:render,setChain:setChain,setMode:setMode,stepNext:stepNext,showAll:showAll,CHAINS:CHAINS};
+  })();
+  const PhysLabs={
+@@@ END
+
+@@@ RULE v45-expose-labs-a
+@@@ FROM
+    tlChain:TimelineLab.setChain, renderTimeline:TimelineLab.render,
+    _models:{ModelFlashLab:ModelFlashLab,InfoExtractLab:InfoExtractLab,ApparatusLab:ApparatusLab,TimelineLab:TimelineLab}
+@@@ TO
+    tlChain:TimelineLab.setChain, renderTimeline:TimelineLab.render,
+    ebScene:EqBuilderLab.setScene, ebPick:EqBuilderLab.toggleChip, ebCheck:EqBuilderLab.submit, renderEqBuild:EqBuilderLab.render,
+    mdPick:MicroDrillLab.select, mdStart:MicroDrillLab.startDrill, renderMicroDrill:MicroDrillLab.render,
+    fltScene:FaultLab.setScene, fltPick:FaultLab.choose, renderFault:FaultLab.render,
+    dmChain:CausalDominoLab.setChain, dmMode:CausalDominoLab.setMode, dmStep:CausalDominoLab.stepNext, dmAll:CausalDominoLab.showAll, renderDomino:CausalDominoLab.render,
+    _models:{ModelFlashLab:ModelFlashLab,InfoExtractLab:InfoExtractLab,ApparatusLab:ApparatusLab,TimelineLab:TimelineLab,
+      EqBuilderLab:EqBuilderLab,MicroDrillLab:MicroDrillLab,FaultLab:FaultLab,CausalDominoLab:CausalDominoLab}
+@@@ END

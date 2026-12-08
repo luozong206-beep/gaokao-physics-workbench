@@ -1,0 +1,104 @@
+@@@ RULE 错题列表渲染helper
+@@@ FROM
+  function renderMistakes(){
+    const mis=E.getMistakeSummary(), forecast=E.getReviewForecast();
+    const all=mis.all;
+@@@ TO
+  // 错题行：待复习显示「已掌握」，已掌握显示「撤销」
+  function mistakeRowHtml(m,mastered){
+    const q=E.getQuestion(m.qid); if(!q) return "";
+    const kps=(q.k||[]).map(id=>(E.getKp(id)||{}).t).filter(Boolean).slice(0,2).join("、");
+    const cause=m.cause?("错因："+esc(m.cause)):"错因：未标注";
+    const when=mastered?"已标记掌握":"（"+(m.dueAt<=Date.now()?"已到期复习":"下次 "+new Date(m.dueAt).toLocaleDateString("zh-CN"))+"）";
+    return `<div class="row" onclick="App.startSingle('${q.id}')" style="cursor:pointer">
+      <div class="row-main"><div class="row-title">${esc(R.stripTex(q.stem).slice(0,26))}…</div>
+        <div class="row-sub">${cause} · ${when}${kps?" · "+esc(kps):""}</div></div>
+      <button class="btn sm ghost" onclick="event.stopPropagation();App.${mastered?"unmaster":"markMastered"}('${q.id}')">${mastered?"撤销":"已掌握"}</button></div>`;
+  }
+  function masteredReviews(){
+    const s=S.getStateSync?S.getStateSync():null; const out=[];
+    for(const [key,r] of Object.entries((s&&s.reviews)||{})){
+      if(r&&r.mastered&&!r.active) out.push({key,qid:r.qid,sid:r.sid||"0",dueAt:Number(r.dueAt)||0,stage:r.stage||0,cause:r.cause,masteredAt:Number(r.masteredAt)||0});
+    }
+    out.sort((a,b)=>b.masteredAt-a.masteredAt);
+    return out;
+  }
+  function renderMistakes(){
+    const mis=E.getMistakeSummary(), forecast=E.getReviewForecast();
+    const all=mis.all;
+    const masteredList=masteredReviews();
+    const mf=(UI.mis=UI.mis||{tab:"active",kp:"",cause:""});
+    if(mf.tab!=="mastered") mf.tab="active";
+@@@ END
+
+@@@ RULE 错题列表改为可筛选并可标记掌握
+@@@ FROM
+      <div class="card"><div class="card-title"><span>全部错题</span><span class="tag">${all.length} 题</span></div>
+        ${all.length?all.map(m=>{ const q=E.getQuestion(m.qid); if(!q) return "";
+          return `<div class="row" onclick="App.startSingle('${q.id}')" style="cursor:pointer"><div class="row-main">
+            <div class="row-title">${esc(R.stripTex(q.stem).slice(0,28))}…</div><div class="row-sub">错因：${esc(m.cause||"未标注")} · ${m.dueAt<=Date.now()?"已到期复习":"下次 "+new Date(m.dueAt).toLocaleDateString("zh-CN")}</div></div><span class="chev">›</span></div>`;
+        }).join(""):`<div class="center-empty">暂无错题。做题后答错的题会自动进入这里 💪</div>`}
+      </div>`;
+@@@ TO
+      <div class="card"><div class="card-title"><span>📕 错题清单</span><span class="tag">待复习 ${all.length} · 已掌握 ${masteredList.length}</span></div>
+        <div class="seg" style="margin-bottom:9px">
+          <button class="${mf.tab==="active"?"on":""}" onclick="App.misTab('active')">待复习 ${all.length}</button>
+          <button class="${mf.tab==="mastered"?"on":""}" onclick="App.misTab('mastered')">已掌握 ${masteredList.length}</button>
+        </div>
+        ${(function(){
+          const pool=mf.tab==="mastered"?masteredList:all;
+          const kpCount={},causeCount={};
+          for(const m of pool){ const q=E.getQuestion(m.qid)||{}; for(const id of (q.k||[])) kpCount[id]=(kpCount[id]||0)+1;
+            if(m.cause) causeCount[m.cause]=(causeCount[m.cause]||0)+1; }
+          const kpIds=Object.keys(kpCount).sort((a,b)=>kpCount[b]-kpCount[a]).slice(0,24);
+          const causes=Object.keys(causeCount).sort((a,b)=>causeCount[b]-causeCount[a]).slice(0,12);
+          let list=pool.slice();
+          if(mf.kp) list=list.filter(m=>((E.getQuestion(m.qid)||{}).k||[]).includes(mf.kp));
+          if(mf.cause) list=list.filter(m=>String(m.cause||"")===mf.cause);
+          return `
+          <div style="display:flex;gap:7px;margin-bottom:9px">
+            <select style="flex:1;min-width:0" onchange="App.misFilter('kp',this.value)">
+              <option value="">全部考点</option>
+              ${kpIds.map(id=>`<option value="${id}" ${mf.kp===id?"selected":""}>${esc((E.getKp(id)||{}).t||id)}（${kpCount[id]}）</option>`).join("")}
+            </select>
+            <select style="flex:1;min-width:0" onchange="App.misFilter('cause',this.value)">
+              <option value="">全部错因</option>
+              ${causes.map(c=>`<option value="${esc(c)}" ${mf.cause===c?"selected":""}>${esc(c)}（${causeCount[c]}）</option>`).join("")}
+            </select>
+          </div>
+          ${(mf.kp||mf.cause)?`<div class="mini-note" style="margin-bottom:8px">已筛选 ${list.length} 题 · <a href="javascript:void(0)" onclick="App.misClear()" style="color:var(--primary)">清除筛选</a></div>`:""}
+          ${list.length?list.map(m=>mistakeRowHtml(m,mf.tab==="mastered")).join(""):`<div class="center-empty">${mf.tab==="mastered"?"还没有标记为已掌握的题目。在待复习列表点「已掌握」即可归档。":"没有符合条件的错题。做题后答错的题会自动进入这里 💪"}</div>`}
+          ${mf.tab==="active"&&list.length?`<div class="mini-note" style="margin-top:6px">点「已掌握」会把该题移出复习队列，但仍保留在做题记录里。</div>`:""}`;
+        })()}
+      </div>`;
+@@@ END
+
+@@@ RULE 错题筛选与掌握方法
+@@@ FROM
+    exportBackup(){ UI.sheet={type:"backup"}; renderSheet(); },
+@@@ TO
+    misTab(t){ UI.mis=UI.mis||{}; UI.mis.tab=(t==="mastered"?"mastered":"active"); renderView("none"); },
+    misFilter(k,v){ UI.mis=UI.mis||{}; UI.mis[k==="cause"?"cause":"kp"]=String(v||""); renderView("none"); },
+    misClear(){ UI.mis=UI.mis||{}; UI.mis.kp=""; UI.mis.cause=""; renderView("none"); },
+    async markMastered(qid){
+      const s=S.getStateSync?S.getStateSync():null; if(!s) return;
+      let n=0;
+      for(const key of Object.keys(s.reviews||{})){
+        const r=s.reviews[key];
+        if(r&&r.qid===qid&&r.active){ r.active=false; r.mastered=true; r.masteredAt=Date.now(); n++; }
+      }
+      if(!n){ toast("该题已不在复习队列中"); return; }
+      await S.commitState(s); E.invalidateMastery(); renderView("none"); toast("已标记掌握，移出复习队列");
+    },
+    async unmaster(qid){
+      const s=S.getStateSync?S.getStateSync():null; if(!s) return;
+      let n=0;
+      for(const key of Object.keys(s.reviews||{})){
+        const r=s.reviews[key];
+        if(r&&r.qid===qid&&r.mastered){ r.active=true; r.mastered=false; r.masteredAt=0; r.dueAt=Date.now(); n++; }
+      }
+      if(!n){ toast("没有找到可恢复的记录"); return; }
+      await S.commitState(s); E.invalidateMastery(); renderView("none"); toast("已恢复到待复习");
+    },
+    exportBackup(){ UI.sheet={type:"backup"}; renderSheet(); },
+@@@ END

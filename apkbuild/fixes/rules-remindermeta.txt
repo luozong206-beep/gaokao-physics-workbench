@@ -1,0 +1,59 @@
+@@@ RULE 同步待复习数量给通知
+@@@ FROM
+    syncReminder(){
+@@@ TO
+    syncReminderMeta(){
+      try{
+        if(!(global.PhysNative&&global.PhysNative.setReminderMeta)) return;
+        const mis=E.getMistakeSummary();
+        global.PhysNative.setReminderMeta((mis.due||[]).length);
+      }catch(_){}
+    },
+    syncReminder(){
+@@@ END
+
+@@@ RULE 启动时同步待复习数量
+@@@ FROM
+    try{ App.syncReminder(); }catch(_){}
+    // 首屏先渲染，自动备份延后 1.5 秒再做，避免原生写文件拖慢启动
+@@@ TO
+    try{ App.syncReminder(); }catch(_){}
+    try{ App.syncReminderMeta(); }catch(_){}
+    // 首屏先渲染，自动备份延后 1.5 秒再做，避免原生写文件拖慢启动
+@@@ END
+
+@@@ RULE 开启提醒时同步数量
+@@@ FROM
+      await S.setSetting("reminderOn",!!on);
+      renderView("none");
+@@@ TO
+      await S.setSetting("reminderOn",!!on);
+      try{ App.syncReminderMeta(); }catch(_){}
+      renderView("none");
+@@@ END
+
+@@@ RULE 掌握与自评后刷新数量
+@@@ FROM
+      await S.commitState(s); E.invalidateMastery(); renderView("none"); toast("已标记掌握，移出复习队列");
+@@@ TO
+      await S.commitState(s); E.invalidateMastery(); try{ App.syncReminderMeta(); }catch(_){}
+      renderView("none"); toast("已标记掌握，移出复习队列");
+@@@ END
+
+@@@ RULE 撤销掌握后刷新数量
+@@@ FROM
+      await S.commitState(s); E.invalidateMastery(); renderView("none"); toast("已恢复到待复习");
+@@@ TO
+      await S.commitState(s); E.invalidateMastery(); try{ App.syncReminderMeta(); }catch(_){}
+      renderView("none"); toast("已恢复到待复习");
+@@@ END
+
+@@@ RULE 自评后刷新通知数量
+@@@ FROM
+      E.scheduleReview(qid,"0",correct,d.cause);
+      UI.sheet.rec=rec; renderSheet();
+@@@ TO
+      E.scheduleReview(qid,"0",correct,d.cause);
+      try{ App.syncReminderMeta(); }catch(_){}
+      UI.sheet.rec=rec; renderSheet();
+@@@ END

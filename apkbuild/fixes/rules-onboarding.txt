@@ -1,0 +1,305 @@
+@@@ RULE 迁移保留复习计划与引导标记
+@@@ FROM
+      visionUrl:String(cfg.visionUrl||"").slice(0,300), visionModel:String(cfg.visionModel||"").slice(0,120), visionKey:String(cfg.visionKey||"").slice(0,300)
+    };
+@@@ TO
+      visionUrl:String(cfg.visionUrl||"").slice(0,300), visionModel:String(cfg.visionModel||"").slice(0,120), visionKey:String(cfg.visionKey||"").slice(0,300),
+      onboarded:cfg.onboarded===true
+    };
+    // 复习计划：学生可编辑，随备份迁移
+    const rp=(raw.plan&&typeof raw.plan==="object")?raw.plan:null;
+    s.plan=(rp&&Array.isArray(rp.days)&&rp.days.length)?{
+      createdAt:Number(rp.createdAt)||Date.now(),
+      source:rp.source==="ai"?"ai":"local",
+      days:rp.days.slice(0,21).map((d,i)=>({
+        id:safeId(d.id)||("pd"+i),
+        date:String(d.date||"").slice(0,10),
+        title:String(d.title||"练习").slice(0,40),
+        note:String(d.note||"").slice(0,120),
+        target:Math.max(4,Math.min(60,Number(d.target)||12)),
+        type:(["kp","review","mock","free"].indexOf(d.type)>=0)?d.type:"free",
+        kp:safeId(d.kp)||"",
+        done:!!d.done
+      }))
+    }:null;
+@@@ END
+
+@@@ RULE 设置项支持引导标记
+@@@ FROM
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,visionOff:false,visionUrl:"",visionModel:"",visionKey:""},(stateCache&&stateCache.settings)||{}),
+@@@ TO
+  global.PhysStore={getState,getStateSync:()=>stateCache,getSettingsSync:()=>Object.assign({theme:"auto",eqMask:true,dailyGoal:20,onboarded:false,visionOff:false,visionUrl:"",visionModel:"",visionKey:""},(stateCache&&stateCache.settings)||{}),
+@@@ END
+
+@@@ RULE 设置白名单支持引导标记
+@@@ FROM
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey","visionUrl","visionModel","visionKey","visionOff"].indexOf(k)<0) return "mem";
+@@@ TO
+    if(["theme","eqMask","dailyGoal","aiUrl","aiModel","aiKey","visionUrl","visionModel","visionKey","visionOff","onboarded"].indexOf(k)<0) return "mem";
+@@@ END
+
+@@@ RULE 异步设置默认值
+@@@ FROM
+  async function getSettings(){ const s=await getState(); return Object.assign({theme:"auto",eqMask:true,dailyGoal:20,visionOff:false},s.settings||{}); }
+@@@ TO
+  async function getSettings(){ const s=await getState(); return Object.assign({theme:"auto",eqMask:true,dailyGoal:20,onboarded:false,visionOff:false},s.settings||{}); }
+@@@ END
+
+@@@ RULE 导出计划读写接口
+@@@ FROM
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,commitState,mergeStates,storageHealth,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,setPhotoText,setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,tier:()=>tier};
+@@@ TO
+    saveState,getSettings,setSetting,defaultState,kvGet,kvSet,migrateState,recordAttempt,replaceState,commitState,mergeStates,storageHealth,updateLastCause,compressImage,addPhotoMistakeFromData,getPhotoMistakes,removePhotoMistake,setPhotoAi,setPhotoText,setPhotoVision,toggleWeakKp,getWeakKps,getStudyStats,toggleBookmark,getBookmarks,getNote,setNote,
+    getPlan:()=>(stateCache&&stateCache.plan)||null,
+    setPlan:async p=>{ const s=await getState(); s.plan=p; return await saveState(); },
+    tier:()=>tier};
+@@@ END
+
+@@@ RULE 新增计划生成与今日定位
+@@@ FROM
+  /* ==================== App 控制器 ==================== */
+@@@ TO
+  /* ==================== 复习计划 ==================== */
+  function planDate(offset){
+    const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+(offset||0));
+    const m=("0"+(d.getMonth()+1)).slice(-2), dd=("0"+d.getDate()).slice(-2);
+    return d.getFullYear()+"-"+m+"-"+dd;
+  }
+  function planToday(plan){
+    if(!plan||!plan.days||!plan.days.length) return null;
+    const t=planDate(0);
+    return plan.days.find(d=>d.date===t&&!d.done) || plan.days.find(d=>!d.done) || plan.days[plan.days.length-1];
+  }
+  function buildPlanLocal(rec){
+    const rpt=E.computeMastery();
+    const weak=(rec&&rec.weak&&rec.weak.length)?rec.weak.slice(0,3):rpt.gapList.slice(0,3).map(g=>g.id);
+    const pick=weak.filter(id=>E.getKp(id));
+    const days=[];
+    const mk=(i,title,note,target,type,kp)=>({id:"pd"+Date.now().toString(36)+(i+1),date:planDate(i),title:title,note:note,target:target,type:type||"free",kp:kp||"",done:false});
+    days.push(mk(0,"诊断复盘 · 定位漏洞","把检测里错的题重看一遍解析，标出真正不会的考点",10,"free",""));
+    if(pick.length){
+      pick.forEach((k,i)=>{
+        const kp=E.getKp(k);
+        days.push(mk(i+1,"补漏 · "+kp.t,"先看考点要点与图解，再做该考点专项，错题当天订正",12,"kp",k));
+      });
+    }else{
+      days.push(mk(1,"夯实基础","按课本顺序做一章综合练习，稳定正确率",12,"free",""));
+    }
+    while(days.length<4) days.push(mk(days.length,"混合练习","全科混合 10 题，保持手感",10,"free",""));
+    days.push(mk(days.length,"错题清零","只做到期错题，按错因补漏，做对的自动出队",15,"review",""));
+    days.push(mk(days.length,"错题清零 Ⅱ","把仍然做错的题重做一遍，写清错因",15,"review",""));
+    days.push(mk(days.length,"整卷模拟","做一套 14 题模拟卷，按 100 分制复盘",14,"mock",""));
+    return {createdAt:Date.now(),source:"local",days:days.slice(0,7)};
+  }
+  async function buildPlanAI(rec){
+    const st=S.getSettingsSync();
+    if(!st.aiKey||!st.aiUrl) throw new Error("未配置 AI");
+    const rpt=E.computeMastery();
+    const weak=(rec&&rec.weak&&rec.weak.length?rec.weak:rpt.gapList.slice(0,5).map(g=>g.id))
+      .map(id=>(E.getKp(id)||{}).t||id).filter(Boolean).join("、")||"暂无";
+    const prompt="学生刚完成 15 道基础检测，答对 "+((rec&&rec.correct)||0)+"/"+((rec&&rec.graded)||15)+"，薄弱考点："+weak+
+      "。请据此排 7 天复习计划，每天 1 个任务，题量 10-20 道，类型只能是 kp(考点专项)、review(错题复习)、mock(整卷模拟)、free(混合练习)。"+
+      "只输出 JSON：{\"days\":[{\"title\":\"8字内\",\"note\":\"一句可执行说明\",\"target\":12,\"type\":\"kp\",\"kp\":\"考点名或空\"}]}。不要输出 JSON 以外内容。";
+    const txt=await aiChat([{role:"system",content:"你是高中物理教研员，只输出 JSON。"},{role:"user",content:prompt}],{maxTokens:900,noFormulaRule:true});
+    const clean=String(txt||"").replace(/```json|```/g,"").trim();
+    const m=clean.match(/\{[\s\S]*\}/); if(!m) throw new Error("AI 未返回计划");
+    const obj=JSON.parse(m[0]);
+    const list=(obj&&obj.days)||[];
+    if(!list.length) throw new Error("AI 计划为空");
+    const byName={}; E.kpList.forEach(k=>{ byName[k.t]=k.id; });
+    const days=list.slice(0,10).map((d,i)=>{
+      const type=["kp","review","mock","free"].indexOf(d.type)>=0?d.type:"free";
+      return {id:"pd"+Date.now().toString(36)+(i+1),date:planDate(i),
+        title:String(d.title||"复习").slice(0,40),note:String(d.note||"").slice(0,120),
+        target:Math.max(4,Math.min(60,Number(d.target)||12)),type:type,kp:byName[d.kp]||"",done:false};
+    });
+    return {createdAt:Date.now(),source:"ai",days:days};
+  }
+
+  /* ==================== App 控制器 ==================== */
+@@@ END
+
+@@@ RULE 诊断改为 15 题并标记来源
+@@@ FROM
+    startDiagnostic(){ const per=Math.max(2,Math.ceil(20/D.books.length)); const ids=[];
+      for(const b of D.books){ const pool=E.filterQuestions({bookId:b.id}); for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)),t=pool[i];pool[i]=pool[j];pool[j]=t; } ids.push(...pool.slice(0,per).map(q=>q.id)); }
+      startSession(E.buildQueue(ids.slice(0,20)),"全科摸底诊断"); },
+@@@ TO
+    startDiagnostic(){ const per=Math.max(2,Math.ceil(15/D.books.length)); const ids=[];
+      for(const b of D.books){ const pool=E.filterQuestions({bookId:b.id}); for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)),t=pool[i];pool[i]=pool[j];pool[j]=t; } ids.push(...pool.slice(0,per).map(q=>q.id)); }
+      const qs=E.buildQueue(ids.slice(0,15));
+      startSession(qs,"基础检测 · 定位起点");
+      if(UI.session) UI.session.kind="diagnostic"; },
+    startOnboarding(){
+      S.setSetting("onboarded",true);
+      UI.sheet=null; renderSheet();
+      App.startDiagnostic();
+    },
+    skipOnboarding(){
+      S.setSetting("onboarded",true);
+      UI.sheet=null; renderSheet(); toast("已跳过检测，随时可在首页重新开始");
+    },
+    openPlan(){ UI.sheet={type:"plan"}; renderSheet(); },
+    async genPlan(){
+      const rec=UI.diagRec||null;
+      toast("正在生成复习计划…");
+      let plan=null;
+      try{ plan=await buildPlanAI(rec); }
+      catch(e){ plan=buildPlanLocal(rec); }
+      await S.setPlan(plan);
+      UI.sheet={type:"plan"}; renderSheet();
+      toast(plan.source==="ai"?"AI 已生成 7 天计划，可自行修改":"已按薄弱点生成 7 天计划，可自行修改");
+    },
+    async regenPlan(){
+      if(!confirm("重新生成会覆盖当前计划（手工修改会丢失），继续？")) return;
+      UI.diagRec=null; await App.genPlan();
+    },
+    planEdit(id,field,value){
+      const p=S.getPlan(); if(!p) return;
+      const d=p.days.find(x=>x.id===id); if(!d) return;
+      if(field==="target") d.target=Math.max(4,Math.min(60,Number(value)||12));
+      else if(field==="title") d.title=String(value||"").slice(0,40)||d.title;
+      else if(field==="note") d.note=String(value||"").slice(0,120);
+      S.setPlan(p);
+    },
+    planToggle(id){
+      const p=S.getPlan(); if(!p) return;
+      const d=p.days.find(x=>x.id===id); if(!d) return;
+      d.done=!d.done; S.setPlan(p); renderSheet();
+    },
+    planDel(id){
+      const p=S.getPlan(); if(!p) return;
+      p.days=p.days.filter(x=>x.id!==id); S.setPlan(p); renderSheet();
+    },
+    planAdd(){
+      const p=S.getPlan()||{createdAt:Date.now(),source:"local",days:[]};
+      const i=p.days.length;
+      p.days.push({id:"pd"+Date.now().toString(36),date:planDate(i),title:"新任务",note:"自己安排：练习内容与重点",target:12,type:"free",kp:"",done:false});
+      S.setPlan(p); renderSheet();
+    },
+    startPlanTask(id){
+      const p=S.getPlan(); if(!p) return;
+      const d=p.days.find(x=>x.id===id); if(!d) return;
+      UI.sheet=null; renderSheet();
+      if(d.type==="kp"&&d.kp) App.startKpPractice(d.kp);
+      else if(d.type==="mock") App.startMock();
+      else if(d.type==="review") App.startDue();
+      else App.startRecommended(d.target);
+    },
+@@@ END
+
+@@@ RULE 诊断结束进入计划生成
+@@@ FROM
+    UI.sheet={type:"result",rec:rec}; renderSheet();
+  }
+  function renderResultIfAny(){
+@@@ TO
+    if(ss.kind==="diagnostic"){ UI.diagRec=rec; UI.sheet={type:"diagresult",rec:rec}; renderSheet(); return; }
+    UI.sheet={type:"result",rec:rec}; renderSheet();
+  }
+  function renderResultIfAny(){
+@@@ END
+
+@@@ RULE 首次进入弹出基础检测
+@@@ FROM
+    UI.ready=true;
+    renderView("view-fade");
+@@@ TO
+    UI.ready=true;
+    renderView("view-fade");
+    if(!S.getSettingsSync().onboarded&&!S.getPlan()){
+      UI.sheet={type:"onboard"}; renderSheet();
+    }
+@@@ END
+
+@@@ RULE 首页加入引导与今日计划
+@@@ FROM
+      ${UI.draft?`<div class="card" style="border-color:var(--accent);background:var(--accent-soft)">
+@@@ TO
+      ${(!S.getPlan())?`<div class="card" style="border-color:var(--primary);background:var(--primary-soft)">
+        <div class="card-title"><span>👋 先做一次基础检测</span><span class="tag pri">约 25 分钟</span></div>
+        <div style="font-size:13px;line-height:1.7">15 道题覆盖六册，用来定位你的起点；做完会根据结果生成一份可修改的 7 天复习计划。</div>
+        <div class="btn-row" style="margin-top:9px"><button class="btn primary" onclick="App.startOnboarding()">开始检测</button><button class="btn ghost" onclick="App.skipOnboarding()">先随便看看</button></div>
+      </div>`:""}
+      ${(function(){
+        const pl=S.getPlan(); if(!pl||!pl.days.length) return "";
+        const d=planToday(pl); if(!d) return "";
+        const idx=pl.days.indexOf(d)+1;
+        return `<div class="card" style="border-color:var(--accent)">
+          <div class="card-title"><span>🗓 今日计划</span><span class="tag ${d.done?"ok":"pri"}">第 ${idx}/${pl.days.length} 天${d.done?" · 已完成":""}</span></div>
+          <div style="font-size:14px;font-weight:750">${esc(d.title)}</div>
+          <div class="mini-note" style="margin:4px 0 9px">${esc(d.note||"")} · 建议 ${d.target} 题</div>
+          <div class="btn-row"><button class="btn primary" onclick="App.startPlanTask('${d.id}')">开始（${d.target} 题）</button><button class="btn ghost" onclick="App.openPlan()">调整计划</button></div>
+        </div>`;
+      })()}
+      ${UI.draft?`<div class="card" style="border-color:var(--accent);background:var(--accent-soft)">
+@@@ END
+
+@@@ RULE 新增欢迎与计划弹层
+@@@ FROM
+    } else if(sh.type==="result"){
+@@@ TO
+    } else if(sh.type==="onboard"){
+      title="👋 欢迎使用物理工作台";
+      body=`<div style="font-size:13.5px;line-height:1.85">
+        <p>先用 15 道题做一次<b>基础检测</b>，大概 10 分钟。</p>
+        <p class="mini-note">检测结果只存本机，用来定位薄弱考点；完成后会生成一份 7 天复习计划，你可以随时改任务、改题量、标完成。</p>
+      </div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn primary" style="flex:1" onclick="App.startOnboarding()">开始基础检测</button>
+        <button class="btn ghost" onclick="App.skipOnboarding()">以后再说</button>
+      </div>`;
+    } else if(sh.type==="diagresult"){
+      const rec=sh.rec||{};
+      const weak=(rec.weak||[]).slice(0,5).map(id=>esc((E.getKp(id)||{}).t||id));
+      title="🩺 基础检测完成";
+      body=`<div class="card" style="text-align:center;border-color:var(--primary)">
+          <div class="result-score" style="color:${(rec.score||0)>=60?"var(--ok)":"var(--err)"}">${rec.score||0}<span style="font-size:15px;color:var(--muted)"> 分</span></div>
+          <div class="mini-note">答对 ${rec.correct||0} / ${rec.graded||rec.total||0} 题 · 用时 ${Math.max(1,Math.round((rec.seconds||0)/60))} 分钟</div>
+        </div>
+        ${weak.length?`<div class="card"><div class="card-title"><span>🎯 检测暴露的薄弱点</span></div><div style="font-size:13px;line-height:1.8">${weak.join("、")}</div>
+          <div class="mini-note">计划会优先安排这些考点。</div></div>`:`<div class="card"><div class="mini-note">这次检测没有明显薄弱点，计划会以混合练习和整卷模拟为主。</div></div>`}
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn primary" style="flex:1" onclick="App.genPlan()">生成 7 天复习计划</button>
+          <button class="btn ghost" onclick="App.closeSheet();App.openResultDetail()">看逐题回顾</button>
+        </div>
+        <div class="mini-note" id="plan-tip" style="margin-top:8px">配置了 DeepSeek 时由 AI 排计划，否则按薄弱点本地生成。</div>`;
+    } else if(sh.type==="plan"){
+      const pl=S.getPlan();
+      title="🗓 我的复习计划";
+      if(!pl||!pl.days.length){
+        body=`<div class="center-empty">还没有计划。先做一次基础检测，或直接生成。</div>
+          <div class="btn-row"><button class="btn primary" onclick="App.genPlan()">生成 7 天计划</button></div>`;
+      }else{
+        const rows=pl.days.map((d,i)=>`<div class="card" style="padding:10px;${d.done?"opacity:.55":""}">
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="tag ${d.done?"ok":"pri"}" style="flex-shrink:0">D${i+1}</span>
+            <input type="text" value="${esc(d.title)}" onchange="App.planEdit('${d.id}','title',this.value)" style="flex:1;min-height:36px;padding:6px 9px">
+            <button class="btn sm ghost" style="min-height:36px" onclick="App.planDel('${d.id}')">删</button>
+          </div>
+          <textarea rows="2" placeholder="这一天做什么" onchange="App.planEdit('${d.id}','note',this.value)" style="margin-top:6px;min-height:44px;padding:6px 9px;font-size:12.5px;resize:none">${esc(d.note||"")}</textarea>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+            <select style="width:auto;min-height:34px;padding:4px 8px" onchange="App.planEdit('${d.id}','target',this.value)">
+              ${[8,10,12,15,20].map(n=>`<option value="${n}" ${Number(d.target)===n?"selected":""}>${n} 题</option>`).join("")}
+            </select>
+            <span class="mini-note" style="flex:1">${esc(d.date||"")}</span>
+            <button class="btn sm ${d.done?"ok":""}" onclick="App.planToggle('${d.id}')">${d.done?"已完成":"标记完成"}</button>
+          </div>
+        </div>`).join("");
+        body=`<div class="mini-note" style="margin-bottom:8px">${pl.source==="ai"?"AI 生成":"本地生成"} · 可直接修改标题、说明与题量，改动即时保存</div>
+          ${rows}
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn" onclick="App.planAdd()">＋ 添加一天</button>
+            <button class="btn ghost" onclick="App.regenPlan()">重新生成</button>
+          </div>`;
+      }
+    } else if(sh.type==="result"){
+@@@ END
+
+@@@ RULE 逐题回顾入口
+@@@ FROM
+    openPlan(){ UI.sheet={type:"plan"}; renderSheet(); },
+@@@ TO
+    openPlan(){ UI.sheet={type:"plan"}; renderSheet(); },
+    openResultDetail(){ if(UI.diagRec){ UI.sheet={type:"result",rec:UI.diagRec}; renderSheet(); } },
+@@@ END

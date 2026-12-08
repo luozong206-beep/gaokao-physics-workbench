@@ -1,0 +1,713 @@
+@@@ RULE 版本号升级到v3.9.0
+@@@ FROM
+      <div style="font-size:11px;margin-top:12px;opacity:.75">v3.8.0 · 公式规范版</div>
+@@@ TO
+      <div style="font-size:11px;margin-top:12px;opacity:.75">v3.9.0 · 智能交互实验室</div>
+@@@ END
+
+@@@ RULE 顶栏标题扩展实验新模块
+@@@ FROM
+      if(UI.lab.mode==="exp") title=(E.getExp(UI.lab.expId)||{}).t||"实验详情";
+      if(UI.lab.mode==="formula") title="公式速查";
+      if(UI.lab.mode==="hb") title="速查手册";
+@@@ TO
+      if(UI.lab.mode==="exp") title=(E.getExp(UI.lab.expId)||{}).t||"实验详情";
+      if(UI.lab.mode==="formula") title="公式速查";
+      if(UI.lab.mode==="hb") title="速查手册";
+      if(UI.lab.mode==="sensor") title="传感器实验室";
+      if(UI.lab.mode==="fbd") title="受力分析画图";
+      if(UI.lab.mode==="expsim") title="实验数据处理";
+      if(UI.lab.mode==="meter") title="仪器读数无限练";
+      if(UI.lab.mode==="flaw") title="物理找茬训练";
+@@@ END
+
+@@@ RULE 首页新增提分性价比与卷面预估分卡
+@@@ FROM
+      <div class="card">
+        <div class="card-title"><span>🚨 重点漏洞与薄弱点</span><button class="btn sm ghost" onclick="App.switchTab('me')">漏洞地图 ›</button></div>
+        ${gaps||`<div style="color:var(--muted);font-size:13.5px;padding:8px 0">尚未发现漏洞！建议先做【全科摸底诊断】检测知识底子。</div>`}
+      </div>
+@@@ TO
+      ${(function(){
+        const roi=E.computeRoi();
+        const top3=roi.list.slice(0,3);
+        return `<div class="card" style="border-color:var(--primary)">
+          <div class="card-title"><span>📈 提分性价比与预估分</span><span class="tag pri">广东卷预估 ${roi.predictedScore}/100</span></div>
+          <div style="font-size:13px;line-height:1.65">按考频 × 缺口 × 分值权重推算：补齐下方 3 个最划算考点，预计可提至 <b style="color:var(--ok)">${roi.projectedScore} 分</b>（+${roi.topGain} 分）。</div>
+          <div style="margin-top:8px">${top3.map(it=>`<div class="row" onclick="App.openKp('${it.id}')" style="cursor:pointer">
+            <div class="row-main"><div class="row-title">${esc(it.kp.t)} <span class="tag ok">+${it.roiPts} 分</span></div>
+            <div class="row-sub">${esc(it.kp.bookShort)} · ${it.tested?("掌握 "+it.pct+"%"):"未测高产考点"}${it.blockers.length?` · ⚠️ 前置薄弱：${esc(it.blockers[0].kp.t)}`:""}</div></div>
+            <span class="chev">›</span></div>`).join("")}</div>
+          <div class="btn-row" style="margin-top:9px">
+            <button class="btn primary" onclick="App.startRoiDrill()">⚡ 练性价比最高考点</button>
+            <button class="btn" onclick="App.openSensorLab()">📱 传感器实验室</button>
+          </div>
+        </div>`;
+      })()}
+      <div class="card">
+        <div class="card-title"><span>🚨 重点漏洞与薄弱点</span><button class="btn sm ghost" onclick="App.switchTab('me')">漏洞地图 ›</button></div>
+        ${gaps||`<div style="color:var(--muted);font-size:13.5px;padding:8px 0">尚未发现漏洞！建议先做【全科摸底诊断】检测知识底子。</div>`}
+      </div>
+@@@ END
+
+@@@ RULE 考点页增加前置追溯与听物理与受力画图入口
+@@@ FROM
+      ${k.diagram?`<div class="card"><div class="card-title"><span>🎬 动态图解</span><span class="tag pri">核心机制</span></div>${k.diagram}<div class="mini-note">图解演示核心机制与方向关系；具体数值以题目条件为准。</div></div>`:""}
+      <div class="card"><div class="card-title"><span>📖 要点梳理</span></div>
+@@@ TO
+      ${(function(){
+        const tr=E.tracePrerequisites(k.id);
+        if(!tr.upstream.length) return "";
+        return `<div class="card"><div class="card-title"><span>🔗 前置知识追溯</span><span class="tag ${tr.blockers.length?"err":"ok"}">${tr.blockers.length?("发现 "+tr.blockers.length+" 处前置未稳"):"前置基础稳固"}</span></div>
+          <div>${tr.upstream.slice(0,6).map(u=>`<span class="prereq-chip ${u.weak?"weak":(u.status==="mastered"?"ok":"")}" role="button" tabindex="0" onclick="App.openKp('${u.id}')">${u.weak?"⚠️ ":""}${esc(u.kp.t)}${u.count?" "+u.pct+"%":""}</span>`).join("")}</div>
+          <div class="mini-note">${tr.blockers.length?("这个考点卡壳时，往往是前置「"+esc(tr.blockers[0].kp.t)+"」没打牢——点击红色标签先补基础。"):""}</div>
+        </div>`;
+      })()}
+      <div class="tts-bar">
+        <button class="btn sm primary" id="tts-play-btn" onclick="App.speakKp('${k.id}')">${UI.tts.playing?"⏹ 停止":"🔊 听讲解"}</button>
+        <button class="btn sm" id="tts-rate-btn" onclick="PhysAudio.cycleRate()">${UI.tts.rate}×</button>
+        <span id="tts-status" style="font-size:12px;color:var(--primary);flex:1;min-width:120px">听物理：自动把公式读成自然语音</span>
+      </div>
+      ${k.diagram?`<div class="card"><div class="card-title"><span>🎬 动态图解</span><span class="tag pri">核心机制</span></div>${k.diagram}<div class="mini-note">图解演示核心机制与方向关系；具体数值以题目条件为准。</div></div>`:""}
+      <div class="card"><div class="card-title"><span>📖 要点梳理</span></div>
+@@@ END
+
+@@@ RULE 考点页练习区增加无限参数练与受力画图
+@@@ FROM
+        <button class="btn primary" style="width:100%" onclick="App.startKpPractice('${k.id}')">开始本考点练习</button>
+@@@ TO
+        <div class="btn-row">
+          <button class="btn primary" onclick="App.startKpPractice('${k.id}')">开始本考点练习</button>
+          <button class="btn" onclick="App.startParametricDrill('全部','${k.id}')">♾️ 无限参数练</button>
+          ${/^B1U3|^B1U4|^B2U2|^X2U1/.test(k.id)?`<button class="btn" onclick="App.openFbdLab()">✏️ 受力画图</button>`:""}
+        </div>
+@@@ END
+
+@@@ RULE 实验中心路由扩展五大交互实验室
+@@@ FROM
+  function renderLab(){
+    if(UI.lab.mode==="exp") return renderExpDetail();
+    if(UI.lab.mode==="formula") return renderFormula();
+    if(UI.lab.mode==="hb") return renderHandbook();
+    return renderLabHub();
+  }
+@@@ TO
+  function renderLab(){
+    if(UI.lab.mode==="exp") return renderExpDetail();
+    if(UI.lab.mode==="formula") return renderFormula();
+    if(UI.lab.mode==="hb") return renderHandbook();
+    if(UI.lab.mode==="sensor") return PhysLabs.renderSensor();
+    if(UI.lab.mode==="fbd") return PhysLabs.renderFbd();
+    if(UI.lab.mode==="expsim") return PhysLabs.renderExpSim();
+    if(UI.lab.mode==="meter") return PhysLabs.renderMeter();
+    if(UI.lab.mode==="flaw") return PhysLabs.renderFlaw();
+    return renderLabHub();
+  }
+@@@ END
+
+@@@ RULE 实验主页展示五大交互实验室入口
+@@@ FROM
+      <div class="card card-interactive" style="border-color:var(--accent)" onclick="App.openHandbook()">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div>
+          <div style="font-weight:750;color:var(--accent)">🃏 跨专题速查手册与闪卡</div>
+          <div style="font-size:12.5px;color:var(--muted);margin-top:2px">易错辨析 · 常数 · 解题方法 · 3D 翻转记忆</div></div><span class="chev">›</span></div></div>`;
+@@@ TO
+      <div class="card card-interactive" style="border-color:var(--accent)" onclick="App.openHandbook()">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div>
+          <div style="font-weight:750;color:var(--accent)">🃏 跨专题速查手册与闪卡</div>
+          <div style="font-size:12.5px;color:var(--muted);margin-top:2px">易错辨析 · 常数 · 解题方法 · 3D 翻转记忆 · 听物理</div></div><span class="chev">›</span></div></div>
+      <div class="card">
+        <div class="card-title"><span>🧪 手机交互物理实验室</span><span class="tag pri">新能力</span></div>
+        <div class="row" onclick="App.openSensorLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">📱 手机传感器实验室</div><div class="row-sub">加速度计测电梯超重失重 · 陀螺仪单摆测 g · 麦克风测声波频率</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openExpSim()" style="cursor:pointer"><div class="row-main"><div class="row-title">📊 实验数据处理与误差模拟</div><div class="row-sub">纸带逐差法 · a-F 系统误差开关 · U-I 测 E/r · T²-L 拟合</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openMeterLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">📏 仪器读数无限练</div><div class="row-sub">螺旋测微器 · 10/20/50分度游标卡尺 · 多用电表 · 有效数字纠偏</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openFbdLab()" style="cursor:pointer"><div class="row-main"><div class="row-title">✏️ 受力分析画图判分</div><div class="row-sub">在图上拖箭头受力分析 · 自动抓「下滑力/向心力」伪力与方向偏差</div></div><span class="chev">›</span></div>
+      </div>`;
+@@@ END
+
+@@@ RULE 速查手册页加入听物理播报条
+@@@ FROM
+      <button class="btn primary" style="width:100%;margin-bottom:11px" onclick="App.startFlash()">🃏 进入 3D 翻转闪卡背诵</button>
+@@@ TO
+      <div class="tts-bar">
+        <button class="btn sm primary" id="tts-play-btn" onclick="App.speakHandbook()">${UI.tts.playing?"⏹ 停止":"🔊 听本专题速查"}</button>
+        <button class="btn sm" id="tts-rate-btn" onclick="PhysAudio.cycleRate()">${UI.tts.rate}×</button>
+        <span id="tts-status" style="font-size:12px;color:var(--primary);flex:1;min-width:120px">通勤随身听 · 逐条朗读概念与公式</span>
+      </div>
+      <button class="btn primary" style="width:100%;margin-bottom:11px" onclick="App.startFlash()">🃏 进入 3D 翻转闪卡背诵</button>
+@@@ END
+
+@@@ RULE 练习中心加入无限参数刷题与找茬与分享码
+@@@ FROM
+      <div class="card">
+        <div class="card-title"><span>📋 题目列表</span>
+@@@ TO
+      <div class="card" style="border-color:var(--primary)">
+        <div class="card-title"><span>🚀 进阶交互训练与题单分享</span><span class="tag pri">无限题库</span></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:9px">
+          <select id="pg-cat" style="flex:1;min-width:0">${PhysGen.listCategories().map(c=>`<option value="${esc(c)}">${esc(c)}类模板</option>`).join("")}</select>
+          <button class="btn primary" style="flex-shrink:0" onclick="App.startParametricDrill((document.getElementById('pg-cat')||{}).value)">♾️ 生成 8 道参数题</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="App.openFbdLab()">✏️ 受力画图判分</button>
+          <button class="btn" onclick="App.openFlawLab()">🕵️ 物理找茬抓虫</button>
+          <button class="btn" onclick="App.openMeterLab()">📏 仪器读数练</button>
+          <button class="btn ghost" onclick="App.shareCurrentSet()">📤 分享当前题单</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:9px">
+          <input type="text" id="share-code-in" placeholder="粘贴同学发来的题单分享码 PHYSQ1:…" style="flex:1;min-width:0">
+          <button class="btn sm" style="flex-shrink:0" onclick="App.importShareCode()">导入开练</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>📋 题目列表</span>
+@@@ END
+
+@@@ RULE 答题页加入把握度与三级提示与误区诊断与分步框架
+@@@ FROM
+    if(isEssay){
+      // 参考答案只在学生提交作答之后出现；考试模式交卷前一律不显示
+      if(ans.revealed&&!examMode){
+        reveal=`<div class="reveal-panel" style="background:var(--card-alt)">
+          <div style="font-weight:750;margin-bottom:6px">📖 参考答案与评分要点</div>
+          <div style="line-height:1.75">${rmt(q.exp)}</div>
+          <div class="mini-note" style="margin-top:8px">对照评分标准自评得分率（写入掌握度与复习调度）：</div>
+          <div class="cause-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip ${ans.rate===r?"on":""}" onclick="App.setEssayRate(${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+        </div>`;
+      }
+    }else if(ans.done&&!examMode){
+      const ok=ans.correct;
+      reveal=`<div class="reveal-panel ${ok?"ok":"err"}">
+        <div style="font-weight:750;margin-bottom:5px">${ok?"✅ 回答正确":"❌ 回答错误"} · 正确答案：<b>${esc(q.ans)}</b></div>
+        <div style="line-height:1.7">${rmt(q.exp)}</div>
+        ${ok?"":`<div style="margin-top:9px;font-size:12.5px;color:var(--muted)">选择错因（用于错题分析与复习调度）：</div>
+          <div class="cause-chips">${D.causes.map(c=>`<span class="cause-chip ${ans.cause===c?"on":""}" onclick="App.setCause('${esc(c)}')">${esc(c)}</span>`).join("")}</div>`}
+      </div>`;
+    }
+    const subList=(q.subs&&q.subs.length)?q.subs:[];
+    const subVals=Array.isArray(ans.subAns)?ans.subAns:[];
+    const essayBox=isEssay?`<div style="margin-top:10px">
+        <div class="exp-label" style="margin-bottom:5px">✍️ 我的解答（先独立完成，再对照答案）</div>
+        ${subList.length
+          ? subList.map((sb,i)=>`<div style="margin-bottom:9px"><div style="font-size:12.5px;line-height:1.6;margin-bottom:4px">${esc(sb.t)}</div><textarea id="sub-answer-${i}" rows="2" placeholder="写出这一问的解答" oninput="App.setSubAnswer(${i},this.value)">${esc(subVals[i]||"")}</textarea></div>`).join("")
+          : `<textarea id="essay-answer" rows="4" placeholder="${examMode?"写出解题过程、公式与结果，交卷后对照参考答案自评":"写出解题过程、公式与结果；可留空直接查看参考答案"}" oninput="App.setEssayAnswer(this.value)">${esc(ans.myAnswer||"")}</textarea>`}
+      </div>`:"";
+@@@ TO
+    const hintLvl=Math.max(0,Math.min(3,Number(ans.hintLevel)||0));
+    const hintsArr=E.getHints(q);
+    const hintBox=(!examMode && hintLvl>0)?`<div class="hint-box">
+      <div style="font-weight:750;color:var(--accent);margin-bottom:3px">💡 三级提示（已看 ${hintLvl}/3 级 · 掌握度将按提示层级折算）</div>
+      ${hintsArr.slice(0,hintLvl).map((tx,i)=>`<div class="hint-tier"><b>${i+1}.</b> ${rmt(tx)}</div>`).join("")}
+    </div>`:"";
+    const confCur=ans.confidence||"";
+    const confBar=(!ans.done && !examMode)?`<div class="conf-row">
+      <span class="lbl">把握度：</span>
+      <button type="button" class="conf-btn ${confCur==="sure"?"on":""}" onclick="App.setConfidence('sure')">🎯 确定</button>
+      <button type="button" class="conf-btn ${confCur==="unsure"?"on":""}" onclick="App.setConfidence('unsure')">🤔 犹豫</button>
+      <button type="button" class="conf-btn guess ${confCur==="guess"?"on":""}" onclick="App.setConfidence('guess')">🎲 蒙的</button>
+      ${!isEssay&&hintLvl<3?`<button type="button" class="btn sm ghost" style="margin-left:auto;min-height:34px" onclick="App.nextHint()">💡 提示 (${hintLvl}/3)</button>`:""}
+    </div>`:"";
+
+    if(isEssay){
+      // 参考答案只在学生提交作答之后出现；考试模式交卷前一律不显示
+      if(ans.revealed&&!examMode){
+        reveal=`<div class="reveal-panel" style="background:var(--card-alt)">
+          <div style="font-weight:750;margin-bottom:6px">📖 参考答案与评分要点</div>
+          <div style="line-height:1.75">${rmt(q.exp)}</div>
+          <div class="mini-note" style="margin-top:8px">对照评分标准自评得分率（写入掌握度与复习调度）：</div>
+          <div class="cause-chips">${[1,0.8,0.6,0.4,0.2,0].map(r=>`<span class="cause-chip ${ans.rate===r?"on":""}" onclick="App.setEssayRate(${r})">${Math.round(r*100)}%</span>`).join("")}</div>
+        </div>`;
+      }
+    }else if(ans.done&&!examMode){
+      const ok=ans.correct;
+      reveal=`<div class="reveal-panel ${ok?"ok":"err"}">
+        <div style="font-weight:750;margin-bottom:5px">${ok?"✅ 回答正确":"❌ 回答错误"} · 正确答案：<b>${esc(q.ans)}</b>${confCur==="guess"&&ok?' <span class="tag warn">蒙对已入巩固</span>':""}${confCur==="sure"&&!ok?' <span class="tag err">确定却错 · 优先复盘</span>':""}</div>
+        ${(!ok&&ans.misconception)?`<div class="miscon-box"><b>🎯 错项定位误区：</b>${esc(ans.misconception)}</div>`:""}
+        <div style="line-height:1.7;margin-top:6px">${rmt(q.exp)}</div>
+        ${ok?"":`<div style="margin-top:9px;font-size:12.5px;color:var(--muted)">错因归类（已自动初选，可点按微调）：</div>
+          <div class="cause-chips">${D.causes.map(c=>`<span class="cause-chip ${ans.cause===c?"on":""}" onclick="App.setCause('${esc(c)}')">${esc(c)}</span>`).join("")}</div>`}
+      </div>`;
+    }
+    const subList=(q.subs&&q.subs.length)?q.subs:[];
+    const subVals=Array.isArray(ans.subAns)?ans.subAns:[];
+    const useFrame=(q.type==="calculation" && !subList.length && !!ans.stepFrame);
+    const stepVals=Array.isArray(ans.stepAns)?ans.stepAns:["","","",""];
+    const stepLabels=["① 研究对象与受力/过程分析","② 关键物理规律与方程","③ 代入已知量求解","④ 结果检验（单位/方向/临界）"];
+    const essayBox=isEssay?`<div style="margin-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px">
+          <div class="exp-label" style="margin:0">✍️ 我的解答（先独立完成，再对照答案）</div>
+          <div style="display:flex;gap:6px">
+            ${(q.type==="calculation"&&!subList.length)?`<button type="button" class="btn sm ghost" style="min-height:30px;padding:2px 8px" onclick="App.toggleStepFrame()">${useFrame?"自由手写":"🪜 分步框架"}</button>`:""}
+            ${!subList.length&&!useFrame?`<button type="button" class="mic-btn" style="min-height:30px" onclick="PhysAudio.voiceInput('essay-answer')" aria-label="语音输入">🎤</button>`:""}
+          </div>
+        </div>
+        ${subList.length
+          ? subList.map((sb,i)=>`<div style="margin-bottom:9px"><div style="font-size:12.5px;line-height:1.6;margin-bottom:4px">${esc(sb.t)}</div><textarea id="sub-answer-${i}" rows="2" placeholder="写出这一问的解答" oninput="App.setSubAnswer(${i},this.value)">${esc(subVals[i]||"")}</textarea></div>`).join("")
+          : (useFrame
+            ? stepLabels.map((lb,i)=>`<div class="step-box"><div class="step-box-hd"><span>${lb}</span></div><textarea rows="2" placeholder="填写这一步思路或方程…" oninput="App.setCalcStep(${i},this.value)">${esc(stepVals[i]||"")}</textarea></div>`).join("")
+            : `<textarea id="essay-answer" rows="4" placeholder="${examMode?"写出解题过程、公式与结果，交卷后对照参考答案自评":"写出解题过程、公式与结果；可留空直接查看参考答案"}" oninput="App.setEssayAnswer(this.value)">${esc(ans.myAnswer||"")}</textarea>`)}
+      </div>`:"";
+@@@ END
+
+@@@ RULE 答题页挂载提示框把握度与受力画图入口
+@@@ FROM
+        ${window.PhysAnim&&PhysAnim.has(q.id)?`<div style="margin:-2px 0 10px"><button class="btn sm primary" style="width:100%" onclick="App.openAnim('${q.id}')">🎬 动态演示 · 看它动起来</button></div>`:""}
+        ${q.needsFig?`<div class="reveal-panel" style="background:var(--warn-soft);border-style:dashed;color:var(--warn);font-size:12.5px">本题原卷配图未收录，建议对照课本原卷作答；该题已从普通练习与组卷中排除。</div>`:""}
+        ${letterHtml}
+        ${essayBox}
+@@@ TO
+        <div class="btn-row" style="margin:-2px 0 10px">
+          ${window.PhysAnim&&window.PhysAnim.has(q.id)?`<button class="btn sm primary" onclick="App.openAnim('${q.id}')">🎬 动态演示（先预测再调参）</button>`:""}
+          ${(q.k||[]).some(k=>/^B1U3|^B1U4|^B2U2|^X2U1/.test(k))?`<button class="btn sm" onclick="App.openFbdForQ('${q.id}')">✏️ 受力画图练习</button>`:""}
+        </div>
+        ${q.needsFig?`<div class="reveal-panel" style="background:var(--warn-soft);border-style:dashed;color:var(--warn);font-size:12.5px">本题原卷配图未收录，建议对照课本原卷作答；该题已从普通练习与组卷中排除。</div>`:""}
+        ${letterHtml}
+        ${essayBox}
+        ${confBar}
+        ${hintBox}
+@@@ END
+
+@@@ RULE 结算复盘统计把握度洞察
+@@@ FROM
+    let correctN=0,gradedN=0; const details=[], wrongIds=[], weakSet={}, pendingIds=[];
+    for(const q of ss.qs){
+      const a=ss.answers[q.id]||{};
+      const essay=q.type==="experiment"||q.type==="calculation";
+      if(essay&&typeof a.rate!=="number"){ pendingIds.push(q.id); details.push({id:q.id,pending:true}); continue; }
+      gradedN++; const correct=!!a.correct;
+      if(correct) correctN++; else { wrongIds.push(q.id); for(const k of (q.k||[])) weakSet[k]=1; }
+      details.push({id:q.id,correct:correct,rate:a.rate,cause:a.cause||"",ms:Number(a.ms)||0});
+    }
+    const total=ss.qs.length, score=gradedN?Math.round(correctN/gradedN*100):0;
+    const seconds=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/1000));
+    const timed=details.filter(d=>Number(d.ms)>0);
+    const avgMs=timed.length?Math.round(timed.reduce((s,d)=>s+Number(d.ms),0)/timed.length):0;
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,avgMs,
+      details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+@@@ TO
+    let correctN=0,gradedN=0,sureWrong=0,guessOk=0; const details=[], wrongIds=[], weakSet={}, pendingIds=[];
+    for(const q of ss.qs){
+      const a=ss.answers[q.id]||{};
+      const essay=q.type==="experiment"||q.type==="calculation";
+      if(essay&&typeof a.rate!=="number"){ pendingIds.push(q.id); details.push({id:q.id,pending:true}); continue; }
+      gradedN++; const correct=!!a.correct;
+      if(correct){ correctN++; if(a.confidence==="guess") guessOk++; }
+      else { wrongIds.push(q.id); if(a.confidence==="sure") sureWrong++; for(const k of (q.k||[])) weakSet[k]=1; }
+      details.push({id:q.id,correct:correct,rate:a.rate,cause:a.cause||"",confidence:a.confidence||"",hintLevel:Number(a.hintLevel)||0,ms:Number(a.ms)||0});
+    }
+    const total=ss.qs.length, score=gradedN?Math.round(correctN/gradedN*100):0;
+    const seconds=Math.max(0,Math.round((Date.now()-(ss.startTime||Date.now()))/1000));
+    const timed=details.filter(d=>Number(d.ms)>0);
+    const avgMs=timed.length?Math.round(timed.reduce((s,d)=>s+Number(d.ms),0)/timed.length):0;
+    const rec={id:"rec_"+Date.now(),ts:Date.now(),title:ss.title,total,graded:gradedN,pendingIds,correct:correctN,score,seconds,avgMs,sureWrong,guessOk,
+      details:details,wrongIds:wrongIds,weak:Object.keys(weakSet).slice(0,8)};
+@@@ END
+
+@@@ RULE 结算页展示把握度复盘卡
+@@@ FROM
+        ${weak?`<div class="card" style="border-color:var(--err)"><div class="card-title"><span>🚨 本次暴露的薄弱考点</span></div><div style="font-size:13px;line-height:1.7">${weak}</div></div>`:""}
+@@@ TO
+        ${(rec.sureWrong||rec.guessOk)?`<div class="card" style="border-color:var(--warn)"><div class="card-title"><span>🎯 把握度复盘</span></div>
+          <div style="font-size:13px;line-height:1.7">
+            ${rec.sureWrong?`<div>⚠️ <b>「很确定却答错」${rec.sureWrong} 题</b>：属于顽固直觉误区，已高优先级排进 12 小时复习队列。</div>`:""}
+            ${rec.guessOk?`<div>🎲 <b>「蒙对」${rec.guessOk} 题</b>：不计为已彻底掌握，已保留巩固提醒，避免虚高掌握度。</div>`:""}
+          </div></div>`:""}
+        ${weak?`<div class="card" style="border-color:var(--err)"><div class="card-title"><span>🚨 本次暴露的薄弱考点</span></div><div style="font-size:13px;line-height:1.7">${weak}</div></div>`:""}
+@@@ END
+
+@@@ RULE 变式题列表与弹层展示AI核验徽章
+@@@ FROM
+        return '<div class="card" style="padding:12px 14px"><div class="row-title">'+esc(String(v.stem||"").slice(0,42))+'</div>'+
+          '<div class="row-sub">'+esc(v.src||"AI 变式")+' · 答案 '+esc(v.ans||"A")+'</div>'+
+          '<div class="btn-row" style="margin-top:8px"><button class="btn sm primary" onclick="App.practiceVariant(\''+v.id+'\')">▶ 再做一遍</button>'+
+@@@ TO
+        var vtag=v.verified==="pass"?'✅ 已复算':(v.verified==="warn"?'⚠️ 存疑':'⏳ 待验算');
+        return '<div class="card" style="padding:12px 14px"><div class="row-title">'+esc(String(v.stem||"").slice(0,42))+'</div>'+
+          '<div class="row-sub">'+esc(v.src||"AI 变式")+' · 答案 '+esc(v.ans||"?")+' · '+vtag+'</div>'+
+          '<div class="btn-row" style="margin-top:8px"><button class="btn sm primary" onclick="App.practiceVariant(\''+v.id+'\')">▶ 再做一遍</button>'+
+@@@ END
+
+@@@ RULE 变式题弹层显示独立盲算核验状态
+@@@ FROM
+      if(vq){
+        body=`<div class="mini-note">AI 已把这道题拆成可作答的结构，<b>点「直接练」就能做</b>，做错会计入错题本。</div>
+          <div class="card" style="padding:14px">
+            <div style="font-size:14px;line-height:1.75">${esc(vq.stem)}</div>
+            <div style="margin-top:10px">${(vq.opts||[]).map(function(o,i){
+              return '<div style="font-size:13.5px;padding:8px 10px;margin:6px 0;background:var(--card-alt);border-radius:9px"><b style="color:var(--primary);margin-right:8px">'+("ABCDEFG"[i])+'</b>'+esc(o)+'</div>';
+            }).join("")}</div>
+            <div class="mini-note" style="margin-top:8px">解析：${esc(String(vq.exp||"").slice(0,150))}…</div>
+          </div>
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn primary" onclick="App.practiceVariant('${vq.id}')">▶ 直接练这道题</button>
+            <button class="btn" onclick="App.toggleBookmark('${vq.id}')">⭐ 收藏</button>
+            <button class="btn ghost" onclick="App.copyVariant('${vq.id}')">📋 复制</button>
+          </div>
+          <div class="mini-note" style="margin-top:10px">想让 AI 换个角度讲，可以在下面追问。</div>`;
+      } else {
+@@@ TO
+      if(vq){
+        var vBadge = vq.verified==="pass"
+          ? '<div class="reveal-panel ok" style="margin:8px 0">✅ <b>独立盲算核验通过：</b>'+esc(vq.verifyNote||("复算答案一致 ("+vq.ans+")"))+'</div>'
+          : (vq.verified==="warn"
+            ? '<div class="reveal-panel err" style="margin:8px 0">⚠️ <b>核验存疑：</b>'+esc(vq.verifyNote||"答案与解析或复算不一致，建议重出或慎重使用")+'</div>'
+            : '<div class="reveal-panel" style="margin:8px 0;background:var(--card-alt)">⏳ <b>正在独立盲算核验答案…</b>（不给原答案重新解题比对）</div>');
+        body=`<div class="mini-note">AI 已把这道题拆成可作答的结构，经过选项合法性检查与盲算核验后即可放心练习。</div>
+          ${vBadge}
+          <div class="card" style="padding:14px">
+            <div style="font-size:14px;line-height:1.75">${esc(vq.stem)}</div>
+            <div style="margin-top:10px">${(vq.opts||[]).map(function(o,i){
+              return '<div style="font-size:13.5px;padding:8px 10px;margin:6px 0;background:var(--card-alt);border-radius:9px"><b style="color:var(--primary);margin-right:8px">'+("ABCDEFG"[i])+'</b>'+esc(o)+'</div>';
+            }).join("")}</div>
+            <div class="mini-note" style="margin-top:8px">解析：${esc(String(vq.exp||"").slice(0,150))}…</div>
+          </div>
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn primary" onclick="App.practiceVariant('${vq.id}')">▶ 直接练这道题</button>
+            <button class="btn" onclick="App.verifyVariantWithAi('${vq.id}')">🔍 独立验算</button>
+            <button class="btn" onclick="App.toggleBookmark('${vq.id}')">⭐ 收藏</button>
+            <button class="btn ghost" onclick="App.copyVariant('${vq.id}')">📋 复制</button>
+          </div>
+          <div class="mini-note" style="margin-top:10px">想让 AI 换个角度讲，可以在下面追问。</div>`;
+      } else {
+@@@ END
+
+@@@ RULE 费曼反讲输入框支持语音口述
+@@@ FROM
+      footer=`<div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="ai-follow" style="flex:1;min-width:0" placeholder="用你自己的话讲给它听…" onkeydown="if(event.key==='Enter')App.feynmanFollowup()">
+        <button class="btn sm primary" style="flex-shrink:0;min-height:38px" onclick="App.feynmanFollowup()">发送</button></div>`;
+@@@ TO
+      footer=`<div style="display:flex;gap:8px;align-items:center">
+        <button type="button" class="mic-btn" onclick="PhysAudio.voiceInput('ai-follow')" aria-label="语音口述">🎤</button>
+        <input type="text" id="ai-follow" style="flex:1;min-width:0" placeholder="用你自己的话讲给它听…" onkeydown="if(event.key==='Enter')App.feynmanFollowup()">
+        <button class="btn sm primary" style="flex-shrink:0;min-height:38px" onclick="App.feynmanFollowup()">发送</button></div>`;
+@@@ END
+
+@@@ RULE 切换Tab与返回清理传感器与语音
+@@@ FROM
+      if(UI.tab==='lab'&&UI.lab.mode!=='list'){ UI.lab.mode='list'; renderView('pop-back'); return done('handled'); }
+      if(UI.tab!=='home'){ UI.tab='home'; renderView('view-fade'); return done('handled'); }
+@@@ TO
+      if(UI.tab==='lab'&&UI.lab.mode!=='list'){ PhysLabs.sensorStop(); PhysAudio.stop(); UI.lab.mode='list'; renderView('pop-back'); return done('handled'); }
+      if(UI.tab!=='home'){ PhysLabs.sensorStop(); PhysAudio.stop(); UI.tab='home'; renderView('view-fade'); return done('handled'); }
+@@@ END
+
+@@@ RULE 切换底部Tab时停止传感器与播报
+@@@ FROM
+      if(UI.sheet) App.closeSheet();
+      UI.tab=tab; UI.nav=[];
+      if(tab==="textbook") UI.tb.mode="shelf";
+      if(tab==="lab") UI.lab.mode="list";
+@@@ TO
+      if(UI.sheet) App.closeSheet();
+      PhysLabs.sensorStop(); PhysAudio.stop();
+      UI.sessionSaved=null;
+      UI.tab=tab; UI.nav=[];
+      if(tab==="textbook") UI.tb.mode="shelf";
+      if(tab==="lab") UI.lab.mode="list";
+@@@ END
+
+@@@ RULE 返回导航自动恢复被暂停的答题会话
+@@@ FROM
+      const s=UI.nav.pop();
+      UI.tab=s.tab;
+      if(s.tb) UI.tb=s.tb;
+      if(s.lab) UI.lab=s.lab;
+      if(s.prac) UI.prac=s.prac;
+@@@ TO
+      const s=UI.nav.pop();
+      UI.tab=s.tab;
+      if(s.tb) UI.tb=s.tb;
+      if(s.lab) UI.lab=s.lab;
+      if(s.prac) UI.prac=s.prac;
+      if(UI.sessionSaved && s.resumeSession){ UI.session=UI.sessionSaved; UI.sessionSaved=null; }
+@@@ END
+
+@@@ RULE 同步小部件与通知栏一题数据
+@@@ FROM
+    syncReminderMeta(){
+      try{
+        if(!(global.PhysNative&&global.PhysNative.setReminderMeta)) return;
+        const mis=E.getMistakeSummary();
+        global.PhysNative.setReminderMeta((mis.due||[]).length);
+      }catch(_){}
+    },
+@@@ TO
+    syncReminderMeta(){
+      try{
+        const mis=E.getMistakeSummary();
+        const dueN=(mis.due||[]).length;
+        const g=S.getStudyStats();
+        if(global.PhysNative&&global.PhysNative.setReminderMeta){
+          global.PhysNative.setReminderMeta(dueN);
+        }
+        if(global.PhysNative&&global.PhysNative.setStudyMeta){
+          global.PhysNative.setStudyMeta(dueN,g.todayCount||0,g.goal||20,g.streak||0);
+        }
+        if(global.PhysNative&&global.PhysNative.setReminderQuestion){
+          const first=(mis.due&&mis.due[0])||(mis.all&&mis.all[0])||null;
+          const q=first?E.getQuestion(first.qid):null;
+          if(q&&(q.type==="single"||q.type==="multi")&&(q.opts||[]).length){
+            global.PhysNative.setReminderQuestion(JSON.stringify({
+              qid:q.id,stem:R.stripTex(q.stem).slice(0,90),
+              opts:(q.opts||[]).slice(0,5).map(o=>R.stripTex(o).slice(0,26)),ans:q.ans||""
+            }));
+          }else{
+            global.PhysNative.setReminderQuestion("");
+          }
+        }
+      }catch(_){}
+    },
+    syncQuickAnswers(){
+      try{
+        if(!(global.PhysNative&&global.PhysNative.consumeQuickAnswers)) return;
+        const raw=global.PhysNative.consumeQuickAnswers();
+        if(!raw||raw==="[]") return;
+        const arr=JSON.parse(raw);
+        if(!Array.isArray(arr)||!arr.length) return;
+        let n=0;
+        arr.forEach(item=>{
+          const q=item&&item.qid?E.getQuestion(item.qid):null;
+          if(!q) return;
+          const ok=!!item.correct;
+          const mc=ok?null:E.getMisconception(q,item.picked);
+          const cause=ok?"":(mc?mc.c:"概念不清");
+          S.recordAttempt(q,{ms:15000,confidence:ok?"sure":"unsure"},ok,cause);
+          E.scheduleReview(q.id,"0",ok,cause,{confidence:ok?"sure":"unsure"});
+          n++;
+        });
+        if(n){ App.syncReminderMeta(); toast("已同步 "+n+" 条通知栏作答记录"); }
+      }catch(_){}
+    },
+    openReminderQuestion(qid){
+      const q=E.getQuestion(qid);
+      if(q){ App.startSingle(q.id); }
+      else App.switchTab("mistakes");
+    },
+@@@ END
+
+@@@ RULE 变式题保存不再静默改成A并自动盲算核验
+@@@ FROM
+    saveVariant(obj,orig){
+      var id="V"+Date.now().toString(36)+Math.floor(Math.random()*100);
+      var opts=(obj.opts||[]).map(function(x){return String(x).slice(0,200);}).slice(0,6);
+      var ans=String(obj.ans||"A").toUpperCase().charAt(0);
+      if("ABCDEFG".indexOf(ans)<0||"ABCDEFG".indexOf(ans)>=opts.length) ans="A";
+      var item={id:id,type:"single",k:(orig&&orig.k||[]).slice(0,6),d:2,
+        src:"AI 变式 · "+String((orig&&orig.id)||"")+" · "+String((orig&&orig.src)||"原题").slice(0,30),real:false,
+        stem:String(obj.stem||"").slice(0,1200),opts:opts,ans:ans,
+        exp:String(obj.exp||"").slice(0,3000)+"\n\n【最容易踩的坑】"+String(obj.trap||"").slice(0,600)};
+      if(!item.stem||opts.length<2){ toast("AI 返回的题目结构不完整，已保留原文"); return null; }
+      S.addAiVariant(item); E.addQuestion(item); UI.variantId=id;
+      renderSheet(); toast("变式题已生成，可以直接练了");
+      return item;
+    },
+@@@ TO
+    saveVariant(obj,orig){
+      var id="V"+Date.now().toString(36)+Math.floor(Math.random()*100);
+      var opts=(obj.opts||[]).map(function(x){return String(x).trim().slice(0,200);}).filter(Boolean).slice(0,6);
+      var rawAns=String(obj.ans||"").toUpperCase().trim().charAt(0);
+      var L="ABCDEFG";
+      if(!String(obj.stem||"").trim()||opts.length<2){ toast("AI 返回的题目结构不完整，已保留原文"); return null; }
+      if(L.indexOf(rawAns)<0||L.indexOf(rawAns)>=opts.length){
+        toast("⚠️ AI 返回的答案字母「"+(rawAns||"空")+"」超出选项范围，未入库");
+        return null;
+      }
+      var uniqOpts=new Set(opts);
+      var expText=String(obj.exp||"").slice(0,3000);
+      var verified="pending", verifyNote="";
+      if(uniqOpts.size<opts.length){
+        verified="warn"; verifyNote="存在重复选项，请人工核对后再练";
+      }else{
+        var mExp=/(?:正确答案|答案|故选|应选)\s*[为是：:]?\s*([A-G])\b/.exec(expText);
+        if(mExp && mExp[1] && mExp[1]!==rawAns){
+          verified="warn"; verifyNote="解析末尾提到的「"+mExp[1]+"」与标注答案「"+rawAns+"」冲突";
+        }
+      }
+      var item={id:id,type:"single",k:(orig&&orig.k||[]).slice(0,6),d:2,origId:String((orig&&orig.id)||""),
+        src:"AI 变式 · "+String((orig&&orig.id)||"")+" · "+String((orig&&orig.src)||"原题").slice(0,30),real:false,
+        stem:String(obj.stem||"").slice(0,1200),opts:opts,ans:rawAns,verified:verified,verifyNote:verifyNote,
+        exp:expText+"\n\n【最容易踩的坑】"+String(obj.trap||"").slice(0,600)};
+      S.addAiVariant(item); E.addQuestion(item); UI.variantId=id;
+      renderSheet();
+      if(verified==="pending") setTimeout(function(){ try{ App.verifyVariantWithAi(id); }catch(_){} },40);
+      toast(verified==="warn"?"变式题已保存（核验存疑，请点独立验算）":"变式题已生成，正在盲算校验…");
+      return item;
+    },
+    async verifyVariantWithAi(id){
+      var v=(S.getAiVariants()||[]).find(function(x){return x.id===id;})||E.getQuestion(id);
+      if(!v) return;
+      var s=S.getSettingsSync();
+      if(!(plainAiKey()&&s.aiUrl)){
+        if(S.updateAiVariant) S.updateAiVariant(id,{verified:"warn",verifyNote:"未配置 AI，跳过独立盲算"});
+        renderSheet(); return;
+      }
+      var L="ABCDEFG";
+      var optsTx=(v.opts||[]).map(function(o,i){return L[i]+". "+o;}).join("\n");
+      try{
+        var raw=await aiChat([
+          {role:"system",content:"你是高中物理独立审题员。下面给你一道选择题，请从头自己计算并选出唯一正确选项。只输出 JSON：{\"ans\":\"A\",\"reason\":\"简述关键依据\"}。"},
+          {role:"user",content:"题目："+v.stem+"\n选项：\n"+optsTx}
+        ],{maxTokens:400,noFormulaRule:true});
+        var res=App.parsePhotoJson(raw);
+        var blindAns=String((res&&res.ans)||"").toUpperCase().trim().charAt(0);
+        if(!blindAns||L.indexOf(blindAns)<0||L.indexOf(blindAns)>=v.opts.length){
+          v.verified="warn"; v.verifyNote="独立验算未返回有效选项字母";
+        }else if(blindAns===v.ans){
+          v.verified="pass"; v.verifyNote="独立盲算答案一致（"+blindAns+"）";
+        }else{
+          v.verified="warn"; v.verifyNote="独立盲算得「"+blindAns+"」，与原标答案「"+v.ans+"」冲突！建议重出";
+        }
+        if(S.updateAiVariant) S.updateAiVariant(id,{verified:v.verified,verifyNote:v.verifyNote});
+        if(UI.sheet&&UI.sheet.type==="variant") renderSheet();
+      }catch(e){
+        if(S.updateAiVariant) S.updateAiVariant(id,{verified:"warn",verifyNote:"盲算验题失败："+e.message});
+        if(UI.sheet&&UI.sheet.type==="variant") renderSheet();
+      }
+    },
+@@@ END
+
+@@@ RULE App控制器新增实验室与提示与把握度与分步方法
+@@@ FROM
+    openFormulaAll(){ App.navPush(); UI.lab.mode="formula"; renderView("push-in"); },
+    openHandbook(){ App.navPush(); UI.tab="lab"; UI.lab.mode="hb"; UI.lab.hbId=D.handbooks[0].id; renderView("push-in"); },
+@@@ TO
+    openFormulaAll(){ App.navPush(); UI.lab.mode="formula"; renderView("push-in"); },
+    openHandbook(){ App.navPush(); UI.tab="lab"; UI.lab.mode="hb"; UI.lab.hbId=D.handbooks[0].id; renderView("push-in"); },
+    openSensorLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="sensor"; renderView("push-in"); },
+    openFbdLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="fbd"; renderView("push-in"); },
+    openFbdForQ(qid){
+      PhysLabs.fbdSelectByQid(qid);
+      const hadSess=!!UI.session;
+      if(hadSess){ UI.sessionSaved=UI.session; UI.session=null; }
+      App.navPush();
+      if(hadSess && UI.nav && UI.nav.length) UI.nav[UI.nav.length-1].resumeSession=true;
+      UI.tab="lab"; UI.lab.mode="fbd"; renderView("push-in");
+    },
+    openExpSim(){ App.navPush(); UI.tab="lab"; UI.lab.mode="expsim"; renderView("push-in"); },
+    openMeterLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="meter"; renderView("push-in"); },
+    openFlawLab(){ App.navPush(); UI.tab="lab"; UI.lab.mode="flaw"; renderView("push-in"); },
+    startRoiDrill(){
+      const roi=E.computeRoi();
+      const ids=[];
+      roi.list.slice(0,5).forEach(it=>E.filterQuestions({kpId:it.id}).forEach(q=>ids.push(q.id)));
+      const uniq=Array.from(new Set(ids));
+      if(uniq.length){ startSession(E.buildQueue(uniq).slice(0,12),"高性价比提分特训"); return; }
+      const topKp=(roi.list[0]&&roi.list[0].id)||"";
+      App.startParametricDrill("全部",topKp);
+    },
+    startParametricDrill(cat,kpId){
+      const qs=PhysGen.buildSet({cat:cat||"全部",kpId:kpId||"",count:8});
+      if(!qs.length){ toast("暂无匹配的模板"); return; }
+      startSession(qs,"参数化无限练 · "+(kpId?((E.getKp(kpId)||{}).t||"专项"):(cat||"综合")));
+    },
+    shareCurrentSet(){
+      const f=Object.assign({},UI.prac.filter,{kw:UI.prac.q,real:UI.prac.filter.real});
+      const qs=E.filterQuestions(f).slice(0,25);
+      if(!qs.length){ toast("当前筛选下没有题目可分享"); return; }
+      const title=(UI.prac.q?("专题："+UI.prac.q):((UI.prac.filter.real?"高考真题":"物理题单")+"("+qs.length+"题)"));
+      const code=E.encodeShareSet(title,qs.map(q=>q.id));
+      if(global.PhysNative&&global.PhysNative.copyText){ global.PhysNative.copyText(code); toast("题单分享码已复制（"+qs.length+" 题）"); return; }
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(code).then(()=>toast("题单分享码已复制（"+qs.length+" 题）")).catch(()=>toast(code.slice(0,32)+"…")); return; }
+      const inp=document.getElementById("share-code-in"); if(inp) inp.value=code;
+      toast("已生成分享码到下方输入框，请长按复制");
+    },
+    importShareCode(){
+      const el=document.getElementById("share-code-in");
+      const raw=(el&&el.value||"").trim();
+      if(!raw){ toast("请先粘贴 PHYSQ1: 开头的分享码"); return; }
+      const res=E.decodeShareSet(raw);
+      if(!res||!res.qids.length){ toast("分享码格式或校验有误"); return; }
+      const qs=E.buildQueue(res.qids);
+      if(!qs.length){ toast("该题单在当前题库中无匹配题目"); return; }
+      startSession(qs,"分享题单 · "+res.title);
+    },
+    speakKp(id){
+      if(UI.tts.playing){ PhysAudio.stop(); return; }
+      const k=E.getKp(id); if(!k) return;
+      const items=[{label:"考点标题",text:k.t}].concat((k.p||[]).map((p,i)=>({label:"要点"+(i+1),text:p})));
+      PhysAudio.startList(items,k.t);
+    },
+    speakHandbook(){
+      if(UI.tts.playing){ PhysAudio.stop(); return; }
+      const hb=D.handbooks.find(h=>h.id===UI.lab.hbId)||D.handbooks[0];
+      const items=hb.items.map((it,i)=>({label:(i+1)+"/"+hb.items.length,text:it.q+"。"+it.a}));
+      PhysAudio.startList(items,hb.t);
+    },
+    nextHint(){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx], a=ss.answers[q.id]||{};
+      if(a.done) return;
+      const lvl=Math.min(3,(Number(a.hintLevel)||0)+1);
+      ss.answers[q.id]=Object.assign({},a,{hintLevel:lvl});
+      persistSessionDraft(); renderView("none",true);
+    },
+    setConfidence(c){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx], a=ss.answers[q.id]||{};
+      if(a.done) return;
+      ss.answers[q.id]=Object.assign({},a,{confidence:c});
+      persistSessionDraft(); renderView("none",true);
+    },
+    toggleStepFrame(){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx], a=ss.answers[q.id]||{};
+      ss.answers[q.id]=Object.assign({},a,{stepFrame:!a.stepFrame});
+      persistSessionDraft(); renderView("none",true);
+    },
+    setCalcStep(i,val){
+      const ss=UI.session; if(!ss) return;
+      const q=ss.qs[ss.idx], a=Object.assign({},ss.answers[q.id]||{});
+      const arr=Array.isArray(a.stepAns)?a.stepAns.slice():["","","",""];
+      arr[i]=String(val||"").slice(0,1500);
+      a.stepAns=arr;
+      const tags=["①对象与受力：","②物理规律方程：","③代入求解：","④检验与单位："];
+      a.myAnswer=arr.map((x,k)=>x.trim()?(tags[k]+x.trim()):"").filter(Boolean).join("\n").slice(0,4000);
+      ss.answers[q.id]=a;
+      persistSessionDraft();
+    },
+@@@ END
+
+@@@ RULE 提交答案接入把握度与提示与误区自动归因
+@@@ FROM
+      const attemptId=a.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+      const ms=Math.max(1000,Math.min(1800000,Date.now()-(ss.qStart||Date.now())));
+      ss.answers[q.id]={...a,attemptId,done:true,correct,ms};
+      // 立即记录到学习数据：答对进掌握度，答错进错题复习队列；attemptId 防止重复提交重复计数
+      S.recordAttempt(q,ss.answers[q.id],correct,"");
+      E.scheduleReview(q.id,"0",correct,"");
+      persistSessionDraft(); renderView("none",true);
+@@@ TO
+      const attemptId=a.attemptId||("a_"+Date.now()+"_"+Math.random().toString(36).slice(2,6));
+      const ms=Math.max(1000,Math.min(1800000,Date.now()-(ss.qStart||Date.now())));
+      const mc=correct?null:E.getMisconception(q,picked);
+      const autoCause=correct?"":(a.cause||(mc&&mc.c)||"");
+      const meta={confidence:a.confidence||"",hintLevel:Number(a.hintLevel)||0};
+      ss.answers[q.id]={...a,attemptId,done:true,correct,ms,cause:autoCause,misconception:mc?mc.m:""};
+      // 立即记录到学习数据：包含把握度、提示等级与具体物理误区归因
+      S.recordAttempt(q,ss.answers[q.id],correct,autoCause);
+      E.scheduleReview(q.id,"0",correct,autoCause,meta);
+      try{ App.syncReminderMeta(); }catch(_){}
+      persistSessionDraft(); renderView("none",true);
+@@@ END
+
+@@@ RULE 主观题自评传入把握度与提示等级
+@@@ FROM
+      S.recordAttempt(q,a,r>=0.85,r>=0.85?"":"表述不规范或过程不完整",r);
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范");
+@@@ TO
+      S.recordAttempt(q,a,r>=0.85,r>=0.85?"":"表述不规范或过程不完整",r);
+      E.scheduleReview(q.id,"0",r>=0.85,r>=0.85?"":"表述不规范",{confidence:a.confidence||"",hintLevel:Number(a.hintLevel)||0});
+      try{ App.syncReminderMeta(); }catch(_){}
+@@@ END
+
+@@@ RULE 启动时同步通知栏作答记录
+@@@ FROM
+    try{ App.syncReminder(); }catch(_){}
+    try{ App.syncReminderMeta(); }catch(_){}
+@@@ TO
+    try{ App.syncReminder(); }catch(_){}
+    try{ App.syncQuickAnswers(); }catch(_){}
+    try{ App.syncReminderMeta(); }catch(_){}
+@@@ END

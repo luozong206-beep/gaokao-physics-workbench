@@ -1,0 +1,227 @@
+@@@ RULE mobile2-css
+@@@ FROM
+.pt-fig .kpfig{margin:2px auto;max-width:100%}
+</style>
+@@@ TO
+.pt-fig .kpfig{margin:2px auto;max-width:100%}
+/* ===== 手机适配增强 v3.0：安全区 / 触控 / 窄屏 / 横屏 / 键盘 ===== */
+/* 1) 左右安全区：横屏刘海与挖孔屏不再压字（先给不支持 env() 的老内核兜底） */
+.topbar{padding-left:14px;padding-right:14px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+.view-body{padding-left:14px;padding-right:14px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+.tabbar-inner{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.sheet-header,.sheet-content,.sheet-footer{padding-left:16px;padding-right:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+/* 2) 底部留白：给 tabbar 多留 8px，最后一张卡片不再贴边 */
+#app-shell{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+/* 3) 触控目标：不低于 38~40px，手指点得准 */
+.btn.sm{min-height:38px;padding:7px 11px}
+.seg{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:0 0 auto;min-width:62px;min-height:42px;white-space:nowrap;padding-left:11px;padding-right:11px}
+.star-btn{min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+.kp-chip{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 10px;line-height:1.5;vertical-align:middle}
+.cause-chip{padding:7px 12px}
+.rubric-chip{padding:7px 11px}
+button,.btn,.tab-item,.opt-item,.card-interactive,.sheet-grab{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.sheet-grab{cursor:grab}
+/* 4) 按钮文字不换行；空间不够时整排自动落到下一行 */
+.btn{white-space:nowrap}
+.btn-row>button{flex:1 1 118px;min-width:0}
+.btn-sub{font-size:11.5px;font-weight:600;opacity:.78;margin-left:4px}
+/* 5) 近 14 天柱状图：日期标签绝对定位，避免 12/5 与 12/6 叠字 */
+.daybars{height:64px;padding-bottom:16px;gap:4px}
+.daybar{position:relative}
+.daybar .lb{position:absolute;bottom:-15px;left:50%;transform:translateX(-50%) scale(.95);font-size:10px;line-height:1}
+/* 6) 数字块固定三列，用 minmax(0,1fr) 允许压缩，避免第三块被挤到单独一行 */
+.hero-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 7) 长文本与图片：不撑破卡片 */
+.q-stem,.exp-body,.reveal-panel,.variant-box,.rich-text,.mini-note{overflow-wrap:break-word;word-break:break-word}
+img{max-width:100%;height:auto}
+/* 8) 公式/表格横向滚动时更明确，且不撑破卡片 */
+.tex-display,.eq-box,.table-wrap,.md-table-wrap{max-width:100%}
+.tex-display,.table-wrap,.md-table-wrap{scrollbar-width:thin}
+/* 9) 选择文本时高亮跟随主题 */
+::selection{background:var(--primary-soft);color:var(--fg)}
+/* 9.1) 做题页顶部：标题省略、题号/计时不换行；题目元信息同理 */
+.q-head{align-items:flex-start;gap:8px}
+.qh-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qh-meta{flex-shrink:0;white-space:nowrap;text-align:right}
+.qh-info{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.q-head>.tag{flex:0 0 auto}
+.q-head>button{flex-shrink:0}
+/* 10) iOS：输入框小于 16px 会自动放大页面，这里单独抬到 16px（安卓不受影响） */
+@supports (-webkit-touch-callout:none){
+  input[type=text],input[type=password],input[type=number],textarea,select{font-size:16px}
+}
+/* 11) 窄屏：压缩留白，标题优先于副标题（放大字号后副标题会挤掉主标题） */
+@media (max-width:350px){
+  .topbar-sub{display:none}
+}
+@media (max-width:340px){
+  .hero-card{padding:13px 12px}
+  .hero-kpi b{font-size:16px}
+  .hero-kpi span{font-size:10px}
+  .hero-kpis{gap:6px}
+  .card{padding:11px 12px}
+  .view-body{padding-top:11px}
+  .sheet-header{padding-bottom:8px}
+  .sheet-content{padding-top:12px}
+  .result-score{font-size:36px}
+  .btn-row{gap:7px}
+  .seg button{font-size:12px}
+}
+/* 12) 横屏：压缩上下栏，把高度还给内容 */
+@media (orientation:landscape) and (max-height:520px){
+  .topbar{padding-top:calc(5px + env(safe-area-inset-top,0px));padding-bottom:6px}
+  .topbar-title{font-size:15px}
+  .view-body{padding-top:9px;padding-bottom:18px}
+  .tab-item{min-height:48px;padding:4px 2px 3px;font-size:10px}
+  .tab-item .ico{font-size:17px}
+  #app-shell{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))}
+  .sheet-panel{max-height:96vh;max-height:96dvh}
+  .sheet-panel.tall{max-height:98vh;max-height:98dvh}
+}
+</style>
+@@@ END
+
+@@@ RULE mobile2-search-rewrite
+@@@ FROM
+      UI.sheet={type:"search",kw,hitKp,hitF,hitE}; renderView("none");
+      const slot=document.getElementById("sheet-slot");
+      slot.innerHTML=`<div class="sheet-backdrop" onclick="if(event.target===this)App.closeSheet()"></div>
+        <div class="sheet-panel"><div class="sheet-grab"></div><div class="sheet-header"><span>🔍 搜索「${esc(q.trim())}」</span><button class="icon-btn" aria-label="关闭弹层" onclick="App.closeSheet()">✕</button></div>
+        <div class="sheet-content">
+          ${hitKp.length?`<b style="font-size:13px;color:var(--primary)">知识点（${hitKp.length}）</b>${hitKp.slice(0,12).map(k=>`<div class="row" onclick="App.closeSheet();App.openKp('${k.id}')" style="cursor:pointer"><div class="row-main"><div class="row-title">${esc(k.t)}</div><div class="row-sub">${esc(k.bookShort)} · ${esc(k.unitTitle)}</div></div><span class="chev">›</span></div>`).join("")}`:""}
+          ${hitF.length?`<b style="font-size:13px;color:var(--primary);display:block;margin-top:12px">公式（${hitF.length}）</b>${hitF.slice(0,8).map(f=>`<div class="eq-box" style="margin:6px 0"><div style="font-size:12px;color:var(--muted)">${esc(f.n)}</div>${R.renderEq(f.e)}</div>`).join("")}`:""}
+          ${hitE.length?`<b style="font-size:13px;color:var(--primary);display:block;margin-top:12px">实验（${hitE.length}）</b>${hitE.slice(0,8).map(e=>`<div class="row" onclick="App.closeSheet();App.openExp('${e.id}')" style="cursor:pointer"><div class="row-title">${esc(e.t)}</div></div>`).join("")}`:""}
+          ${!hitKp.length&&!hitF.length&&!hitE.length?`<div class="center-empty">未找到相关内容，换个关键词试试</div>`:""}
+        </div></div>`;
+@@@ TO
+      UI.sheet={type:"search",kw,hitKp,hitF,hitE}; renderView("none");
+      const slot=document.getElementById("sheet-slot"); if(!slot) return;
+      // 用数组拼接而不是嵌套模板字符串：老 WebView 上即使模板解析异常也不会把源码当内容显示
+      try{
+        const P=[];
+        P.push('<div class="sheet-backdrop" onclick="if(event.target===this)App.closeSheet()"></div>');
+        P.push('<div class="sheet-panel"><div class="sheet-grab"></div><div class="sheet-header"><span>🔍 搜索「'+esc(q.trim())+'」</span><button class="icon-btn" aria-label="关闭弹层" onclick="App.closeSheet()">✕</button></div>');
+        P.push('<div class="sheet-content">');
+        if(hitKp.length){
+          P.push('<b style="font-size:13px;color:var(--primary)">知识点（'+hitKp.length+'）</b>');
+          hitKp.slice(0,12).forEach(function(k){
+            P.push('<div class="row" onclick="App.closeSheet();App.openKp(\''+k.id+'\')" style="cursor:pointer"><div class="row-main"><div class="row-title">'+esc(k.t)+'</div><div class="row-sub">'+esc(k.bookShort)+' · '+esc(k.unitTitle)+'</div></div><span class="chev">›</span></div>');
+          });
+        }
+        if(hitF.length){
+          P.push('<b style="font-size:13px;color:var(--primary);display:block;margin-top:12px">公式（'+hitF.length+'）</b>');
+          hitF.slice(0,8).forEach(function(f){
+            P.push('<div class="eq-box" style="margin:6px 0"><div style="font-size:12px;color:var(--muted)">'+esc(f.n)+'</div>'+R.renderEq(f.e)+'</div>');
+          });
+        }
+        if(hitE.length){
+          P.push('<b style="font-size:13px;color:var(--primary);display:block;margin-top:12px">实验（'+hitE.length+'）</b>');
+          hitE.slice(0,8).forEach(function(e){
+            P.push('<div class="row" onclick="App.closeSheet();App.openExp(\''+e.id+'\')" style="cursor:pointer"><div class="row-title">'+esc(e.t)+'</div></div>');
+          });
+        }
+        if(!hitKp.length&&!hitF.length&&!hitE.length) P.push('<div class="center-empty">未找到相关内容，换个关键词试试</div>');
+        P.push('</div></div>');
+        slot.innerHTML=P.join("");
+      }catch(err){
+        slot.innerHTML='<div class="sheet-backdrop" onclick="if(event.target===this)App.closeSheet()"></div><div class="sheet-panel"><div class="sheet-grab"></div><div class="sheet-header"><span>搜索</span><button class="icon-btn" aria-label="关闭弹层" onclick="App.closeSheet()">✕</button></div><div class="sheet-content"><div class="center-empty">搜索出错，请返回重试</div></div></div>';
+      }
+@@@ END
+
+@@@ RULE mobile2-practice-btn
+@@@ FROM
+<button class="btn primary" onclick="App.startFiltered()">开始练习（${Math.min(fCount,15)} 题）</button>
+@@@ TO
+<button class="btn primary" onclick="App.startFiltered()">开始练习<span class="btn-sub">${Math.min(fCount,15)} 题</span></button>
+@@@ END
+
+@@@ RULE mobile2-search-placeholder
+@@@ FROM
+placeholder="搜索知识点、公式、实验（如 平抛、楞次定律）"
+@@@ TO
+placeholder="搜索知识点 / 公式 / 实验"
+@@@ END
+
+@@@ RULE mobile2-daybar-labels
+@@@ FROM
+<div class="lb">${i%3===0||i===13?d.label:""}</div>
+@@@ TO
+<div class="lb">${i===0||i===4||i===8||i===13?d.label:""}</div>
+@@@ END
+
+@@@ RULE mobile2-fontscale-web
+@@@ FROM
+  function applyFontScale(v){
+    const f=Math.max(0.9,Math.min(1.3,Number(v)||1));
+    try{ document.documentElement.style.setProperty("--fs-scale",String(f)); }catch(_){}
+    try{ if(global.PhysNative&&global.PhysNative.setTextZoom) global.PhysNative.setTextZoom(Math.round(f*100)); }catch(_){}
+  }
+@@@ TO
+  function applyFontScale(v){
+    const f=Math.max(0.9,Math.min(1.3,Number(v)||1));
+    try{ document.documentElement.style.setProperty("--fs-scale",String(f)); }catch(_){}
+    const hasNative=!!(global.PhysNative&&global.PhysNative.setTextZoom);
+    try{ if(hasNative) global.PhysNative.setTextZoom(Math.round(f*100)); }catch(_){}
+    // 网页版 / PWA 没有原生 textZoom：用根元素 zoom 达到同样效果（文字放大、布局重排、不裁右侧）
+    try{
+      if(!hasNative) document.documentElement.style.zoom = (Math.abs(f-1)<0.001 ? "" : String(f));
+    }catch(_){}
+  }
+@@@ END
+
+@@@ RULE mobile2-keyboard
+@@@ FROM
+  async function applyTheme(){
+@@@ TO
+  // 手机键盘遮挡：输入框获得焦点后滚到可视区中部；键盘弹出改变可视高度时再校正一次
+  if(!global.__kbBound){
+    global.__kbBound=true;
+    const isField=function(el){ return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); };
+    document.addEventListener("focusin",function(ev){
+      const el=ev.target; if(!isField(el)) return;
+      setTimeout(function(){
+        try{ el.scrollIntoView({block:"center",behavior:"smooth"}); }
+        catch(_){ try{ el.scrollIntoView(false); }catch(__){} }
+      },320);
+    });
+    if(global.visualViewport){
+      global.visualViewport.addEventListener("resize",function(){
+        const el=document.activeElement;
+        if(!isField(el)) return;
+        try{ el.scrollIntoView({block:"center"}); }catch(_){}
+      });
+    }
+  }
+  async function applyTheme(){
+@@@ END
+
+@@@ RULE mobile2-splash-version
+@@@ FROM
+      <div style="font-size:13px;margin-top:6px">正在装载离线知识库…</div>
+@@@ TO
+      <div style="font-size:13px;margin-top:6px">正在装载离线知识库…</div>
+      <div style="font-size:11px;margin-top:12px;opacity:.75">v3.8.0 · 公式规范版</div>
+@@@ END
+
+@@@ RULE mobile2-qhead-classes
+@@@ FROM
+        <div class="q-head"><span>${esc(ss.title)}${examMode?" · 考试模式":""}</span><span class="mono">${examMode?"⏱ 已用 "+usedMin+" 分 · ":""}${ss.idx+1} / ${total}</span></div>
+@@@ TO
+        <div class="q-head"><span class="qh-title">${esc(ss.title)}${examMode?" · 考试模式":""}</span><span class="qh-meta mono">${examMode?"⏱ 已用 "+usedMin+" 分 · ":""}${ss.idx+1} / ${total}</span></div>
+@@@ END
+
+@@@ RULE mobile2-qinfo-class
+@@@ FROM
+<div class="q-head" style="gap:6px"><span class="tag pri">${typeName}</span><span style="flex:1">难度 ${"★".repeat(q.d)} · ${esc(q.src)}</span>
+@@@ TO
+<div class="q-head" style="gap:6px"><span class="tag pri">${typeName}</span><span class="qh-info">难度 ${"★".repeat(q.d)} · ${esc(q.src)}</span>
+@@@ END
+
+@@@ RULE mobile2-home-detect-btns
+@@@ FROM
+<div class="btn-row" style="margin-top:9px"><button class="btn primary" onclick="App.startOnboarding(30)">标准检测 30 题</button><button class="btn" onclick="App.startOnboarding(15)">快速 15 题</button></div>
+@@@ TO
+<div class="btn-row" style="margin-top:9px"><button class="btn primary" onclick="App.startOnboarding(30)">标准检测<span class="btn-sub">30 题</span></button><button class="btn" onclick="App.startOnboarding(15)">快速检测<span class="btn-sub">15 题</span></button></div>
+@@@ END

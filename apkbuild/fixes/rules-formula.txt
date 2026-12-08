@@ -1,0 +1,442 @@
+@@@ RULE 公式统一使用新 TeX 排版引擎
+@@@ FROM
+  function renderEq(raw){
+    if(!raw) return "";
+    let s = esc(raw);
+    // ½ 等分数字符保留；下划线标记 _{} / ^ 标记
+    s = s.replace(/_\{([^}]*)\}/g,"<sub>$1</sub>")
+         .replace(/\^\{([^}]*)\}/g,"<sup>$1</sup>")
+         .replace(/([A-Za-z0-9\)])_(\d+)/g,"$1<sub>$2</sub>")
+         .replace(/([A-Za-z0-9\)])\^(\d+)/g,"$1<sup>$2</sup>")
+         .replace(/√\(([^)]*)\)/g,"√<span style='text-decoration:overline'>$1</span>")
+         .replace(/→/g,"→").replace(/×/g,"×").replace(/≤/g,"≤").replace(/≥/g,"≥");
+    return '<span class="eq-render">'+s+'</span>';
+  }
+@@@ TO
+  function renderEq(raw){
+    if(!raw) return "";
+    return texToHtml(String(raw),true);
+  }
+@@@ END
+
+@@@ RULE 内联轻量 TeX 解析器
+@@@ FROM
+  function latexToHtml(src){
+    if(!src) return "";
+@@@ TO
+/* 轻量 TeX → HTML 排版引擎（无外部依赖，供单文件应用内联）
+   设计参考 KaTeX 的原子/脚本/分式/根式模型与 Temml 的 MathML 语义，
+   但不依赖字体文件：用 HTML/CSS 实现分式、根号、上下标、大型运算符、
+   定界符、cases/aligned/matrix 环境，适合 Android WebView 离线运行。 */
+function makeTexRenderer(esc, SYMBOLS) {
+  const EXTRA = {
+    degree:"°", celsius:"°C", micro:"µ", ohm:"Ω", Angstrom:"Å",
+    bullet:"•", ast:"∗", star:"⋆", dagger:"†", ddagger:"‡",
+    eq:"=", lt:"<", gt:">", vert:"|", Vert:"‖", lvert:"|", rvert:"|",
+    because:"∵", therefore:"∴", qed:"∎",
+    longrightarrow:"⟶", longleftarrow:"⟵", Longrightarrow:"⟹",
+    hookrightarrow:"↪", mapsto:"↦", nearrow:"↗", searrow:"↘",
+    subsetneq:"⊊", supsetneq:"⊋", varnothing:"∅", emptyset:"∅",
+    aleph:"ℵ", hbar:"ℏ", ell:"ℓ", Re:"ℜ", Im:"ℑ", wp:"℘",
+    lfloor:"⌊", rfloor:"⌋", lceil:"⌈", rceil:"⌉",
+    lbrace:"{", rbrace:"}", lbrack:"[", rbrack:"]",
+    quad:"\u2003", qquad:"\u2003\u2003", enspace:"\u2002", thinspace:"\u2009",
+    neg:"¬", land:"∧", lor:"∨", cap:"∩", cup:"∪", setminus:"∖",
+    in:"∈", ni:"∋", forall:"∀", exists:"∃", nexists:"∄",
+    leftrightarrows:"⇆", rightleftarrows:"⇄", uprightarrow:"⇀",
+    xrightarrow:"→", xleftarrow:"←", overset:"", underset:"",
+    sin:"sin", cos:"cos", tan:"tan", cot:"cot", sec:"sec", csc:"csc",
+    arcsin:"arcsin", arccos:"arccos", arctan:"arctan",
+    sinh:"sinh", cosh:"cosh", tanh:"tanh",
+    log:"log", ln:"ln", lg:"lg", exp:"exp", lim:"lim",
+    max:"max", min:"min", sup:"sup", inf:"inf", det:"det", gcd:"gcd",
+    bmod:"mod", mod:"mod", pmod:"(mod "
+  };
+  const SPACES = { ",":"0.17em", ";":"0.28em", ":":"0.22em", "!":"-0.17em",
+    " ":"0.33em", quad:"1em", qquad:"2em", enspace:"0.5em", thinspace:"0.17em" };
+  const DELIMS = { "(":"(", ")":")", "[":"[", "]":"]", "|":"|", ".":"",
+    "\\{":"{", "\\}":"}", "\\|":"‖", "\\langle":"⟨", "\\rangle":"⟩",
+    "\\lvert":"|", "\\rvert":"|", "\\lVert":"‖", "\\rVert":"‖",
+    "\\lfloor":"⌊", "\\rfloor":"⌋", "\\lceil":"⌈", "\\rceil":"⌉" };
+  function sym(name){
+    if(EXTRA[name]!==undefined) return EXTRA[name];
+    if(SYMBOLS[name]!==undefined) return SYMBOLS[name];
+    return null;
+  }
+  function isAlpha(c){ return /[A-Za-z]/.test(c); }
+  function isDigit(c){ return /[0-9]/.test(c); }
+  function texToHtml(src, display){
+    let s=String(src==null?"":src).replace(/\r/g,"").trim();
+    if(/^\$\$[\s\S]*\$\$$/.test(s)) s=s.slice(2,-2).trim();
+    else if(/^\$[\s\S]*\$$/.test(s)) s=s.slice(1,-1).trim();
+    else if(/^\\\[[\s\S]*\\\]$/.test(s)) s=s.slice(2,-2).trim();
+    else if(/^\\\([\s\S]*\\\)$/.test(s)) s=s.slice(2,-2).trim();
+    let i=0, len=s.length;
+    function skipWs(){ while(i<len && (s[i]===" "||s[i]==="\n"||s[i]==="\t")) i++; }
+    function readRawGroup(){
+      skipWs();
+      if(s[i]!=="{"){ const c=s[i]||""; if(i<len) i++; return c; }
+      i++; const st=i; let d=1;
+      while(i<len && d>0){ if(s[i]==="{") d++; else if(s[i]==="}"){ d--; if(d===0) break; } i++; }
+      const raw=s.slice(st,i); if(s[i]==="}") i++; return raw;
+    }
+    function readDelim(){
+      skipWs(); if(i>=len) return "";
+      if(s[i]==="\\"){
+        i++; if(s[i]==="{"){ i++; return "{"; } if(s[i]==="}"){ i++; return "}"; }
+        let nm=""; while(i<len && isAlpha(s[i])) nm+=s[i++];
+        return DELIMS["\\"+nm]!==undefined?DELIMS["\\"+nm]:nm;
+      }
+      const c=s[i++]; return DELIMS[c]!==undefined?DELIMS[c]:c;
+    }
+    function splitTop(str, sep){
+      const out=[]; let d=0, st=0;
+      for(let j=0;j<str.length;j++){
+        if(str[j]==="{") d++;
+        else if(str[j]==="}") d=Math.max(0,d-1);
+        else if(d===0 && (sep==="&"?str[j]==="&":str[j]==="\\"&&str[j+1]==="\\")){
+          out.push(str.slice(st,j)); st=j+(sep==="&"?1:2); if(sep!=="&") j++;
+        }
+      }
+      out.push(str.slice(st)); return out;
+    }
+    function rowsOf(body){
+      return splitTop(body,"\\\\").map(r=>r.trim())
+        .filter(r=>r && !/^\\(hline|nonumber)$/.test(r))
+        .map(r=>splitTop(r,"&").map(c=>c.replace(/^\[[^\]]*\]/,"").trim()));
+    }
+    function envHtml(env, body){
+      const rows=rowsOf(body);
+      const cell=(c,idx)=>'<span class="tex-cell '+(idx%2?"right":"left")+'">'+texToHtml(c,false)+'</span>';
+      if(env==="cases"||env==="dcases"){
+        return '<span class="tex-cases"><span class="tex-case-brace">{</span><span class="tex-case-grid">'+
+          rows.map(r=>'<span class="tex-case-row">'+cell(r[0]||"",0)+'<span class="tex-case-sep"></span>'+cell(r[1]||"",1)+'</span>').join("")+
+          '</span></span>';
+      }
+      if(env==="aligned"||env==="align"||env==="alignedat"||env==="split"||env==="gathered"){
+        return '<span class="tex-aligned">'+rows.map(r=>'<span class="tex-row">'+r.map(cell).join("")+'</span>').join("")+'</span>';
+      }
+      const grid='<span class="tex-matrix">'+rows.map(r=>'<span class="tex-row">'+r.map((c,j)=>'<span class="tex-cell '+((env==="array"||env==="matrix")?"center":(j%2?"right":"left"))+'">'+texToHtml(c,false)+'</span>').join("")+'</span>').join("")+'</span>';
+      if(env==="pmatrix") return '<span class="tex-matrix-wrap"><span class="tex-delim">(</span>'+grid+'<span class="tex-delim">)</span></span>';
+      if(env==="bmatrix") return '<span class="tex-matrix-wrap"><span class="tex-delim">[</span>'+grid+'<span class="tex-delim">]</span></span>';
+      if(env==="vmatrix") return '<span class="tex-matrix-wrap"><span class="tex-delim">|</span>'+grid+'<span class="tex-delim">|</span></span>';
+      return grid;
+    }
+    function extractEnv(env){
+      const st=i; let d=1;
+      while(i<len){
+        if(s[i]==="\\" && s.substr(i,7)==="\\begin{"){
+          d++; i+=7; const c=s.indexOf("}",i); i=c>=0?c+1:i+7; continue;
+        }
+        if(s[i]==="\\" && s.substr(i,5)==="\\end{"){
+          const c=s.indexOf("}",i+5); if(c<0) break;
+          const nm=s.slice(i+5,c);
+          if(nm===env){ d--; if(d===0) break; }
+          i=c+1; continue;
+        }
+        i++;
+      }
+      const body=s.slice(st,i);
+      if(i<len){ const c=s.indexOf("}",i); i=c>=0?c+1:i; }
+      return body;
+    }
+    function parseArg(){
+      skipWs(); if(i>=len) return "";
+      if(s[i]==="{"){ i++; const h=parseSeq("}"); if(s[i]==="}") i++; return h; }
+      if(s[i]==="\\") return parseCommand();
+      const c=s[i++]; return atomForChar(c);
+    }
+    function scriptHtml(base, sub, sup){
+      if(!sub && !sup) return base;
+      return '<span class="tex-script">'+base+'<span class="tex-scripts">'+
+        (sup?'<span class="tex-sup">'+sup+'</span>':"")+
+        (sub?'<span class="tex-sub">'+sub+'</span>':"")+
+        '</span></span>';
+    }
+    function parseAtom(){
+      let base=parseBase(), sub="", sup="";
+      while(i<len){
+        skipWs();
+        if(s[i]!=="^" && s[i]!=="_") break;
+        const kind=s[i++]; const arg=parseArg();
+        if(kind==="^") sup=arg; else sub=arg;
+      }
+      return scriptHtml(base,sub,sup);
+    }
+    function parseBase(){
+      if(i>=len) return "";
+      const c=s[i];
+      if(c==="{"){ i++; const h=parseSeq("}"); if(s[i]==="}") i++; return '<span class="tex-group">'+h+'</span>'; }
+      if(c==="\\") return parseCommand();
+      i++; return atomForChar(c);
+    }
+    function atomForChar(c){
+      if(isAlpha(c)) return '<span class="tex-var">'+c+'</span>';
+      if(isDigit(c)) return c;
+      const map={ "-":"−", "+":"+", "=":"=", "<":"&lt;", ">":"&gt;", "*":"∗", "'":"′", "~":"\u00a0" };
+      if(map[c]!==undefined) return '<span class="tex-bin">'+map[c]+'</span>';
+      if(c==="&") return "&amp;";
+      if(c.charCodeAt(0)>127) return '<span class="tex-text">'+esc(c)+'</span>';
+      return esc(c);
+    }
+    function parseCommand(){
+      i++; if(i>=len) return "\\";
+      const c=s[i];
+      if(!isAlpha(c)){
+        i++;
+        if(c==="\\") return '<span class="tex-linebreak"></span>';
+        if(SPACES[c]!==undefined) return '<span class="tex-space" style="margin-left:'+SPACES[c]+'"></span>';
+        if(c==="{") return "{";
+        if(c==="}") return "}";
+        if(c==="%") return "%";
+        if(c==="$") return "$";
+        if(c==="#") return "#";
+        if(c==="&") return "&amp;";
+        if(c==="_") return "_";
+        return esc(c);
+      }
+      let name=""; while(i<len && isAlpha(s[i])) name+=s[i++];
+      if(name==="frac"||name==="dfrac"||name==="tfrac"||name==="cfrac"){
+        const n=parseArg(), d=parseArg();
+        return '<span class="tex-frac"><span class="tex-num">'+n+'</span><span class="tex-den">'+d+'</span></span>';
+      }
+      if(name==="binom"||name==="dbinom"){
+        const n=parseArg(), k=parseArg();
+        return '<span class="tex-matrix-wrap"><span class="tex-delim">(</span><span class="tex-frac tex-binom"><span class="tex-num">'+n+'</span><span class="tex-den">'+k+'</span></span><span class="tex-delim">)</span></span>';
+      }
+      if(name==="sqrt"){
+        skipWs(); let idx="";
+        if(s[i]==="["){ i++; const st=i; while(i<len && s[i]!=="]") i++; idx=s.slice(st,i); if(s[i]==="]") i++; }
+        const a=parseArg();
+        return '<span class="tex-sqrt">'+(idx?'<span class="tex-root-index">'+texToHtml(idx,false)+'</span>':"")+
+          '<span class="tex-radical">√</span><span class="tex-radicand">'+a+'</span></span>';
+      }
+      if(name==="text"||name==="mbox"||name==="textrm"){
+        const raw=readRawGroup();
+        return '<span class="tex-text">'+esc(raw).replace(/ /g,"\u00a0").replace(/\\([%$#&_{}])/g,"$1")+'</span>';
+      }
+      if(name==="mathrm"||name==="operatorname"||name==="mathop"){
+        return '<span class="tex-rm">'+parseArg()+'</span>';
+      }
+      if(name==="mathbf"||name==="boldsymbol"||name==="bm"){
+        return '<span class="tex-bf">'+parseArg()+'</span>';
+      }
+      if(name==="mathit"||name==="mathcal"||name==="mathscr"){
+        return '<span class="tex-cal">'+parseArg()+'</span>';
+      }
+      if(name==="mathbb"){
+        const raw=readRawGroup();
+        const bb={R:"ℝ",N:"ℕ",Z:"ℤ",Q:"ℚ",C:"ℂ",P:"ℙ"};
+        return '<span class="tex-bb">'+esc(raw).replace(/[A-Z]/g,ch=>bb[ch]||ch)+'</span>';
+      }
+      if(name==="mathsf"||name==="mathtt"){
+        return '<span class="'+(name==="mathtt"?"tex-tt":"tex-sf")+'">'+parseArg()+'</span>';
+      }
+      if(name==="textcolor"||name==="colorbox"){
+        readRawGroup(); return parseArg();
+      }
+      if(name==="color"){ readRawGroup(); return ""; }
+      if(name==="boxed"||name==="fbox") return '<span class="tex-boxed">'+parseArg()+'</span>';
+      if(name==="overline"||name==="bar"||name==="underline"){
+        return '<span class="tex-'+(name==="underline"?"underline":"overline")+'">'+parseArg()+'</span>';
+      }
+      if(name==="vec"||name==="overrightarrow"||name==="hat"||name==="widehat"||name==="tilde"||name==="widetilde"||name==="dot"||name==="ddot"){
+        const marks={vec:"→",overrightarrow:"→",hat:"ˆ",widehat:"ˆ",tilde:"˜",widetilde:"˜",dot:"˙",ddot:"¨"};
+        return '<span class="tex-accent"><span class="tex-accent-base">'+parseArg()+'</span><span class="tex-accent-mark">'+marks[name]+'</span></span>';
+      }
+      if(name==="overset"||name==="underset"||name==="stackrel"){
+        const top=parseArg(), base=parseArg();
+        return '<span class="tex-stack '+(name==="underset"?"under":"over")+'"><span class="tex-stack-mark">'+top+'</span><span class="tex-stack-base">'+base+'</span></span>';
+      }
+      if(name==="phantom"||name==="hphantom"||name==="vphantom") return '<span class="tex-phantom">'+parseArg()+'</span>';
+      if(name==="left"){
+        const open=readDelim(); let body="";
+        while(i<len){
+          if(s[i]==="\\" && s.substr(i+1,5)==="right"){ i+=6; const close=readDelim(); return '<span class="tex-lr"><span class="tex-delim">'+esc(open)+'</span><span class="tex-lr-body">'+body+'</span><span class="tex-delim">'+esc(close)+'</span></span>'; }
+          body+=parseAtom();
+        }
+        return '<span class="tex-lr"><span class="tex-delim">'+esc(open)+'</span>'+body+'</span>';
+      }
+      if(name==="right"){ readDelim(); return ""; }
+      if(name==="big"||name==="Big"||name==="bigg"||name==="Bigg"||name==="bigl"||name==="bigr"||name==="Bigl"||name==="Bigr"){
+        const d=readDelim(); return '<span class="tex-delim tex-delim-big">'+esc(d)+'</span>';
+      }
+      if(name==="begin"){
+        const env=readRawGroup().trim(); let colspec="";
+        if(env==="array"||env==="tabular") colspec=readRawGroup();
+        const body=extractEnv(env);
+        return envHtml(env,body);
+      }
+      if(name==="end"){ readRawGroup(); return ""; }
+      if(name==="tag"||name==="tag*") return '<span class="tex-tag">('+parseArg()+')</span>';
+      if(name==="pu"||name==="ce"||name==="unit"){
+        const raw=readRawGroup();
+        let t=esc(raw).replace(/~/g,"\u00a0")
+          .replace(/\^\{([^}]*)\}/g,"<sup>$1</sup>")
+          .replace(/\^(-?[0-9]+)/g,"<sup>$1</sup>");
+        return '<span class="tex-unit">'+t+'</span>';
+      }
+      if(name==="not") return '<span class="tex-not">'+parseArg()+'</span>';
+      if(name==="displaystyle"||name==="textstyle"||name==="scriptstyle"||name==="scriptscriptstyle"||name==="limits"||name==="nolimits"||name==="nonumber"||name==="notag"||name==="label"||name==="hline") return "";
+      if(name==="newline"||name==="cr") return '<span class="tex-linebreak"></span>';
+      if(name==="quad"||name==="qquad"||name==="enspace"||name==="thinspace"||name==="space"){
+        const w=SPACES[name]||"0.33em"; return '<span class="tex-space" style="margin-left:'+w+'"></span>';
+      }
+      if(EXTRA[name]!==undefined && typeof EXTRA[name]==="string" && /^[A-Za-z]+$/.test(EXTRA[name])){
+        return '<span class="tex-fn">'+esc(EXTRA[name])+'</span>';
+      }
+      const v=sym(name);
+      if(v!==null) return '<span class="tex-sym">'+esc(v)+'</span>';
+      return '<span class="tex-unknown" title="'+esc("\\"+name)+'">\\'+esc(name)+'</span>';
+    }
+    function parseSeq(stop){
+      let out="";
+      while(i<len){
+        const c=s[i];
+        if(stop && c===stop) break;
+        if(c==="}"){ if(stop==="}") break; i++; continue; }
+        if(c===" "||c==="\n"||c==="\t"||c==="\r"){ i++; out+=" "; continue; }
+        if(c==="^"||c==="_"){ const kind=c; i++; const arg=parseArg(); out+=scriptHtml("",kind==="_"?arg:"",kind==="^"?arg:""); continue; }
+        out+=parseAtom();
+      }
+      return out;
+    }
+    const inner=parseSeq(null);
+    const cls="tex "+(display?"tex-display":"tex-inline");
+    return '<span class="'+cls+'">'+inner+'</span>';
+  }
+  return texToHtml;
+}
+if(typeof module!=="undefined") module.exports=makeTexRenderer;
+  const texToHtml=makeTexRenderer(esc,LATEX_SYMBOLS);
+  function latexToHtml(src){ return texToHtml(src,false); }
+  function latexToHtmlLegacy(src){
+    if(!src) return "";
+@@@ END
+
+@@@ RULE Markdown 公式支持 $$ 与代码块保护
+@@@ FROM
+  function renderLatexInMd(md){
+    if(!md) return "";
+    const slots=[];
+    let s=String(md).replace(/\\\[([\s\S]*?)\\\]/g,(_,e)=>{
+      slots.push("<div class='eq-block'>"+latexToHtml(e)+"</div>"); return "\x01EQ"+(slots.length-1)+"\x02";
+    }).replace(/\\\(([\s\S]*?)\\\)/g,(_,e)=>{
+      slots.push(latexToHtml(e)); return "\x01EQ"+(slots.length-1)+"\x02";
+    }).replace(/\$([^$\n]+)\$/g,(_,e)=>{
+      slots.push(latexToHtml(e)); return "\x01EQ"+(slots.length-1)+"\x02";
+    });
+    return {text:s,restore:html=>html.replace(/\x01EQ(\d+)\x02/g,(_,i)=>slots[Number(i)]||"")};
+  }
+@@@ TO
+  function renderLatexInMd(md){
+    if(!md) return "";
+    const slots=[];
+    const hold=html=>{ slots.push(html); return "\x01EQ"+(slots.length-1)+"\x02"; };
+    const process=text=>String(text)
+      .replace(/\$\$([\s\S]*?)\$\$/g,(_,e)=>hold(texToHtml(e,true)))
+      .replace(/\\\[([\s\S]*?)\\\]/g,(_,e)=>hold(texToHtml(e,true)))
+      .replace(/\\\(([\s\S]*?)\\\)/g,(_,e)=>hold(texToHtml(e,false)))
+      .replace(/\$([^$\n]+)\$/g,(_,e)=>hold(texToHtml(e,false)));
+    const parts=String(md).split(/(```[\s\S]*?```|`[^`\n]*`)/);
+    let out="";
+    for(let k=0;k<parts.length;k++) out += (k%2===1)?parts[k]:process(parts[k]);
+    return {text:out,restore:html=>html.replace(/\x01EQ(\d+)\x02/g,(_,i)=>slots[Number(i)]||"")};
+  }
+@@@ END
+
+@@@ RULE 裸公式占位使用新的内联排版
+@@@ FROM
+    const put=m=>{ const i=extra.push("<span class='latex-inline'>"+latexToHtml(m)+"</span>")-1; return "\x01BX"+i+"\x02"; };
+@@@ TO
+    const put=m=>{ const i=extra.push(texToHtml(m,false))-1; return "\x01BX"+i+"\x02"; };
+@@@ END
+
+@@@ RULE AI 输出强制使用可解析的 LaTeX 分隔符
+@@@ FROM
+  async function aiChat(messages,opts){
+    opts=opts||{};
+@@@ TO
+  async function aiChat(messages,opts){
+    opts=opts||{};
+    const FORMULA_RULE="公式排版要求：所有数学公式必须使用 LaTeX。行内公式放在 \\( ... \\) 中，独立公式放在 \\[ ... \\] 中；不要使用 $$；分式用 \\frac，根式用 \\sqrt，单位用 \\text 或 \\mathrm；不要把公式放进代码块。";
+    messages=(messages||[]).slice();
+    const sysIdx=messages.findIndex(m=>m&&m.role==="system");
+    if(sysIdx>=0) messages[sysIdx]=Object.assign({},messages[sysIdx],{content:String(messages[sysIdx].content||"")+"\n\n"+FORMULA_RULE});
+    else messages.unshift({role:"system",content:FORMULA_RULE});
+@@@ END
+
+@@@ RULE 公式排版样式（KaTeX 风格轻量实现）
+@@@ FROM
+.eq-render sub{font-size:.68em}.eq-render sup{font-size:.68em}
+@@@ TO
+.eq-render sub{font-size:.68em}.eq-render sup{font-size:.68em}
+.tex{font-family:"Times New Roman","Cambria Math","STIX Two Math",serif;font-style:normal;line-height:1.35;white-space:normal;word-break:normal;overflow-wrap:normal}
+.tex-inline{display:inline-flex;align-items:center;vertical-align:middle;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:1px 2px;scrollbar-width:none}
+.tex-inline::-webkit-scrollbar{display:none}
+.tex-display{display:block;overflow-x:auto;overflow-y:hidden;text-align:center;margin:10px 0;padding:11px 10px;background:var(--card-alt);border:1px solid var(--border);border-radius:10px;scrollbar-width:thin}
+.tex-var{font-style:italic}
+.tex-rm,.tex-rm .tex-var,.tex-text,.tex-unit,.tex-fn{font-style:normal}
+.tex-fn{padding-right:.12em}
+.tex-bf{font-weight:750}
+.tex-cal{font-style:italic;font-family:"Segoe Script","Times New Roman",serif}
+.tex-bb{font-weight:700;font-family:"Cambria Math","Times New Roman",serif}
+.tex-tt{font-family:Consolas,monospace;font-size:.92em}
+.tex-sf{font-family:system-ui,sans-serif}
+.tex-frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;text-align:center;margin:0 .2em;line-height:1.12;transform:translateY(-.04em)}
+.tex-frac>.tex-num{border-bottom:1.2px solid currentColor;padding:0 .28em .09em}
+.tex-frac>.tex-den{padding:.09em .28em 0}
+.tex-binom .tex-num,.tex-binom .tex-den{padding-left:.2em;padding-right:.2em}
+.tex-sqrt{display:inline-flex;align-items:flex-start;vertical-align:middle;margin:0 .08em}
+.tex-radical{font-size:1.28em;line-height:1;transform:translateY(.08em);padding-right:.03em}
+.tex-radicand{border-top:1.2px solid currentColor;padding:.11em .18em 0 .12em;margin-left:-.03em}
+.tex-root-index{font-size:.58em;line-height:1;transform:translate(1.2em,.15em);position:relative;z-index:1}
+.tex-script{display:inline-flex;align-items:center;vertical-align:middle}
+.tex-scripts{display:inline-flex;flex-direction:column;align-items:flex-start;font-size:.66em;line-height:1.05;margin-left:.08em;transform:translateY(-.03em)}
+.tex-sup,.tex-sub{display:block;white-space:nowrap}
+.tex-sup{transform:translateY(-.08em)}
+.tex-sub{transform:translateY(.05em)}
+.tex-sym{font-style:normal;padding:0 .04em}
+.tex-bin{padding:0 .16em}
+.tex-delim{font-style:normal;font-size:1.22em;line-height:1;display:inline-flex;align-items:center}
+.tex-delim-big{font-size:1.5em}
+.tex-lr{display:inline-flex;align-items:stretch;vertical-align:middle}
+.tex-lr-body{display:inline-flex;align-items:center}
+.tex-space{display:inline-block;width:0}
+.tex-linebreak{display:block;height:0}
+.tex-accent{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1}
+.tex-accent-mark{order:-1;font-size:.9em;line-height:1;height:.85em;transform:translateY(.08em)}
+.tex-accent-base{display:inline-flex;align-items:center}
+.tex-overline,.tex-underline{display:inline-block;padding:0 .1em}
+.tex-overline{border-top:1.2px solid currentColor}
+.tex-underline{border-bottom:1.2px solid currentColor}
+.tex-boxed{display:inline-block;border:1.2px solid currentColor;border-radius:3px;padding:.18em .35em;margin:0 .1em}
+.tex-cases{display:inline-flex;align-items:center;vertical-align:middle;margin:0 .1em}
+.tex-case-brace{font-size:2.1em;font-weight:300;line-height:.9;padding-right:.12em;transform:scaleX(.78);transform-origin:right center}
+.tex-case-grid{display:inline-grid;grid-template-columns:auto auto;align-items:baseline;column-gap:.55em;row-gap:.28em;text-align:left}
+.tex-case-row{display:contents}
+.tex-case-sep{display:none}
+.tex-aligned{display:inline-grid;grid-template-columns:auto auto;align-items:baseline;column-gap:.45em;row-gap:.3em;text-align:left;vertical-align:middle}
+.tex-aligned .tex-row{display:contents}
+.tex-aligned .tex-cell.right{justify-content:flex-start}
+.tex-row{display:flex;align-items:baseline;justify-content:center;gap:.35em;white-space:nowrap}
+.tex-cell{display:inline-flex;align-items:center}
+.tex-cell.right{justify-content:flex-end;min-width:1.2em}
+.tex-matrix-wrap{display:inline-flex;align-items:center;vertical-align:middle}
+.tex-matrix{display:inline-grid;gap:.3em .75em;vertical-align:middle;padding:0 .12em}
+.tex-matrix>.tex-row{display:contents}
+.tex-matrix .tex-cell{justify-content:center}
+.tex-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.05}
+.tex-stack.under{flex-direction:column-reverse}
+.tex-stack-mark{font-size:.66em;line-height:1}
+.tex-tag{float:right;font-size:.8em;color:var(--muted);font-style:normal}
+.tex-unit{white-space:nowrap;padding:0 .12em}
+.tex-unit sup{font-size:.65em}
+.tex-not{position:relative}
+.tex-not::after{content:"/";position:absolute;left:45%;top:-.12em;font-size:1.1em;transform:rotate(18deg)}
+.tex-unknown{color:var(--warn);font-size:.82em;border-bottom:1px dotted currentColor}
+.tex-phantom{visibility:hidden}
+.eq-box .tex-display{margin:0;background:transparent;border:none;padding:2px 0;text-align:left}
+.pt-fig .tex,.kptutor .tex{max-width:100%}
+@media (max-width:420px){.tex-display{font-size:.95em;padding:9px 7px}.tex-case-row,.tex-row{gap:.3em}}
+@@@ END

@@ -1,0 +1,57 @@
+@@@ RULE App 增加笔记与变式题列表
+@@@ FROM
+    openAiHistory(){ UI.sheet={type:"aihistory"}; renderSheet(); },
+@@@ TO
+    openNotes(){
+      UI.sheet={type:"notes"}; renderSheet();
+    },
+    openNoteFromList(qid){ App.closeSheet(); App.openNote(qid); },
+    deleteNote(qid){
+      if(!confirm("删除这道题的笔记？")) return;
+      S.setNote(qid,""); toast("已删除"); renderSheet();
+    },
+    openVariants(){
+      UI.sheet={type:"variants"}; renderSheet();
+    },
+    openAiHistory(){ UI.sheet={type:"aihistory"}; renderSheet(); },
+@@@ END
+
+@@@ RULE 我的页加入两个数据出口
+@@@ FROM
+        <div class="row" onclick="App.openAiHistory()" style="cursor:pointer"><div class="row-main"><div class="row-title">🧾 AI 对话记录</div>
+@@@ TO
+        <div class="row" onclick="App.openNotes()" style="cursor:pointer"><div class="row-main"><div class="row-title">📝 题目笔记</div>
+          <div class="row-sub">${Object.keys((S.getStateSync()||{}).notes||{}).length} 条 · 写过的思路与易错点都在这里</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openVariants()" style="cursor:pointer"><div class="row-main"><div class="row-title">🎲 AI 变式题</div>
+          <div class="row-sub">${S.getAiVariants().length} 道 · 生成过的变式题随时重练</div></div><span class="chev">›</span></div>
+        <div class="row" onclick="App.openAiHistory()" style="cursor:pointer"><div class="row-main"><div class="row-title">🧾 AI 对话记录</div>
+@@@ END
+
+@@@ RULE 新增笔记与变式题列表弹层
+@@@ FROM
+    } else if(sh.type==="aihistory"){
+@@@ TO
+    } else if(sh.type==="notes"){
+      title="📝 题目笔记";
+      var ns=(S.getStateSync()||{}).notes||{};
+      var nks=Object.keys(ns).filter(function(id){return ns[id]&&String(ns[id]).trim();});
+      body=nks.length?nks.map(function(id){
+        var q=E.getQuestion(id), txt=String(ns[id]||"");
+        return '<div class="card" style="padding:12px 14px"><div class="row-title">'+esc(q?R.stripTex(q.stem).slice(0,42):id)+'</div>'+
+          '<div class="row-sub" style="white-space:pre-wrap;line-height:1.6">'+esc(txt.slice(0,140))+(txt.length>140?'…':'')+'</div>'+
+          '<div class="btn-row" style="margin-top:8px">'+
+            (q?'<button class="btn sm primary" onclick="App.openNoteFromList(\''+id+'\')">看题 / 编辑</button>':'')+
+            '<button class="btn sm ghost" onclick="App.deleteNote(\''+id+'\')">删除</button></div></div>';
+      }).join(""):'<div class="mini-note">还没有笔记。做题时点「📝 记笔记」写下的内容，会自动收在这里。</div>';
+    } else if(sh.type==="variants"){
+      title="🎲 AI 变式题";
+      var vs=S.getAiVariants();
+      body=vs.length?vs.map(function(v){
+        return '<div class="card" style="padding:12px 14px"><div class="row-title">'+esc(String(v.stem||"").slice(0,42))+'</div>'+
+          '<div class="row-sub">'+esc(v.src||"AI 变式")+' · 答案 '+esc(v.ans||"A")+'</div>'+
+          '<div class="btn-row" style="margin-top:8px"><button class="btn sm primary" onclick="App.practiceVariant(\''+v.id+'\')">▶ 再做一遍</button>'+
+          '<button class="btn sm" onclick="App.toggleBookmark(\''+v.id+'\')">⭐ 收藏</button>'+
+          '<button class="btn sm ghost" onclick="App.copyVariant(\''+v.id+'\')">📋 复制</button></div></div>';
+      }).join(""):'<div class="mini-note">还没有变式题。在题目详情点「🤖 AI 深度讲解 → 🎲 生成同类变式题」就会出现在这里。</div>';
+    } else if(sh.type==="aihistory"){
+@@@ END

@@ -1,0 +1,73 @@
+@@@ RULE 每日提醒设置行
+@@@ FROM
+        <div class="row" onclick="App.openAiConfig()" style="cursor:pointer"><div class="row-main"><div class="row-title">🤖 AI 助手配置</div>
+@@@ TO
+        <div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <div class="row-main" style="width:100%"><div class="row-title">🔔 每日复习提醒</div><div class="row-sub">${settings.reminderOn?"每天 "+String(settings.reminderHour===0?0:(settings.reminderHour||20)).padStart(2,"0")+":"+String(settings.reminderMinute||0).padStart(2,"0")+" 发系统通知":"到点提醒清错题（APK 内生效）"}</div></div>
+          <div style="display:flex;gap:8px;align-items:center;width:100%">
+            <input type="time" value="${String(settings.reminderHour===0?0:(settings.reminderHour||20)).padStart(2,"0")}:${String(settings.reminderMinute||0).padStart(2,"0")}" style="flex:1;min-width:0;min-height:38px;padding:4px 8px" onchange="App.setReminderTime(this.value)">
+            <button class="btn sm ${settings.reminderOn?"primary":""}" style="min-width:96px" onclick="App.setReminder(!${settings.reminderOn?"true":"false"})">${settings.reminderOn?"已开启":"已关闭"}</button>
+          </div>
+        </div>
+        <div class="row" onclick="App.openAiConfig()" style="cursor:pointer"><div class="row-main"><div class="row-title">🤖 AI 助手配置</div>
+@@@ END
+
+@@@ RULE 提醒开关方法
+@@@ FROM
+    setFontScale(v){
+@@@ TO
+    async setReminder(on){
+      const s=S.getSettingsSync()||{};
+      const hour=Number(s.reminderHour); const hh=Number.isFinite(hour)?hour:20;
+      const mm=Number(s.reminderMinute)||0;
+      const hhmm=String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0");
+      if(!(global.PhysNative&&global.PhysNative.setDailyReminder)){
+        toast("网页版无法发送系统通知；安装 APK 后可用"); return;
+      }
+      let ok=true;
+      try{ ok=global.PhysNative.setDailyReminder(hh,mm,!!on)!==false; }catch(e){ ok=false; }
+      await S.setSetting("reminderOn",!!on);
+      renderView("none");
+      if(!on){ toast("已关闭每日提醒"); return; }
+      toast(ok?"已开启：每天 "+hhmm+" 提醒复习":"已开启，请在系统弹窗中允许通知权限",3200);
+    },
+    async setReminderTime(v){
+      const m=/^(\d{1,2}):(\d{2})$/.exec(String(v||""));
+      if(!m){ return; }
+      const hh=Math.max(0,Math.min(23,Number(m[1]))), mm=Math.max(0,Math.min(59,Number(m[2])));
+      await S.setSetting("reminderHour",hh);
+      await S.setSetting("reminderMinute",mm);
+      const on=!!(S.getSettingsSync()||{}).reminderOn;
+      if(on&&global.PhysNative&&global.PhysNative.setDailyReminder){
+        try{ global.PhysNative.setDailyReminder(hh,mm,true); }catch(_){}
+      }
+      renderView("none");
+      toast("提醒时间：" + String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0"));
+    },
+    syncReminder(){
+      try{
+        const s=S.getSettingsSync()||{};
+        if(!(global.PhysNative&&global.PhysNative.reminderStatus)) return;
+        const raw=global.PhysNative.reminderStatus();
+        if(!raw) return;
+        const st=JSON.parse(raw);
+        if(!st||typeof st!=="object") return;
+        if(st.on!==!!s.reminderOn){
+          S.setSetting("reminderOn",!!st.on).then(()=>{ try{ renderView("none"); }catch(_){} });
+        }
+        if(st.on&&st.hour!==undefined){
+          if(Number(st.hour)!==Number(s.reminderHour)) S.setSetting("reminderHour",Number(st.hour));
+          if(Number(st.minute)!==Number(s.reminderMinute)) S.setSetting("reminderMinute",Number(st.minute));
+        }
+      }catch(_){}
+    },
+    setFontScale(v){
+@@@ END
+
+@@@ RULE 启动时同步提醒状态
+@@@ FROM
+    try{ await adaptPlan(false); }catch(_){}
+@@@ TO
+    try{ await adaptPlan(false); }catch(_){}
+    try{ App.syncReminder(); }catch(_){}
+@@@ END
