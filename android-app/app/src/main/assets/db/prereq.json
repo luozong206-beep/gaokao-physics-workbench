@@ -1,0 +1,376 @@
+{
+  "B1U1S1K1": [],
+  "B1U1S1KX1": [],
+  "B1U1S1KX2": [],
+  "B1U1S1K2": [
+    "B1U1S1K1",
+    "B1U1S1KX1"
+  ],
+  "B1U1S2K1": [
+    "B1U1S1K1",
+    "B1U1S1KX2"
+  ],
+  "B1U1S2K2": [
+    "B1U1S2K1",
+    "B1U1S1KX2"
+  ],
+  "B1U1S2K3": [
+    "B1U1S2K2",
+    "B1U1S1K2"
+  ],
+  "B1U2S1K1": [
+    "B1U1S2K2",
+    "B1U1S2K3"
+  ],
+  "B1U2S2K1": [
+    "B1U2S2K2",
+    "B1U1S2K3"
+  ],
+  "B1U2S2K2": [
+    "B1U2S2K1"
+  ],
+  "B1U2SX3K1": [
+    "B1U2S2K1"
+  ],
+  "B1U2SX3K2": [
+    "B1U2S2K1",
+    "B1U1S2K3"
+  ],
+  "B1U2SX3K3": [
+    "B1U2S2K1"
+  ],
+  "B1U3S1K1": [],
+  "B1U3S1K2": [
+    "B1U3S1K1"
+  ],
+  "B1U3S2K1": [
+    "B1U1S1KX2",
+    "B1U3S1K1"
+  ],
+  "B1U3SX3K1": [
+    "B1U3S1K1",
+    "B1U3S1K2"
+  ],
+  "B1U3SX3K2": [
+    "B1U3S2K1"
+  ],
+  "B1U3SX3K3": [
+    "B1U3S1K2",
+    "B1U3SX3K1"
+  ],
+  "B1U3SX3KD1": [
+    "B1U3SX3K1",
+    "B1U3S2K1"
+  ],
+  "B1U4S1K1": [
+    "B1U3SX3K1",
+    "B1U1S2K2"
+  ],
+  "B1U4S1K2": [
+    "B1U4S1K1"
+  ],
+  "B1U4S2K1": [
+    "B1U4S1K1",
+    "B1U2S1K1"
+  ],
+  "B1U4SX3K1": [
+    "B1U4S1K1",
+    "B1U3S1K1"
+  ],
+  "B1U4SX3K2": [
+    "B1U4S1K1",
+    "B1U3S2K1"
+  ],
+  "B1U4SX3K3": [
+    "B1U4S1K1"
+  ],
+  "B2U1S1K1": [
+    "B1U4S1K1",
+    "B1U1S2K2"
+  ],
+  "B2U1SX2K1": [
+    "B1U3S2K1",
+    "B2U1S1K1"
+  ],
+  "B2U1SX2K2": [
+    "B2U1SX2K1"
+  ],
+  "B2U1S1K2": [
+    "B2U1SX2K1",
+    "B1U2S2K2"
+  ],
+  "B2U2S1K1": [
+    "B2U1S1K1",
+    "B1U1S2K1"
+  ],
+  "B2U2SX2KD1": [
+    "B2U2S1K1"
+  ],
+  "B2U2S1K2": [
+    "B2U2SX2KD1",
+    "B1U4S1K1"
+  ],
+  "B2U2SX2K1": [
+    "B2U2S1K1"
+  ],
+  "B2U2SX2K2": [
+    "B2U2S1K2",
+    "B1U4S1K1"
+  ],
+  "B2U2SX2K3": [
+    "B2U2S1K2"
+  ],
+  "B2U3S1K1": [
+    "B2U2S1K2"
+  ],
+  "B2U3S1K2": [
+    "B2U3S1K1"
+  ],
+  "B2U3S1KD1": [
+    "B2U3S1K1"
+  ],
+  "B2U3SX2K1": [
+    "B2U3S1K1"
+  ],
+  "B2U3SX2K2": [
+    "B2U3S1K2"
+  ],
+  "B2U3SX2K3": [
+    "B2U3S1K1",
+    "B1U3S1K1"
+  ],
+  "B2U4S1K1": [
+    "B1U3S1K1",
+    "B1U1S1KX2"
+  ],
+  "B2U4S2K1": [
+    "B2U4S1K1",
+    "B1U4S1K1"
+  ],
+  "B2U4S2K2": [
+    "B2U4S2K1"
+  ],
+  "B2U4S2KY1": [
+    "B2U4S2K2",
+    "B1U2S1K1"
+  ],
+  "B2U4SX3K1": [
+    "B2U4S1K1",
+    "B1U4S1K1"
+  ],
+  "B2U4SX3K2": [
+    "B2U4S2K1",
+    "B1U3S1K2"
+  ],
+  "B2U4SX3K3": [
+    "B2U4S2K2",
+    "B2U4SX3K2"
+  ],
+  "B3U1S1K1": [
+    "B1U3SX3KD1"
+  ],
+  "B3U1SX3K1": [
+    "B3U1S1K1"
+  ],
+  "B3U1S1K2": [
+    "B3U1S1K1",
+    "B2U4S1K1"
+  ],
+  "B3U1S2K1": [
+    "B3U1S1K2",
+    "B2U4S2K1",
+    "B2U1S1K2"
+  ],
+  "B3U1SX3K2": [
+    "B3U1S1K1",
+    "B3U1SX3K1"
+  ],
+  "B3U1SX3K3": [
+    "B3U1S1K2",
+    "B3U1SX3K1"
+  ],
+  "B3U2S1K1": [],
+  "B3U2S1K2": [
+    "B3U2S1K1"
+  ],
+  "B3U2SX2K1": [
+    "B3U2S1K2"
+  ],
+  "B3U2SX2K2": [
+    "B3U2S1K1",
+    "B3U2SX2K1"
+  ],
+  "B3U2SX2K3": [
+    "B3U2S1K2"
+  ],
+  "B3U2SX2KZ1": [
+    "B3U2S1K2",
+    "B3U2SX2K2"
+  ],
+  "B3U2SX2KZ2": [
+    "B3U2S1K1",
+    "B3U2SX2K2"
+  ],
+  "B3U2SX2KZ3": [
+    "B3U2S1K1",
+    "B3U2SX2K2"
+  ],
+  "B3U3S1K1": [],
+  "B3U3SX2K1": [],
+  "B3U3S1K2": [
+    "B3U3S1K1",
+    "B3U3SX2K1"
+  ],
+  "B3U3SX2K2": [
+    "B3U3S1K1"
+  ],
+  "B3U3SX2KD1": [
+    "B3U3S1K2",
+    "B3U3SX2K2"
+  ],
+  "X1U1S1K1": [
+    "B1U1S1KX2",
+    "B1U4S1K1"
+  ],
+  "X1U1S1KD1": [
+    "X1U1S1K1",
+    "B1U4S1K1"
+  ],
+  "X1U1S1K2": [
+    "X1U1S1KD1",
+    "B1U3S2K1"
+  ],
+  "X1U1SX2K1": [
+    "X1U1S1K2"
+  ],
+  "X1U1SX2K2": [
+    "X1U1S1K2",
+    "B2U4S2K2"
+  ],
+  "X1U2S1K1": [
+    "B1U3S1K1",
+    "B1U4S1K1"
+  ],
+  "X1U2SX2K1": [
+    "X1U2S1K1",
+    "B2U4S2K2"
+  ],
+  "X1U2SX2K2": [
+    "X1U2S1K1"
+  ],
+  "X1U2S1K2": [
+    "X1U2S1K1"
+  ],
+  "X1U3S1K1": [
+    "X1U2S1K1"
+  ],
+  "X1U3S1KY1": [
+    "X1U3S1K1"
+  ],
+  "X1U3S1K2": [
+    "X1U3S1KY1"
+  ],
+  "X1U3SX2K1": [
+    "X1U3S1KY1",
+    "X1U2SX2K1"
+  ],
+  "X1U3SX2K2": [
+    "X1U3S1K1"
+  ],
+  "X1U4S1K1": [
+    "X1U3S1K1"
+  ],
+  "X1U4S1K2": [
+    "X1U4S1K1",
+    "X1U3S1K2"
+  ],
+  "X1U4SX2K1": [
+    "X1U4S1K1"
+  ],
+  "X1U4SX2K2": [
+    "X1U4S1K1"
+  ],
+  "X2U1S1K1": [
+    "B3U3S1K1",
+    "B1U3SX3KD1"
+  ],
+  "X2U1S1K2": [
+    "X2U1S1K1",
+    "B2U2S1K1",
+    "B2U2SX2KD1"
+  ],
+  "X2U1SX2K1": [
+    "X2U1S1K2",
+    "B3U1S2K1"
+  ],
+  "X2U1SX2K2": [
+    "X2U1S1K2"
+  ],
+  "X2U2S1K1": [
+    "B3U3SX2KD1",
+    "X2U1S1K1"
+  ],
+  "X2U2SX2K1": [
+    "B3U3SX2KD1"
+  ],
+  "X2U2SX2K2": [
+    "X2U2S1K1",
+    "B3U2S1K2",
+    "B2U4S2K1",
+    "B1U4S1K1"
+  ],
+  "X2U2SX2K3": [
+    "X2U2S1K1"
+  ],
+  "X2U3S1K1": [
+    "X2U2S1K1"
+  ],
+  "X2U3SX2K2": [
+    "X2U3S1K1"
+  ],
+  "X2U3S1KY1": [
+    "X2U3S1K1",
+    "B3U2S1K2"
+  ],
+  "X2U3SX2K1": [
+    "X2U3S1K1"
+  ],
+  "X3U1S1K1": [],
+  "X3U1S1K2": [
+    "X3U1S1K1"
+  ],
+  "X3U1SX2K1": [
+    "X3U1S1K2",
+    "X3U1S1K1"
+  ],
+  "X3U1SX2K2": [
+    "X3U1S1K1"
+  ],
+  "X3U2S1K1": [],
+  "X3U2SX2K2": [
+    "X3U2S1K1",
+    "B3U1S1K1"
+  ],
+  "X3U2SX2K1": [
+    "X3U2SX2K2"
+  ],
+  "X3U3S1K1": [
+    "X3U2S1K1"
+  ],
+  "X3U3S1KD1": [
+    "X3U3S1K1"
+  ],
+  "X3U3SX2K1": [
+    "X3U3S1K1"
+  ],
+  "X3U3SX2K2": [
+    "X3U3SX2K1"
+  ],
+  "X3U3S1K2": [
+    "X3U2SX2K1",
+    "B2U4S2K1"
+  ],
+  "X3U3SX2K3": [
+    "X3U3S1K2"
+  ]
+}

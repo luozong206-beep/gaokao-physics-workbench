@@ -1,0 +1,5 @@
+-keep class org.opencv.** { *; }
+-keep class ai.onnxruntime.** { *; }
+-keep public class com.qingcheng.physics.vision.OpenCvOnnxVisionPlugin { *; }
+-dontwarn org.opencv.**
+-dontwarn ai.onnxruntime.**

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <link rel="stylesheet" href="../assets/katex/katex.min.css" />
+  <link rel="stylesheet" href="./stage-theme.css" />
+  <style>
+    html, body { padding: 0; margin: 0; background: transparent; overflow-y: hidden; }
+    #formula-root { padding: 1px 0; overflow-wrap: break-word; word-break: break-word; }
+    #formula-root p { margin: 0 0 6px; }
+    #formula-root p:last-child { margin-bottom: 0; }
+    #formula-root svg { width: 100%; max-width: 100%; height: auto; display: block; margin: 4px auto; overflow: visible; }
+    .md-table-wrap { width: 100%; overflow-x: auto; margin: 8px 0; border: 1px solid var(--border); border-radius: 10px; }
+    .md-table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .md-table-wrap th, .md-table-wrap td { padding: 7px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); text-align: left; }
+    .md-table-wrap th { background: var(--card-alt); font-weight: 700; }
+  </style>
+  <script src="../assets/katex/katex.min.js"></script>
+  <script src="./math-render.js"></script>
+</head>
+<body>
+  <div id="formula-root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var root = document.getElementById("formula-root");
+      var lastId = "";
+      var ro = null;
+
+      function notifyHeight() {
+        var h = Math.ceil(Math.max(root.getBoundingClientRect().height, root.scrollHeight));
+        if (window.PhysFormulaHost && window.PhysFormulaHost.onHeightChanged) {
+          window.PhysFormulaHost.onHeightChanged(lastId, h);
+        }
+      }
+      window.remeasureFormulaHeight = notifyHeight;
+
+      if (typeof ResizeObserver === "function") {
+        ro = new ResizeObserver(notifyHeight);
+        ro.observe(root);
+      }
+
+      window.clearFormulaPayload = function () {
+        lastId = "";
+        root.innerHTML = "";
+      };
+
+      window.renderFormulaPayload = function (jsonStr) {
+        var p = typeof jsonStr === "string" ? JSON.parse(jsonStr) : (jsonStr || {});
+        lastId = String(p.id || "");
+        document.documentElement.setAttribute("data-theme", p.dark ? "dark" : "light");
+        if (p.fontSizePx) {
+          document.body.style.fontSize = Number(p.fontSizePx) + "px";
+        }
+        var html = "";
+        if (p.mode === "eq") {
+          html = window.PhysRender.renderEq(p.text || "");
+        } else if (p.mode === "md") {
+          html = window.PhysRender.renderMd(p.text || "");
+        } else if (p.mode === "svg") {
+          html = p.svg || "";
+        } else {
+          html = window.PhysRender.renderMathText(p.text || "");
+        }
+        root.innerHTML = html;
+        requestAnimationFrame(notifyHeight);
+        setTimeout(notifyHeight, 80);
+      };
+    })();
+  </script>
+</body>
+</html>

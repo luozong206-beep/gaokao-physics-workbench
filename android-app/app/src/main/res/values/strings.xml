@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">物理工作台</string>
+    <string name="title_feature_vision">高阶视觉引擎 (OpenCV + ONNX)</string>
+</resources>

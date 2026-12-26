@@ -48,3 +48,11 @@ apkbuild/review-svg.js
 apkbuild/verify-final.js
 apkbuild/verify-v3*.js
 apkbuild/zoom-svg.js
+
+# Native Android build caches
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/feature_vision/build/
+dist/
+outputs/

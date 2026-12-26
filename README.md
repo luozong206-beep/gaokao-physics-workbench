@@ -3,7 +3,7 @@
 面向高中物理一轮至三轮冲刺的**零后端全离线复习工作台**，同步提供 **单文件 HTML**、**PWA 在线网页应用** 与 **Android APK** 三端产物，内置完整教材知识树、千题真题/名校模拟题库、全离线 KaTeX 竖式公式排版引擎与交互物理实验室。
 
 🔗 **在线体验（PWA 免下载直接用）**：[https://luozong206-beep.github.io/gaokao-physics-workbench/pwa/](https://luozong206-beep.github.io/gaokao-physics-workbench/pwa/)  
-📦 **直接下载安装包与单文件（Releases）**：[前往 Releases v6.0.1 下载 APK / HTML](https://github.com/luozong206-beep/gaokao-physics-workbench/releases)
+📦 **直接下载完整安装包（Releases）**：[前往 Releases v7.0.2 下载完整通用版 APK](https://github.com/luozong206-beep/gaokao-physics-workbench/releases)
 
 ---
 
@@ -17,8 +17,9 @@
 
 ## 核心特性
 
-### 1. 教材体系与 1,174 道全离线题库
-- **6 册全覆盖**：涵盖必修一至必修三、选择性必修一至选择性必修三，共 **111 个核心考点**，配动态物理图解、关联公式（**47 条**）、核心实验（**16 个**）与速查手册（**6 类**）。
+### 1. 原生 Android 架构与 1,174 道全离线题库（v7.0.2）
+- **原生 Kotlin + Jetpack Compose + Room 重构（`android-app/`）**：采用分层架构（`data/` / `domain/` / `ui/` / `feature_vision/`），集成离线 OpenCV + ONNX 文档矫正与 PP-OCRv4 识别模块，默认只构建**单个完整通用版安装包**（`app-debug-universal.apk`，全 ABI + 视觉模型直装）。
+- **6 册全覆盖 + 130 张教材级矢量概念图**：涵盖必修一至必修三、选择性必修一至选择性必修三，共 **111 个核心考点**（**130 张 KP SVG 图解**，v7.0.2 参考 `PhysDraw` / `stem-illustration-skill` / `ComponentLibrary` / `patatrac` / `janosh/diagrams` 规范全面修正受力分析、左手定则、开普勒焦点、玻尔能级间距、偶极子等势面、棱镜色散、布朗运动、单缝衍射不确定关系等图解，并通过严格 XML 与物理回归单测校验）、关联公式（**47 条**）、核心实验（**16 个**）与速查手册（**6 类**）。
 - **1,174 道题库全部考点全覆盖**：
   - **69 道高考真题**：原卷配图离线嵌入，支持直接在原图上画受力/轨迹草稿与模型动画演示；
   - **46 道原创矢量仿真题**：全内联自适应 SVG 图示，跟随浅色/深色主题自动切换配色；
@@ -107,7 +108,13 @@ node apkbuild/verify-all.js
 node apkbuild/audit-svg.js
 ```
 
-### 3. 重建 Android APK
+### 3. 重建原生 Android 完整安装包（默认仅生成 1 个通用 APK）
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-native-android.ps1
+```
+脚本会自动执行 `verify-core.js`、`sync-to-android.js`、镜像至纯 ASCII 目录 `C:\apkbuild_phys\native_app`、运行全部 `:app:testDebugUnitTest` 单元测试，并仅输出 `dist/app-debug-universal.apk`（含全 ABI 与 `feature_vision` 离线视觉模型，可直接真机安装）。
+
+### 4. 旧版单文件壳构建（保留兼容）
 > 若工作目录路径含中文字符，AGP / `aapt2` 可能出现路径解析异常，可参考 `apkbuild/build.sh` 同步至纯 ASCII 目录（如 `/c/apkbuild_phys`）后编译：
 
 ```bash

@@ -1,0 +1,20 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+
+This dynamic feature module (`:feature_vision`) bundles the following open-source computer vision models and character dictionary, each distributed under the Apache License, Version 2.0:
+
+1. DocAligner (`quad_detect.onnx` / lcnet100_h_e_bifpn_256_fp32.onnx)
+   - Upstream: https://github.com/DocsaidLab/DocAligner
+   - License: Apache-2.0 (Copyright DocsaidLab)
+
+2. RapidOCR / PaddleOCR PP-OCRv4 (`ocr_det.onnx` / ch_PP-OCRv4_det_mobile.onnx,
+   `ocr_rec.onnx` / ch_PP-OCRv4_rec_mobile.onnx, `ppocr_keys.txt` / ppocr_keys_v1.txt)
+   - Upstream: https://github.com/RapidAI/RapidOCR
+   - Upstream: https://github.com/PaddlePaddle/PaddleOCR
+   - License: Apache-2.0 (Copyright RapidAI / PaddlePaddle Authors)
+
+Runtime dependencies in `:feature_vision`:
+- OpenCV Android SDK 4.10.0 (Apache-2.0)
+- Microsoft ONNX Runtime Android 1.21.0 (MIT License)
+
+A copy of the Apache License, Version 2.0 may be obtained at:
+https://www.apache.org/licenses/LICENSE-2.0

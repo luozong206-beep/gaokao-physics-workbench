@@ -1,0 +1,23 @@
+{
+  "extractedAt": "2026-12-26T08:00:00.000Z",
+  "sourceFile": "物理工作台（手机单文件版）.html",
+  "counts": {
+    "books": 6,
+    "knowledgePoints": 111,
+    "formulas": 47,
+    "experiments": 16,
+    "handbooks": 6,
+    "questionsTotal": 1174,
+    "questionsByBucket": {
+      "real": 69,
+      "sim": 46,
+      "elite": 1059
+    },
+    "extractedFigFiles": 54,
+    "katexWoff2Fonts": 20,
+    "flaws": 10,
+    "prereqNodes": 111,
+    "misconceptionItems": 27,
+    "hintItems": 6
+  }
+}
