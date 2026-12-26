@@ -1,12 +1,12 @@
-# Exclude generated single-file & PWA bundles from GitHub Linguist stats (keeps GitHub Pages alive)
-物理工作台（手机单文件版）.html linguist-generated=true
-pwa/** linguist-generated=true
+# Exclude generated single-file & PWA HTML bundles from GitHub Linguist stats (pure-ASCII globs avoid Unicode matching quirks)
+*.html linguist-generated=true linguist-detectable=false
+pwa/** linguist-generated=true linguist-vendored=true
 
 # Exclude legacy v6.0.1 WebView shell archive (superseded by native Kotlin android-app/)
 apkbuild/** linguist-vendored=true
 
 # Exclude auto-synced asset copies mirrored from shared-core/ into Android assets
-android-app/app/src/main/assets/** linguist-generated=true
+android-app/app/src/main/assets/** linguist-generated=true linguist-vendored=true
 
 # Exclude third-party vendored KaTeX library
 shared-core/assets/katex/** linguist-vendored=true
