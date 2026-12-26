@@ -1,5 +1,11 @@
 # 物理工作台 · 高考物理全离线原生复习系统（v7.0.2）
 
+[![Release](https://img.shields.io/github/v/release/luozong206-beep/gaokao-physics-workbench?label=Release&color=2563EB)](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/latest)
+[![Platform](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/tag/v7.0.2)
+[![Tech](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](#目录结构)
+[![Offline](https://img.shields.io/badge/100%25-%E5%85%A8%E7%A6%BB%E7%BA%BF%E9%9B%B6%E5%B9%BF%E5%91%8A-0F766E)](#核心特性v702)
+[![License](https://img.shields.io/github/license/luozong206-beep/gaokao-physics-workbench?color=475569)](LICENSE)
+
 面向高中物理一轮至三轮冲刺的**零后端全离线复习工作台**。自 **v7.0.0** 起全面重构为 **原生 Android 应用（Kotlin + Jetpack Compose + Room + OpenCV + ONNX Runtime）**，内置人教版 6 册完整知识树、**130 张教材级 SVG 物理概念图**、**1,174 道高考真题/仿真/名校模拟题库**、**KaTeX v0.16.11 全离线竖式公式排版引擎**、**端侧离线拍题识图流水线** 与 **27 项交互物理实验室**。
 
 📦 **直接下载完整安装包（推荐，Android 7.0+）**：[前往 Releases v7.0.2 下载页面](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/tag/v7.0.2) ｜ [直接下载 `app-debug-universal.apk`（125.15 MB）](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/download/v7.0.2/app-debug-universal.apk)  
@@ -139,3 +145,9 @@ node shared-core/scripts/sync-to-android.js
 - 端侧文档矫正与 OCR：[OpenCV](https://opencv.org/)、[ONNX Runtime](https://onnxruntime.ai/)、[PaddleOCR (PP-OCRv4)](https://github.com/PaddlePaddle/PaddleOCR)
 - 物理概念 SVG 绘图规范参考：[PhysDraw](https://github.com/syed-nazmus-sakib/PhysDraw)、[stem-illustration-skill](https://github.com/liangdabiao/stem-illustration-skill)、[ComponentLibrary](https://github.com/amv213/ComponentLibrary)、[patatrac](https://github.com/ZaninDavide/patatrac)、[janosh/diagrams](https://github.com/janosh/diagrams)
 - 本项目题库、解析与交互实验模型仅用于高中物理学习与教学研习交流。
+
+---
+
+## 开源协议
+
+本项目源代码基于 [MIT License](LICENSE) 开源，欢迎学习、交流与贡献改进；题库、真题配图与解析内容仅用于高中物理学习与教学研习交流，第三方依赖组件遵循其各自开源协议。
