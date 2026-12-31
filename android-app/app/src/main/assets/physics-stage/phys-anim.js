@@ -16,7 +16,7 @@
   S017:{type:"projectile",v0:5,h:1.2,onSlope:true},
   S022:{type:"incline",ang:30,h:1.8},
   S004:{type:"belt",v:2,L:3,mu:0.2},
-  S009:{type:"collision",m1:1,v1:4,m2:1,v2:0,elastic:false},
+  S009:{type:"collision",m1:1,v1:4,m2:3,v2:0,elastic:false},
   S037:{type:"collision",m1:2,v1:6,m2:4,v2:0,elastic:true},
   S003:{type:"circle",mode:"bridge",v:10,m:1000,R:50},
   S018:{type:"circle",mode:"vertical",v:2,R:0.4},
@@ -26,7 +26,7 @@
   S034:{type:"wave",lam:4,T:0.2},
   S031:{type:"rod",L:0.5,v:2,B:0.4,R:0.5},
   S045:{type:"rod",L:0.5,v:2,B:0.4,R:0.5},
-  S044:{type:"efield",U1:500,U2:40,d:0.02,L:0.12,m:9.1e-31,q:1.6e-19},
+  S044:{type:"efield",U1:500,U2:100,d:0.02,L:0.05,m:9.1e-31,q:1.6e-19},
   S024:{type:"efield",U1:0,U2:40,d:0.02,L:0.12,m:9.1e-31,q:1.6e-19,neg:true},
   S014:{type:"lift",m:50,a:2},
   S021:{type:"car",P:60000,f:2000,m:2000},
@@ -153,26 +153,27 @@
   dur:function(c){var rad=c.ang*Math.PI/180,a=10*Math.sin(rad),L=c.h/Math.sin(rad);return Math.sqrt(2*L/a)*1.35;},
   draw:function(c){
    var rad=c.ang*Math.PI/180,co=Math.cos(rad),si=Math.sin(rad);
-   var x0=40,y0=188,len=210,x1=x0+len*co,y1=y0-len*si;
+   var x0=64,y0=188,len=204,x1=x0+len*co,y1=y0-len*si;
    var h='';
-   h+='<polygon points="'+x0+','+y0+' '+(x1+34)+','+y0+' '+x1.toFixed(1)+','+y1.toFixed(1)+'" fill="var(--card)" stroke="var(--muted)" stroke-width="1.4"/>';
-   h+='<text x="'+(x1+6).toFixed(0)+'" y="'+(y0-6)+'" class="kl" fill="var(--muted)">'+c.ang+'°</text>';
-   h+='<text x="16" y="118" class="kl" fill="var(--muted)">h='+c.h+' m</text>';
-   h+='<g data-k="blk"><rect x="-13" y="-9" width="26" height="18" rx="3" fill="var(--primary)"/></g>';
+   h+='<polygon points="'+x0+','+y0+' '+x1.toFixed(1)+','+y0+' '+x0+','+y1.toFixed(1)+'" fill="var(--card)" stroke="var(--muted)" stroke-width="1.4"/>';
+   h+='<text x="'+(x1-44).toFixed(0)+'" y="'+(y0-6)+'" class="kl" fill="var(--muted)">'+c.ang+'°</text>';
+   h+='<text x="14" y="138" class="kl" fill="var(--muted)">h='+c.h+' m</text>';
+   h+='<g data-k="blk"><rect x="-13" y="-18" width="26" height="18" rx="3" fill="var(--primary)"/></g>';
    h+='<line data-k="v" stroke="#15803d" stroke-width="2.2" marker-end="url(#ar-o)"/>';
    h+='<line data-k="g" stroke="#c02643" stroke-width="2" marker-end="url(#ar-r)"/>';
-   h+='<text x="180" y="34" class="kl" fill="var(--muted)" text-anchor="middle">光滑斜面，由静止下滑</text>';
+   h+='<text x="180" y="34" class="kl" fill="var(--muted)" text-anchor="middle">光滑斜面，由顶端静止下滑</text>';
    return h;
   },
   step:function(t,c){var rad=c.ang*Math.PI/180,a=10*Math.sin(rad),L=c.h/Math.sin(rad),tp=t/1.35;var s=Math.min(0.5*a*tp*tp,L);return {t:tp,s:s,v:a*tp,a:a,L:L};},
   pose:function(s,c,set){
    var rad=c.ang*Math.PI/180,co=Math.cos(rad),si=Math.sin(rad);
-   var x0=40,y0=188,len=210,u=s.s/s.L;
-   var bx=x0+len*u*co,by=y0-len*u*si-11;
-   set("blk",{transform:"translate("+bx.toFixed(1)+","+by.toFixed(1)+") rotate("+(-c.ang)+")"});
+   var x0=64,y0=188,len=204,yTop=y0-len*si,u=0.08+0.84*(s.s/s.L);
+   var sx=x0+len*u*co,sy=yTop+len*u*si;
+   var cx=sx+9*si,cy=sy-9*co;
+   set("blk",{transform:"translate("+sx.toFixed(1)+","+sy.toFixed(1)+") rotate("+c.ang+")"});
    var k=10,v=Math.min(s.v*k,70);
-   set("v",{x1:bx,y1:by,x2:bx+v*co,y2:by+v*si});
-   set("g",{x1:bx,y1:by,x2:bx,y2:by+42});
+   set("v",{x1:cx,y1:cy,x2:cx+v*co,y2:cy+v*si});
+   set("g",{x1:cx,y1:cy,x2:cx,y2:cy+40});
   },
   read:function(s,c){return [["时间",s.t.toFixed(2)+" s"],["沿斜面位移",s.s.toFixed(2)+" m"],["速度",s.v.toFixed(2)+" m/s"],["加速度",s.a.toFixed(1)+" m/s²"]];}
  };
@@ -287,7 +288,7 @@
   pose:function(s,c,set){
    var nx=(s.cx-s.x)/s.R, ny=(s.cy-s.y)/s.R;
    var tx=Math.cos(s.ang), ty=Math.sin(s.ang);
-   if(s.mode==="bridge") set("car",{transform:"translate("+s.x.toFixed(1)+","+(s.y-14).toFixed(1)+") rotate("+(-s.ang*180/Math.PI).toFixed(1)+")"});
+   if(s.mode==="bridge") set("car",{transform:"translate("+(s.x-nx*8).toFixed(1)+","+(s.y-ny*8).toFixed(1)+") rotate("+(s.ang*180/Math.PI).toFixed(1)+")"});
    else set("car",{cx:s.x,cy:s.y});
    var L=34;
    set("v",{x1:s.x,y1:s.y,x2:s.x+tx*L,y2:s.y+ty*L});
@@ -307,11 +308,12 @@
   dur:function(c){return c.T*2;},
   draw:function(c){
    var h='';
-   h+='<line x1="30" y1="118" x2="200" y2="118" stroke="var(--muted)" stroke-width="2"/>';
-   for(var i=0;i<7;i++){h+='<path d="M'+(44+i*18)+' 106 q9 12 0 24" fill="none" stroke="var(--primary)" stroke-width="2"/>';}
+   h+='<line x1="30" y1="74" x2="30" y2="122" stroke="var(--fg)" stroke-width="2.4"/>';
+   h+='<line x1="26" y1="118" x2="210" y2="118" stroke="var(--muted)" stroke-width="2"/>';
+   h+='<path data-k="spr" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linejoin="round"/>';
    h+='<rect data-k="blk" x="0" y="0" width="34" height="30" rx="3" fill="var(--primary)"/>';
    h+='<line x1="30" y1="150" x2="230" y2="150" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>';
-   h+='<text x="96" y="166" class="kl" fill="var(--muted)">O</text>';
+   h+='<text x="118" y="166" class="kl" fill="var(--muted)">O</text>';
    h+='<line data-k="v" stroke="#15803d" stroke-width="2" marker-end="url(#ar-o)"/>';
    h+='<line x1="238" y1="120" x2="338" y2="120" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>';
    h+='<line x1="238" y1="54" x2="238" y2="150" stroke="var(--muted)" stroke-width="1"/>';
@@ -326,7 +328,14 @@
    return {t:t,x:x,v:v,a:a,w:w};
   },
   pose:function(s,c,set){
-   var X=104+s.x/c.A*52;
+   var X=122+s.x/c.A*46;
+   var xEnd=X-17, span=Math.max(12,xEnd-38), sd="M30 103 L34 103";
+   for(var si=0;si<10;si++){
+    var sx=34+span*(si+0.5)/10, sy=103+(si%2===0?-8:8);
+    sd+=" L"+sx.toFixed(1)+" "+sy;
+   }
+   sd+=" L"+(xEnd-4).toFixed(1)+" 103 L"+xEnd.toFixed(1)+" 103";
+   set("spr",{d:sd});
    set("blk",{x:X-17,y:88});
    var k=70;
    set("v",{x1:X,y1:78,x2:X+s.v*k,y2:78,opacity:Math.abs(s.v)>0.02?1:0});
@@ -564,9 +573,9 @@
     set("A",{transform:"translate("+bx.toFixed(1)+","+by.toFixed(1)+") rotate("+(-c.ang)+")"});
     var px=x0+len*Math.cos(rad)+16,py=y0-len*Math.sin(rad)-4;
     var byy=py+22+u*82;
-    set("B",{transform:"translate("+(px+16).toFixed(1)+","+byy.toFixed(1)+")"});
-    set("r1",{x1:bx,y1:by,x2:px-10,y2:py+2});
-    set("r2",{x1:px+12,y1:py,x2:px+16,y2:byy-14});
+    set("B",{transform:"translate("+(px+12).toFixed(1)+","+byy.toFixed(1)+")"});
+    set("r1",{x1:bx,y1:by,x2:px-12*Math.sin(rad),y2:py-12*Math.cos(rad)});
+    set("r2",{x1:px+12,y1:py,x2:px+12,y2:byy-14});
    }else{
     var ax=44+u*210;
     set("A",{transform:"translate("+ax.toFixed(1)+",142)"});
@@ -693,19 +702,28 @@
    var si=Math.sin(i);
    var C=Math.asin(1/c.n);
    var total=!!c.out&&si*c.n>=1;
-   var r=total?0:Math.asin(Math.min(1,si/c.n));
+   var r=total?0:Math.asin(Math.min(1,c.out?(si*c.n):(si/c.n)));
    return {t:t,i:i*180/Math.PI,r:r*180/Math.PI,C:C*180/Math.PI,total:total,iR:i,rR:r};
   },
   pose:function(s,c,set){
-   var L=86;
-   var sx=180-L*Math.sin(s.iR),sy=130-L*Math.cos(s.iR);
-   var ex=180+L*Math.sin(s.rR),ey=130+L*Math.cos(s.rR);
-   set("in",{x1:sx,y1:sy,x2:180-8*Math.sin(s.iR),y2:130-8*Math.cos(s.iR)});
-   if(s.total){set("ref",{opacity:0,x1:180,y1:130,x2:180,y2:130});}
-   else{set("ref",{opacity:1,x1:180+8*Math.sin(s.rR),y1:130+8*Math.cos(s.rR),x2:ex,y2:ey});}
-   set("refl",{x1:180+6*Math.sin(s.iR),y1:130-6*Math.cos(s.iR),x2:180+L*Math.sin(s.iR),y2:130-L*Math.cos(s.iR),opacity:s.total?1:0.5});
+   var L=82;
+   if(c.out){
+    var sx2=180-L*Math.sin(s.iR),sy2=130+L*Math.cos(s.iR);
+    var ex2=180+L*Math.sin(s.rR),ey2=130-L*Math.cos(s.rR);
+    set("in",{x1:sx2,y1:sy2,x2:180-8*Math.sin(s.iR),y2:130+8*Math.cos(s.iR)});
+    if(s.total){set("ref",{opacity:0,x1:180,y1:130,x2:180,y2:130});}
+    else{set("ref",{opacity:1,x1:180+8*Math.sin(s.rR),y1:130-8*Math.cos(s.rR),x2:ex2,y2:ey2});}
+    set("refl",{x1:180+6*Math.sin(s.iR),y1:130+6*Math.cos(s.iR),x2:180+L*Math.sin(s.iR),y2:130+L*Math.cos(s.iR),opacity:s.total?1:0.55});
+   }else{
+    var sx=180-L*Math.sin(s.iR),sy=130-L*Math.cos(s.iR);
+    var ex=180+L*Math.sin(s.rR),ey=130+L*Math.cos(s.rR);
+    set("in",{x1:sx,y1:sy,x2:180-8*Math.sin(s.iR),y2:130-8*Math.cos(s.iR)});
+    if(s.total){set("ref",{opacity:0,x1:180,y1:130,x2:180,y2:130});}
+    else{set("ref",{opacity:1,x1:180+8*Math.sin(s.rR),y1:130+8*Math.cos(s.rR),x2:ex,y2:ey});}
+    set("refl",{x1:180+6*Math.sin(s.iR),y1:130-6*Math.cos(s.iR),x2:180+L*Math.sin(s.iR),y2:130-L*Math.cos(s.iR),opacity:s.total?1:0.5});
+   }
    var el=document.querySelector("[data-k='ang']");
-   if(el) el.textContent="i = "+s.i.toFixed(0)+"°　r = "+(s.total?"—":s.r.toFixed(0)+"°");
+   if(el) el.textContent="i = "+s.i.toFixed(0)+"°　r = "+(s.total?"全反射":s.r.toFixed(0)+"°");
   },
   read:function(s,c){return [["入射角 i",s.i.toFixed(0)+"°"],["折射角 r",s.total?"—":s.r.toFixed(0)+"°"],["临界角 C",s.C.toFixed(1)+"°"],["状态",s.total?"全反射":"折射+反射"]];}
  };
@@ -881,14 +899,14 @@
   dur:function(c){return 2.4;},
   draw:function(c){
    var h='';
-   var ys=[168,124,90,64];
+   var ys=[172,94,66,50];
    for(var i=0;i<4;i++){
     h+='<line x1="60" y1="'+ys[i]+'" x2="230" y2="'+ys[i]+'" stroke="var(--primary)" stroke-width="2"/>';
     h+='<text x="238" y="'+(ys[i]+4)+'" class="kl" fill="var(--primary)">n='+(i+1)+'</text>';
    }
-   h+='<text x="60" y="188" class="kl" fill="var(--muted)">−13.6 eV</text>';
-   h+='<text x="160" y="120" class="kl" fill="var(--muted)">−3.40 eV</text>';
-   h+='<text x="160" y="86" class="kl" fill="var(--muted)">−1.51 eV</text>';
+   h+='<text x="60" y="190" class="kl" fill="var(--muted)">−13.6 eV</text>';
+   h+='<text x="160" y="90" class="kl" fill="var(--muted)">−3.40 eV</text>';
+   h+='<text x="160" y="62" class="kl" fill="var(--muted)">−1.51 eV</text>';
    h+='<circle data-k="e" r="5.5" fill="var(--err)"/>';
    h+='<line data-k="jump" stroke="var(--err)" stroke-width="1.8" stroke-dasharray="4 3"/>';
    h+='<path data-k="ph" fill="none" stroke="var(--accent)" stroke-width="2"/>';
@@ -898,18 +916,18 @@
   },
   step:function(t,c){
    var u=Math.min(t/1.2,1);
-   var y=90+(124-90)*u;
+   var y=66+(94-66)*u;
    return {t:t,y:y,u:u,E:1.89,nu:4.57e14,lam:656};
   },
   pose:function(s,c,set){
    set("e",{cx:120,cy:s.y});
-   set("jump",{x1:120,y1:90,x2:120,y2:Math.max(s.y,92)});
+   set("jump",{x1:120,y1:66,x2:120,y2:Math.max(s.y,68)});
    var ph="";
    if(s.u>=1){
     var p=((s.t-1.2)%1.2)/1.2;
     var x0=150+p*90;
     for(var i=0;i<4;i++){
-     ph+=(i?" L":"M")+(x0+i*14)+" 107 q7 -9 14 0";
+     ph+=(i?" L":"M")+(x0+i*14)+" 80 q7 -9 14 0";
     }
    }
    set("ph",{d:ph||"M0 0"});

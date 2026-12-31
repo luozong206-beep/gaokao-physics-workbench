@@ -39,8 +39,15 @@ check("Formulas=47 & Experiments=16 & Handbooks=6", formulas.length === 47 && ex
 check("Questions=1174 with unique IDs", questions.length === 1174 && new Set(questions.map((q) => q.id)).size === 1174);
 check("Zero inline base64 fig left in questions.json", questions.every((q) => !q.fig || !String(q.fig).startsWith("data:image/")));
 const figsWithAsset = questions.filter((q) => q.figAsset);
+const figsWithSvg = questions.filter((q) => typeof q.figSvg === "string" && q.figSvg.includes("<svg"));
 const figFilesOnDisk = fs.readdirSync(path.join(DB, "figs")).filter((f) => fs.statSync(path.join(DB, "figs", f)).size > 100);
-check("All referenced fig binaries exist on disk (>=49 linked, 54 stored)", figsWithAsset.length >= 49 && figFilesOnDisk.length >= 54 && figsWithAsset.every((q) => fs.existsSync(path.join(DB, q.figAsset)) && fs.statSync(path.join(DB, q.figAsset)).size > 100), `linked=${figsWithAsset.length}, disk=${figFilesOnDisk.length}`);
+check("All referenced fig binaries exist on disk (>=36 linked, >=54 stored) & total figured >=105",
+  figsWithAsset.length >= 36 &&
+  figsWithSvg.length >= 69 &&
+  (figsWithAsset.length + figsWithSvg.length) >= 105 &&
+  figFilesOnDisk.length >= 54 &&
+  figsWithAsset.every((q) => fs.existsSync(path.join(DB, q.figAsset)) && fs.statSync(path.join(DB, q.figAsset)).size > 100),
+  `asset=${figsWithAsset.length}, svg=${figsWithSvg.length}, disk=${figFilesOnDisk.length}`);
 check("Prereq=111 & Flaws=10 & Misconceptions & Hints loaded", Object.keys(prereq).length === 111 && flaws.length === 10 && Object.keys(misconceptions).length >= 20 && Object.keys(hints).length >= 5);
 
 console.log("\n=== 2. Verify KaTeX Fonts & CSS ===");
@@ -205,6 +212,67 @@ check("Physics regression guards pass (Bohr/Dipole/Prism/Brownian/Shield/Uncerta
   byId("X1U4SX2K2").includes("<polygon") &&
   byId("B3U1SX3K2").includes("E内 = 0") &&
   !byId("B1U3S1K2", "diagram").includes("f_max")
+);
+
+console.log("\n=== 5. Verify All 69 Question Bank SVGs & Data Integrity ===");
+const qSvgList = questions.filter((q) => typeof q.figSvg === "string" && q.figSvg.includes("<svg"));
+check("Question bank has >=69 vector figSvg items & zero dual figAsset+figSvg",
+  qSvgList.length >= 69 && questions.every((q) => !(q.figAsset && q.figSvg)),
+  `figSvg=${qSvgList.length}`
+);
+const qBadVb = qSvgList.filter((q) => !/viewBox="0 0 360 \d+"/.test(q.figSvg));
+check("All question SVGs have valid viewBox=0 0 360 H", qBadVb.length === 0, qBadVb.map((x) => x.id).join(","));
+const qBadLatex = qSvgList.filter((q) => /\\(text|mathrm|frac|sqrt|cdot|times|vec|alpha|beta|theta|omega|Delta|Sigma|Omega|mu|lambda|pi|phi)|\\[,;!]/.test(q.figSvg));
+check("Zero raw LaTeX leaks in question SVGs", qBadLatex.length === 0, qBadLatex.map((x) => x.id).join(","));
+const qBadSub = qSvgList.filter((q) => /\b(v_A|v_B|v_0|f_max|I_g|R_g|R_L|E_k|E_p)\b/.test(q.figSvg));
+check("Zero raw underscore subscripts in question SVGs", qBadSub.length === 0, qBadSub.map((x) => x.id).join(","));
+const qAllIds = new Set(allLocalIds);
+let qDupId = 0, qMissRef = 0, qBothMarker = 0;
+for (const q of qSvgList) {
+  const defs = [...q.figSvg.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  const defSet = new Set(defs);
+  const refs = [...q.figSvg.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]);
+  if (refs.some((r) => !defSet.has(r))) qMissRef++;
+  for (const d of defs) {
+    if (qAllIds.has(d)) qDupId++;
+    qAllIds.add(d);
+  }
+  const ms = [...q.figSvg.matchAll(/marker-start="url\(#([^)]+)\)"/g)].map((m) => m[1]);
+  const me = new Set([...q.figSvg.matchAll(/marker-end="url\(#([^)]+)\)"/g)].map((m) => m[1]));
+  if (ms.some((id) => me.has(id))) qBothMarker++;
+}
+check("Zero missing refs, zero global ID collisions (books+questions), zero marker-start/end reuse",
+  qMissRef === 0 && qDupId === 0 && qBothMarker === 0,
+  `miss=${qMissRef}, dup=${qDupId}, both=${qBothMarker}`
+);
+const qById = (id) => questions.find((q) => q.id === id) || {};
+const s028Svg = qById("S028").figSvg || "";
+const s028IArrow = s028Svg.match(/<line x1="176" y1="([\d.]+)" x2="176" y2="([\d.]+)" stroke="var\(--accent\)"/);
+const s028FArrow = s028Svg.match(/<line x1="([\d.]+)" y1="94" x2="([\d.]+)" y2="94" stroke="var\(--ok\)"/);
+const s020Orbit = (qById("S020").figSvg || "").match(/cy="([\d.]+)" r="(5\d)"/);
+const s035Svg = qById("S035").figSvg || "";
+const s035AirY = Number((s035Svg.match(/<text[^>]*y="([\d.]+)"[^>]*>空气/) || [])[1]);
+const s035GlassY = Number((s035Svg.match(/<text[^>]*y="([\d.]+)"[^>]*>玻璃/) || [])[1]);
+check("Question bank physics & data regression guards pass (S028/S020/S035/S037/R101/R102/R106/R004)",
+  Boolean(s028IArrow && Number(s028IArrow[2]) > Number(s028IArrow[1])) &&
+  Boolean(s028FArrow && Number(s028FArrow[2]) > Number(s028FArrow[1])) &&
+  Boolean(s020Orbit && Number(s020Orbit[1]) + Number(s020Orbit[2]) < 175) &&
+  (Number.isFinite(s035AirY) && Number.isFinite(s035GlassY) && s035AirY < s035GlassY) &&
+  !(qById("S037").figSvg || "").includes("仍沿原方向") &&
+  String(qById("R101").ans || "").includes("U/(I₂−I₁)") &&
+  String(qById("R102").stem || "").includes("6.0") &&
+  String(qById("R106").ans || "").includes("(1+\\lambda)h") &&
+  !String(qById("R004").exp || "").includes("\\Delta t} t 知")
+);
+const quarantinedSet = new Set(["M0181","M0243","M0311","M0332","M0402","M0425","M0512","M0567","M0604","M0688","M0721","M0790","M0834","M0915","M1008"]);
+const missingFigPlayable = questions.filter((q) =>
+  !quarantinedSet.has(q.id) &&
+  (q.needsFig || /如图|如图所示|图中/.test(q.stem || "")) &&
+  !q.figAsset && !(typeof q.figSvg === "string" && q.figSvg.includes("<svg"))
+);
+check("Zero playable questions mention figure while missing both figAsset & figSvg",
+  missingFigPlayable.length === 0,
+  missingFigPlayable.map((x) => x.id).join(",")
 );
 
 console.log("\n----------------------------------------");

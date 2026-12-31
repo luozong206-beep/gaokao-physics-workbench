@@ -14,8 +14,8 @@ android {
         applicationId = "com.qingcheng.physics.workbench"
         minSdk = 24
         targetSdk = 34
-        versionCode = 52
-        versionName = "7.0.2"
+        versionCode = 53
+        versionName = "7.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {

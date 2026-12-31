@@ -10,7 +10,7 @@
     #formula-root { padding: 1px 0; overflow-wrap: break-word; word-break: break-word; }
     #formula-root p { margin: 0 0 6px; }
     #formula-root p:last-child { margin-bottom: 0; }
-    #formula-root svg { width: 100%; max-width: 100%; height: auto; display: block; margin: 4px auto; overflow: visible; }
+    #formula-root svg { width: 100%; max-width: 100%; height: auto; display: block; margin: 4px auto; overflow: hidden; }
     .md-table-wrap { width: 100%; overflow-x: auto; margin: 8px 0; border: 1px solid var(--border); border-radius: 10px; }
     .md-table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .md-table-wrap th, .md-table-wrap td { padding: 7px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); text-align: left; }
@@ -66,6 +66,7 @@
         root.innerHTML = html;
         requestAnimationFrame(notifyHeight);
         setTimeout(notifyHeight, 80);
+        setTimeout(notifyHeight, 220);
       };
     })();
   </script>

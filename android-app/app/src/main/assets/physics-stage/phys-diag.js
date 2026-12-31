@@ -52,17 +52,18 @@
    if(mdl==="incline"){
     var xB=245, yB=134, base=165, h=Math.min(92,Math.round(base*Math.tan(rad)));
     var xT=xB-base, yT=yB-h;
-    var mx=(xT+xB)/2, my=(yT+yB)/2, deg=-ang;
+    var mx=(xT+xB)/2, my=(yT+yB)/2, deg=ang;
+    var cx=mx+12*Math.sin(rad), cy=my-12*Math.cos(rad);
     label="斜面力学 · θ="+ang+"° · m="+mStr;
     body='<polygon points="'+xT+','+yB+' '+xB+','+yB+' '+xT+','+yT+'" fill="rgba(59,130,246,.12)" stroke="#3b82f6" stroke-width="2"/>'
-     +'<path d="M '+(xB-38)+' '+yB+' A 38 38 0 0 0 '+(xB-38*Math.cos(rad)).toFixed(1)+' '+(yB-38*Math.sin(rad)).toFixed(1)+'" fill="none" stroke="#64748b" stroke-width="1.4"/>'
-     +'<text x="'+(xB-58)+'" y="'+(yB-8)+'" font-size="11" fill="#475569" font-weight="700">'+ang+'°</text>'
+     +'<path d="M '+(xB-38)+' '+yB+' A 38 38 0 0 1 '+(xB-38*Math.cos(rad)).toFixed(1)+' '+(yB-38*Math.sin(rad)).toFixed(1)+'" fill="none" stroke="#64748b" stroke-width="1.4"/>'
+     +'<text x="'+(xB-62)+'" y="'+(yB-7)+'" font-size="11" fill="#475569" font-weight="700">'+ang+'°</text>'
      +'<g transform="translate('+mx.toFixed(1)+','+my.toFixed(1)+') rotate('+deg+')">'
      +'<rect x="-18" y="-24" width="36" height="24" rx="3" fill="#f97316" fill-opacity=".85" stroke="#c2410c" stroke-width="1.6"/>'
      +'<text x="0" y="-8" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">'+esc(mStr)+'</text>'
      +'</g>'
-     +arrow(mx,my-12,mx,my+32,"#ef4444","mg",mx+5,my+28)
-     +arrow(mx,my-12,mx+36*Math.sin(rad),my-12-36*Math.cos(rad),"#10b981","N");
+     +arrow(cx,cy,cx,cy+38,"#ef4444","mg",cx+5,cy+34)
+     +arrow(cx,cy,cx+34*Math.sin(rad),cy-34*Math.cos(rad),"#10b981","N");
    }else if(mdl==="belt"){
     label="传送带动力学 · v="+vStr;
     body='<rect x="48" y="88" width="204" height="26" rx="13" fill="rgba(100,116,139,.15)" stroke="#64748b" stroke-width="2"/>'
@@ -86,12 +87,12 @@
      +'<path d="M 105 34 Q 185 36 248 128" fill="none" stroke="#f97316" stroke-dasharray="4 3" stroke-width="2"/>'
      +'<line x1="25" y1="134" x2="275" y2="134" stroke="#64748b" stroke-width="1.6"/>';
    }else if(mdl==="astro"){
-    label="万有引力 · 环绕与变轨";
-    body='<ellipse cx="145" cy="84" rx="102" ry="50" fill="none" stroke="#3b82f6" stroke-dasharray="5 3" stroke-width="1.6"/>'
-     +'<circle cx="108" cy="84" r="34" fill="none" stroke="#10b981" stroke-width="1.6"/>'
-     +'<circle cx="108" cy="84" r="14" fill="#f59e0b"/><text x="108" y="88" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">M</text>'
-     +'<circle cx="247" cy="84" r="6" fill="#3b82f6"/><text x="256" y="82" font-size="10" font-weight="700" fill="#3b82f6">m</text>'
-     +arrow(247,84,247,48,"#ef4444","v",253,52);
+    label="万有引力 · 开普勒焦点与变轨";
+    body='<ellipse cx="156" cy="84" rx="94" ry="54" fill="none" stroke="#3b82f6" stroke-dasharray="5 3" stroke-width="1.6"/>'
+     +'<circle cx="79" cy="84" r="17" fill="none" stroke="#10b981" stroke-width="1.5"/>'
+     +'<circle cx="79" cy="84" r="10" fill="#f59e0b"/><text x="79" y="88" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">M</text>'
+     +'<circle cx="250" cy="84" r="6" fill="#3b82f6"/><text x="259" y="82" font-size="10" font-weight="700" fill="#3b82f6">m</text>'
+     +arrow(250,84,250,48,"#ef4444","v",256,52);
    }else if(mdl==="bfield"){
     label="有界磁场偏转 · B="+bStr;
     body='<rect x="92" y="24" width="128" height="114" fill="rgba(59,130,246,.08)" stroke="#3b82f6" stroke-dasharray="4 3" stroke-width="1.6"/>'
@@ -113,7 +114,7 @@
     body='<rect x="118" y="34" width="64" height="92" fill="none" stroke="#64748b" stroke-width="5"/><rect x="130" y="46" width="40" height="68" fill="none" stroke="#64748b" stroke-width="2"/>'
      +'<path d="M 85 52 Q 112 52 112 60 Q 112 68 85 68 Q 112 68 112 76 Q 112 84 85 84 Q 112 84 112 92 Q 112 100 85 100" fill="none" stroke="#ef4444" stroke-width="2"/>'
      +'<path d="M 215 56 Q 188 56 188 64 Q 188 72 215 72 Q 188 72 188 80 Q 188 88 215 88" fill="none" stroke="#3b82f6" stroke-width="2"/>'
-     +'<text x="52" y="80" font-size="11" font-weight="700" fill="#ef4444">U₁,n₁</text><text x="224" y="80" font-size="11" font-weight="700" fill="#3b82f6">n₂,R_L</text>';
+     +'<text x="50" y="80" font-size="11" font-weight="700" fill="#ef4444">U₁, n₁</text><text x="224" y="80" font-size="11" font-weight="700" fill="#3b82f6">n₂, R</text>';
    }else if(mdl==="efield_cap"){
     label="平行板电容器 / 电场分析";
     body='<line x1="65" y1="42" x2="235" y2="42" stroke="#ef4444" stroke-width="4"/><line x1="65" y1="114" x2="235" y2="114" stroke="#3b82f6" stroke-width="4"/>'
@@ -139,22 +140,24 @@
     label="碰撞守恒与弹簧储能模型";
     body='<line x1="30" y1="118" x2="270" y2="118" stroke="#64748b" stroke-width="2"/>'
      +'<rect x="52" y="88" width="34" height="30" rx="3" fill="#ef4444"/><text x="69" y="107" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">m₁</text>'
-     +arrow(90,102,130,102,"#ef4444","v₀",106,96)
-     +'<path d="M 142 103 L 148 93 L 154 113 L 160 93 L 166 113 L 172 93 L 178 103" fill="none" stroke="#3b82f6" stroke-width="2"/>'
+     +arrow(88,102,126,102,"#ef4444","v₀",102,95)
+     +'<path d="M 136 103 L 142 103 L 147 93 L 154 113 L 161 93 L 168 113 L 174 93 L 180 103" fill="none" stroke="#3b82f6" stroke-width="2"/>'
      +'<rect x="180" y="88" width="38" height="30" rx="3" fill="#3b82f6"/><text x="199" y="107" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">m₂</text>';
    }else if(mdl==="wave_opt"){
     label="波动传播 / 光学折射模型";
     body='<line x1="25" y1="84" x2="275" y2="84" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1.2"/>'
      +'<path d="M 35 84 Q 65 34 95 84 T 155 84 T 215 84 T 275 84" fill="none" stroke="#3b82f6" stroke-width="2.4"/>'
-     +'<line x1="95" y1="84" x2="155" y2="84" stroke="#ef4444" stroke-width="1.5"/>'
-     +'<text x="150" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#ef4444">λ · T · v=λf</text>';
+     +'<line x1="95" y1="50" x2="215" y2="50" stroke="#ef4444" stroke-width="1.6"/>'
+     +'<line x1="95" y1="45" x2="95" y2="84" stroke="#94a3b8" stroke-dasharray="3 2" stroke-width="1.1"/>'
+     +'<line x1="215" y1="45" x2="215" y2="84" stroke="#94a3b8" stroke-dasharray="3 2" stroke-width="1.1"/>'
+     +'<text x="155" y="43" text-anchor="middle" font-size="11" font-weight="700" fill="#ef4444">λ (完整波长) · v=λ/T</text>';
    }else if(mdl==="atom"){
-    label="能级跃迁与光电效应 hν";
-    body='<line x1="55" y1="122" x2="215" y2="122" stroke="#475569" stroke-width="2"/><text x="225" y="126" font-size="10.5" fill="#475569">n=1</text>'
-     +'<line x1="55" y1="82" x2="215" y2="82" stroke="#475569" stroke-width="1.6"/><text x="225" y="86" font-size="10.5" fill="#475569">n=2</text>'
-     +'<line x1="55" y1="54" x2="215" y2="54" stroke="#475569" stroke-width="1.6"/><text x="225" y="58" font-size="10.5" fill="#475569">n=3</text>'
-     +'<line x1="55" y1="34" x2="215" y2="34" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1.4"/><text x="225" y="38" font-size="10.5" fill="#94a3b8">E=0</text>'
-     +arrow(135,54,135,120,"#f97316","hν = Eₘ−Eₙ",142,102);
+    label="玻尔能级跃迁与光电效应 hν";
+    body='<line x1="55" y1="128" x2="215" y2="128" stroke="#475569" stroke-width="2"/><text x="225" y="132" font-size="10.5" fill="#475569">n=1</text>'
+     +'<line x1="55" y1="68" x2="215" y2="68" stroke="#475569" stroke-width="1.6"/><text x="225" y="72" font-size="10.5" fill="#475569">n=2</text>'
+     +'<line x1="55" y1="46" x2="215" y2="46" stroke="#475569" stroke-width="1.6"/><text x="225" y="50" font-size="10.5" fill="#475569">n=3</text>'
+     +'<line x1="55" y1="30" x2="215" y2="30" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1.4"/><text x="225" y="34" font-size="10.5" fill="#94a3b8">E=0</text>'
+     +arrow(135,46,135,126,"#f97316","hν = Eₘ−Eₙ",142,96);
    }else{
     label="运动学矢量过程示意图";
     body='<line x1="40" y1="118" x2="255" y2="118" stroke="#64748b" stroke-width="2"/><line x1="40" y1="118" x2="40" y2="32" stroke="#64748b" stroke-width="2"/>'

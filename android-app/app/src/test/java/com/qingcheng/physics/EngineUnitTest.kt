@@ -888,4 +888,145 @@ class EngineUnitTest {
         assertFalse(svgOf("X3U1S1K1").contains("活塞"))
         assertTrue(svgOf("B3U1SX3K2").contains("E内 = 0"))
     }
+
+    @Test
+    fun allQuestionBankFiguresAndPreflightAreValidAndPhysicsAccurate() {
+        val dbDir = listOf(
+            File("src/main/assets/db"),
+            File("app/src/main/assets/db")
+        ).firstOrNull { it.exists() } ?: error("assets/db not found")
+
+        val json = Json { ignoreUnknownKeys = true; isLenient = true }
+        val books = json.parseToJsonElement(File(dbDir, "books.json").readText(Charsets.UTF_8)).jsonArray
+        val questionsArr = json.parseToJsonElement(File(dbDir, "questions.json").readText(Charsets.UTF_8)).jsonArray
+
+        val dbf = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = false
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }
+        val idDeclRe = Regex("""\bid="([^"]+)"""")
+        val urlRe = Regex("""url\(#([^)]+)\)""")
+        val markerStartRe = Regex("""marker-start="url\(#([^)]+)\)"""")
+        val markerEndRe = Regex("""marker-end="url\(#([^)]+)\)"""")
+        val latexRe = Regex("""\\(text|mathrm|frac|sqrt|cdot|times|vec|alpha|beta|theta|omega|Delta|Sigma|Omega|mu|lambda|pi|phi)|\\[,;!]""")
+        val rawSubRe = Regex("""\b(v_A|v_B|v_0|f_max|I_g|R_g|R_L|E_k|E_p)\b""")
+
+        val globalIds = mutableSetOf<String>()
+        for (b in books) {
+            for (u in b.jsonObject["u"]!!.jsonArray) {
+                for (s in u.jsonObject["s"]!!.jsonArray) {
+                    for (k in s.jsonObject["k"]!!.jsonArray) {
+                        val ko = k.jsonObject
+                        val diag = ko["diagram"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
+                        if (diag != null && diag.contains("<svg")) {
+                            idDeclRe.findAll(diag).forEach { globalIds += it.groupValues[1] }
+                        }
+                        ko["pf"]?.jsonObject?.values?.forEach { arr ->
+                            arr.jsonArray.forEach { el ->
+                                val str = el.jsonPrimitive.content
+                                if (str.contains("<svg")) idDeclRe.findAll(str).forEach { globalIds += it.groupValues[1] }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        var figSvgCount = 0
+        var figAssetCount = 0
+        val entities = mutableListOf<QuestionEntity>()
+        val svgById = mutableMapOf<String, String>()
+        val ansById = mutableMapOf<String, String>()
+        val stemById = mutableMapOf<String, String>()
+
+        for (el in questionsArr) {
+            val o = el.jsonObject
+            val id = o["id"]!!.jsonPrimitive.content
+            val stem = o["stem"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
+            val ans = o["ans"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
+            val figAsset = o["figAsset"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }?.takeIf { it.isNotBlank() }
+            val figSvg = o["figSvg"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }?.takeIf { it.isNotBlank() }
+            val needsFig = o["needsFig"]?.let { runCatching { it.jsonPrimitive.content.toBoolean() }.getOrNull() } ?: false
+            val type = o["type"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
+            val optsJson = o["opts"]?.toString() ?: "[]"
+            val subsJson = o["subs"]?.toString() ?: "[]"
+            val autoAnsJson = o["autoAns"]?.toString() ?: "[]"
+
+            assertFalse("Question $id must not carry both figAsset and figSvg", figAsset != null && figSvg != null)
+            if (figAsset != null) {
+                figAssetCount++
+                val bin = File(dbDir, figAsset)
+                assertTrue("Missing figAsset file for $id: $figAsset", bin.exists() && bin.length() > 100)
+            }
+            if (figSvg != null) {
+                figSvgCount++
+                svgById[id] = figSvg
+                dbf.newDocumentBuilder().parse(InputSource(StringReader(figSvg)))
+                assertTrue("Invalid viewBox in $id", Regex("""viewBox="0 0 360 \d+"""").containsMatchIn(figSvg))
+                assertFalse("Raw LaTeX leak in $id", latexRe.containsMatchIn(figSvg))
+                assertFalse("Raw underscore subscript in $id", rawSubRe.containsMatchIn(figSvg))
+
+                val localIds = idDeclRe.findAll(figSvg).map { it.groupValues[1] }.toList()
+                val localSet = localIds.toSet()
+                assertEquals("Duplicate local id in $id", localIds.size, localSet.size)
+                for (m in urlRe.findAll(figSvg)) {
+                    assertTrue("Unresolved url(#${m.groupValues[1]}) in $id", localSet.contains(m.groupValues[1]))
+                }
+                for (gid in localIds) {
+                    assertTrue("Cross-DB global SVG id collision '$gid' in $id", globalIds.add(gid))
+                }
+                val startIds = markerStartRe.findAll(figSvg).map { it.groupValues[1] }.toSet()
+                val endIds = markerEndRe.findAll(figSvg).map { it.groupValues[1] }.toSet()
+                assertTrue("Marker reused on both start & end in $id", startIds.intersect(endIds).isEmpty())
+            }
+            ansById[id] = ans
+            stemById[id] = stem
+
+            entities += QuestionEntity(
+                id = id,
+                type = type,
+                kpsCsv = "",
+                difficulty = 3,
+                source = "",
+                sourceBucket = o["sourceBucket"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty(),
+                isReal = false,
+                isMock = false,
+                needsFig = needsFig,
+                stem = stem,
+                optsJson = optsJson,
+                answer = ans,
+                explanation = "",
+                figAsset = figAsset,
+                figSvg = figSvg,
+                subsJson = subsJson,
+                autoAnsJson = autoAnsJson,
+                searchText = ""
+            )
+        }
+
+        assertTrue("Expected >= 69 figSvg items, got $figSvgCount", figSvgCount >= 69)
+        assertTrue("Expected >= 36 figAsset items, got $figAssetCount", figAssetCount >= 36)
+        assertTrue("Expected >= 105 figured questions, got ${figSvgCount + figAssetCount}", figSvgCount + figAssetCount >= 105)
+
+        // Zero playable questions may fail PDF preflight for missing figure
+        val playable = entities.filter { !QuestionQualityGuard.isQuarantined(it.id) }
+        val preflight = ExamPdfExporter.preflightStructure(playable)
+        val figIssues = preflight.issues.filter { it.reason.contains("配图") }
+        assertTrue("Missing-figure PDF preflight issues: $figIssues", figIssues.isEmpty())
+
+        // Physics & data regression guards
+        val s028 = svgById.getValue("S028")
+        val iArrow = Regex("""<line x1="176" y1="([\d.]+)" x2="176" y2="([\d.]+)" stroke="var\(--accent\)"""").find(s028)
+        assertNotNull("S028 must draw current vector I", iArrow)
+        assertTrue("S028 Left-Hand Rule: B(x) + F(right) requires I downward", iArrow!!.groupValues[2].toDouble() > iArrow.groupValues[1].toDouble())
+
+        val s035 = svgById.getValue("S035")
+        val airY = Regex("""<text[^>]*y="([\d.]+)"[^>]*>空气""").find(s035)!!.groupValues[1].toDouble()
+        val glassY = Regex("""<text[^>]*y="([\d.]+)"[^>]*>玻璃""").find(s035)!!.groupValues[1].toDouble()
+        assertTrue("S035 must place air above glass (airY=$airY, glassY=$glassY)", airY < glassY)
+        assertFalse("S037 must not spoil rebound direction", svgById.getValue("S037").contains("仍沿原方向"))
+        assertTrue("R101 answer must include part (4)", ansById.getValue("R101").contains("U/(I₂−I₁)"))
+        assertTrue("R102 stem must specify coin mass", stemById.getValue("R102").contains("6.0"))
+        assertTrue("R106 answer must have (1+\\lambda)h numerator", ansById.getValue("R106").contains("(1+\\lambda)h"))
+    }
 }

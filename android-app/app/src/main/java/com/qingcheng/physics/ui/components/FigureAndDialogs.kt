@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -147,7 +145,7 @@ fun QuestionFigureBox(
                     .clip(RoundedCornerShape(14.dp))
                     .clickable { showZoomDialog = true },
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White,
+                color = if (p.isDark) Color(0xFFF5F4F0) else Color.White,
                 border = BorderStroke(0.8.dp, p.hairlineBorder)
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
@@ -163,7 +161,7 @@ fun QuestionFigureBox(
                     Text(
                         text = "点击图片放大查看全图",
                         style = MaterialTheme.typography.labelSmall,
-                        color = p.inkMuted,
+                        color = Color(0xFF526071),
                         modifier = Modifier
                             .align(Alignment.End)
                             .padding(top = 4.dp)
@@ -174,7 +172,10 @@ fun QuestionFigureBox(
 
         if (!figSvg.isNullOrBlank()) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { showZoomDialog = true },
                 shape = RoundedCornerShape(14.dp),
                 color = if (p.isDark) p.surfaceSubtle else Color.White,
                 border = BorderStroke(0.8.dp, p.hairlineBorder)
@@ -184,14 +185,14 @@ fun QuestionFigureBox(
                         MathFormulaView(text = figSvg, mode = "svg")
                     }
                     Text(
-                        text = "点击查看大图",
+                        text = "点击放大矢量图",
                         style = MaterialTheme.typography.labelSmall,
                         color = p.penBlue,
                         modifier = Modifier
                             .align(Alignment.End)
+                            .padding(top = 2.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(p.penBlueSoft)
-                            .clickable { showZoomDialog = true }
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -261,6 +262,8 @@ fun QuestionFigureBox(
                         )
                     }
                 } else if (!figSvg.isNullOrBlank()) {
+                    var scale by remember { mutableFloatStateOf(1f) }
+                    var offset by remember { mutableStateOf(Offset.Zero) }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -269,15 +272,58 @@ fun QuestionFigureBox(
                         shape = RoundedCornerShape(16.dp),
                         color = if (p.isDark) p.surface else Color.White
                     ) {
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(12.dp)
+                                .clip(RoundedCornerShape(16.dp))
                         ) {
-                            key(figSvg) {
-                                MathFormulaView(text = figSvg, mode = "svg")
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp)
+                                    .graphicsLayer(
+                                        scaleX = scale,
+                                        scaleY = scale,
+                                        translationX = offset.x,
+                                        translationY = offset.y
+                                    )
+                            ) {
+                                key(figSvg) {
+                                    MathFormulaView(text = figSvg, mode = "svg")
+                                }
+                                Text(
+                                    text = "双指缩放 · 双击复位",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.inkMuted,
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .padding(top = 6.dp)
+                                )
                             }
+                            // Transparent gesture overlay prevents WebView from swallowing pinch/pan/double-tap.
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(
+                                            onDoubleTap = {
+                                                scale = 1f
+                                                offset = Offset.Zero
+                                            }
+                                        )
+                                    }
+                                    .pointerInput(Unit) {
+                                        detectTransformGestures { _, pan, zoom, _ ->
+                                            val nextScale = (scale * zoom).coerceIn(1f, 4f)
+                                            offset = if (nextScale <= 1.01f) {
+                                                Offset.Zero
+                                            } else {
+                                                offset + pan
+                                            }
+                                            scale = nextScale
+                                        }
+                                    }
+                            )
                         }
                     }
                 }

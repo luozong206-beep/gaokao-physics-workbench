@@ -432,20 +432,30 @@ object ExamPdfExporter {
 }
 
 /**
- * Lightweight, synchronous pure-Android vector SVG renderer supporting the exact subset
- * emitted across all 54 DB `figSvg` diagrams (svg, g, line, rect, circle, polyline, polygon, path, text, defs/marker).
+ * Lightweight, synchronous pure-Android vector SVG renderer supporting the full subset
+ * emitted across all DB `figSvg` & KP diagrams (svg, g+transform, line+marker-start/end,
+ * rect, circle, ellipse, polyline, polygon, path+arcs, text/tspan, defs/marker).
  */
-private object SimpleSvgPdfRenderer {
+internal object SimpleSvgPdfRenderer {
 
     private val CSS_VAR_LIGHT = mapOf(
         "var(--primary)" to "#2F5AF6",
+        "var(--primary-soft)" to "#E0E7FF",
         "var(--accent)" to "#7048E8",
+        "var(--accent-soft)" to "#EDE9FE",
         "var(--muted)" to "#6B7280",
         "var(--err)" to "#DC2626",
+        "var(--err-soft)" to "#FEE2E2",
         "var(--ok)" to "#059669",
+        "var(--ok-soft)" to "#DCFCE7",
+        "var(--warn)" to "#D97706",
+        "var(--warn-soft)" to "#FEF3C7",
         "var(--fg)" to "#1F1A14",
         "var(--bg)" to "#FFFFFF",
-        "var(--surface)" to "#FFFFFF"
+        "var(--surface)" to "#F8FAFC",
+        "var(--card)" to "#FFFFFF",
+        "var(--card-alt)" to "#F1F5F9",
+        "var(--border)" to "#CBD5E1"
     )
 
     private fun parseViewBox(svgRaw: String): FloatArray {
@@ -515,13 +525,21 @@ private object SimpleSvgPdfRenderer {
         parser.setInput(StringReader(svgRaw.trim()))
 
         var inDefs = false
+        val gTransformStack = ArrayDeque<Boolean>()
         var textActive = false
         var textX = 0f
         var textY = 0f
         var textAnchor = "start"
         var textColor = Color.parseColor("#1F1A14")
         var textSize = 11.5f
+        var textTransform: String? = null
         val textBuf = StringBuilder()
+
+        fun applyAlpha(baseColor: Int, op: Float): Int {
+            val clamped = op.coerceIn(0f, 1f)
+            val a = (Color.alpha(baseColor) * clamped).toInt().coerceIn(0, 255)
+            return Color.argb(a, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+        }
 
         var ev = parser.eventType
         while (ev != XmlPullParser.END_DOCUMENT) {
@@ -531,125 +549,173 @@ private object SimpleSvgPdfRenderer {
                     if (tag == "defs" || tag == "marker") {
                         inDefs = true
                     } else if (!inDefs) {
-                        val style = parser.getAttributeValue(null, "style")
-                        val strokeRaw = parser.getAttributeValue(null, "stroke") ?: extractStyleColor(style, "stroke")
-                        val fillRaw = parser.getAttributeValue(null, "fill") ?: extractStyleColor(style, "fill")
-                        val sw = parser.getAttributeValue(null, "stroke-width")?.toFloatOrNull() ?: 1.5f
-                        val dashRaw = parser.getAttributeValue(null, "stroke-dasharray")
-                        val dash = dashRaw?.split(Regex("[\\s,]+"))?.mapNotNull { it.toFloatOrNull() }?.toFloatArray()
+                        if (tag == "g") {
+                            val pushed = applySvgTransform(canvas, parser.getAttributeValue(null, "transform"))
+                            gTransformStack.addLast(pushed)
+                        } else {
+                            val style = parser.getAttributeValue(null, "style")
+                            val strokeRaw = parser.getAttributeValue(null, "stroke") ?: extractStyleColor(style, "stroke")
+                            val fillRaw = parser.getAttributeValue(null, "fill") ?: extractStyleColor(style, "fill")
+                            val sw = parser.getAttributeValue(null, "stroke-width")?.toFloatOrNull() ?: 1.5f
+                            val elemOp = parser.getAttributeValue(null, "opacity")?.toFloatOrNull() ?: 1f
+                            val fillOp = (parser.getAttributeValue(null, "fill-opacity")?.toFloatOrNull() ?: 1f) * elemOp
+                            val strokeOp = (parser.getAttributeValue(null, "stroke-opacity")?.toFloatOrNull() ?: 1f) * elemOp
+                            val dashRaw = parser.getAttributeValue(null, "stroke-dasharray")
+                            val dash = dashRaw?.split(Regex("[\\s,]+"))?.mapNotNull { it.toFloatOrNull() }?.toFloatArray()
+                            val elemTr = parser.getAttributeValue(null, "transform")
 
-                        when (tag) {
-                            "line" -> {
-                                val x1 = parser.getAttributeValue(null, "x1")?.toFloatOrNull() ?: 0f
-                                val y1 = parser.getAttributeValue(null, "y1")?.toFloatOrNull() ?: 0f
-                                val x2 = parser.getAttributeValue(null, "x2")?.toFloatOrNull() ?: 0f
-                                val y2 = parser.getAttributeValue(null, "y2")?.toFloatOrNull() ?: 0f
-                                val c = resolveColor(strokeRaw, Color.DKGRAY)
-                                paint.reset(); paint.isAntiAlias = true
-                                paint.style = Paint.Style.STROKE
-                                paint.color = c
-                                paint.strokeWidth = sw
-                                paint.strokeCap = Paint.Cap.ROUND
-                                if (dash != null && dash.size >= 2) paint.pathEffect = DashPathEffect(dash, 0f)
-                                canvas.drawLine(x1, y1, x2, y2, paint)
-
-                                if (!parser.getAttributeValue(null, "marker-end").isNullOrBlank()) {
-                                    drawArrowHead(canvas, x1, y1, x2, y2, c, max(6f, sw * 3.4f))
-                                }
-                            }
-                            "rect" -> {
-                                val x = parser.getAttributeValue(null, "x")?.toFloatOrNull() ?: 0f
-                                val y = parser.getAttributeValue(null, "y")?.toFloatOrNull() ?: 0f
-                                val w = parser.getAttributeValue(null, "width")?.toFloatOrNull() ?: 0f
-                                val h = parser.getAttributeValue(null, "height")?.toFloatOrNull() ?: 0f
-                                val rx = parser.getAttributeValue(null, "rx")?.toFloatOrNull() ?: 0f
-                                val r = RectF(x, y, x + w, y + h)
-                                if (fillRaw != "none" && !fillRaw.isNullOrBlank()) {
-                                    paint.reset(); paint.isAntiAlias = true
-                                    paint.style = Paint.Style.FILL
-                                    paint.color = resolveColor(fillRaw, Color.LTGRAY)
-                                    canvas.drawRoundRect(r, rx, rx, paint)
-                                }
-                                if (strokeRaw != "none" && !strokeRaw.isNullOrBlank()) {
+                            when (tag) {
+                                "line" -> {
+                                    val saved = applySvgTransform(canvas, elemTr)
+                                    val x1 = parser.getAttributeValue(null, "x1")?.toFloatOrNull() ?: 0f
+                                    val y1 = parser.getAttributeValue(null, "y1")?.toFloatOrNull() ?: 0f
+                                    val x2 = parser.getAttributeValue(null, "x2")?.toFloatOrNull() ?: 0f
+                                    val y2 = parser.getAttributeValue(null, "y2")?.toFloatOrNull() ?: 0f
+                                    val c = applyAlpha(resolveColor(strokeRaw, Color.DKGRAY), strokeOp)
                                     paint.reset(); paint.isAntiAlias = true
                                     paint.style = Paint.Style.STROKE
-                                    paint.color = resolveColor(strokeRaw, Color.DKGRAY)
+                                    paint.color = c
                                     paint.strokeWidth = sw
-                                    canvas.drawRoundRect(r, rx, rx, paint)
-                                }
-                            }
-                            "circle" -> {
-                                val cx = parser.getAttributeValue(null, "cx")?.toFloatOrNull() ?: 0f
-                                val cy = parser.getAttributeValue(null, "cy")?.toFloatOrNull() ?: 0f
-                                val rad = parser.getAttributeValue(null, "r")?.toFloatOrNull() ?: 3f
-                                if (fillRaw != "none") {
-                                    paint.reset(); paint.isAntiAlias = true
-                                    paint.style = Paint.Style.FILL
-                                    paint.color = resolveColor(fillRaw, Color.parseColor("#2F5AF6"))
-                                    canvas.drawCircle(cx, cy, rad, paint)
-                                }
-                                if (strokeRaw != "none" && !strokeRaw.isNullOrBlank()) {
-                                    paint.reset(); paint.isAntiAlias = true
-                                    paint.style = Paint.Style.STROKE
-                                    paint.color = resolveColor(strokeRaw, Color.DKGRAY)
-                                    paint.strokeWidth = sw
-                                    canvas.drawCircle(cx, cy, rad, paint)
-                                }
-                            }
-                            "polyline", "polygon" -> {
-                                val ptsRaw = parser.getAttributeValue(null, "points").orEmpty()
-                                val nums = ptsRaw.trim().split(Regex("[\\s,]+")).mapNotNull { it.toFloatOrNull() }
-                                if (nums.size >= 4) {
-                                    val path = Path()
-                                    path.moveTo(nums[0], nums[1])
-                                    var i = 2
-                                    while (i + 1 < nums.size) {
-                                        path.lineTo(nums[i], nums[i + 1])
-                                        i += 2
+                                    paint.strokeCap = Paint.Cap.ROUND
+                                    if (dash != null && dash.size >= 2) paint.pathEffect = DashPathEffect(dash, 0f)
+                                    canvas.drawLine(x1, y1, x2, y2, paint)
+
+                                    if (!parser.getAttributeValue(null, "marker-end").isNullOrBlank()) {
+                                        drawArrowHead(canvas, x1, y1, x2, y2, c, max(5.6f, sw * 3.2f))
                                     }
-                                    if (tag == "polygon") path.close()
+                                    if (!parser.getAttributeValue(null, "marker-start").isNullOrBlank()) {
+                                        drawArrowHead(canvas, x2, y2, x1, y1, c, max(5.6f, sw * 3.2f))
+                                    }
+                                    if (saved) canvas.restore()
+                                }
+                                "rect" -> {
+                                    val saved = applySvgTransform(canvas, elemTr)
+                                    val x = parser.getAttributeValue(null, "x")?.toFloatOrNull() ?: 0f
+                                    val y = parser.getAttributeValue(null, "y")?.toFloatOrNull() ?: 0f
+                                    val w = parser.getAttributeValue(null, "width")?.toFloatOrNull() ?: 0f
+                                    val h = parser.getAttributeValue(null, "height")?.toFloatOrNull() ?: 0f
+                                    val rx = parser.getAttributeValue(null, "rx")?.toFloatOrNull() ?: 0f
+                                    val r = RectF(x, y, x + w, y + h)
                                     if (fillRaw != "none" && !fillRaw.isNullOrBlank()) {
                                         paint.reset(); paint.isAntiAlias = true
                                         paint.style = Paint.Style.FILL
-                                        paint.color = resolveColor(fillRaw, Color.LTGRAY)
+                                        paint.color = applyAlpha(resolveColor(fillRaw, Color.LTGRAY), fillOp)
+                                        canvas.drawRoundRect(r, rx, rx, paint)
+                                    }
+                                    if (strokeRaw != "none" && !strokeRaw.isNullOrBlank()) {
+                                        paint.reset(); paint.isAntiAlias = true
+                                        paint.style = Paint.Style.STROKE
+                                        paint.color = applyAlpha(resolveColor(strokeRaw, Color.DKGRAY), strokeOp)
+                                        paint.strokeWidth = sw
+                                        if (dash != null && dash.size >= 2) paint.pathEffect = DashPathEffect(dash, 0f)
+                                        canvas.drawRoundRect(r, rx, rx, paint)
+                                    }
+                                    if (saved) canvas.restore()
+                                }
+                                "circle" -> {
+                                    val saved = applySvgTransform(canvas, elemTr)
+                                    val cx = parser.getAttributeValue(null, "cx")?.toFloatOrNull() ?: 0f
+                                    val cy = parser.getAttributeValue(null, "cy")?.toFloatOrNull() ?: 0f
+                                    val rad = parser.getAttributeValue(null, "r")?.toFloatOrNull() ?: 3f
+                                    if (fillRaw != "none") {
+                                        paint.reset(); paint.isAntiAlias = true
+                                        paint.style = Paint.Style.FILL
+                                        paint.color = applyAlpha(resolveColor(fillRaw, Color.parseColor("#2F5AF6")), fillOp)
+                                        canvas.drawCircle(cx, cy, rad, paint)
+                                    }
+                                    if (strokeRaw != "none" && !strokeRaw.isNullOrBlank()) {
+                                        paint.reset(); paint.isAntiAlias = true
+                                        paint.style = Paint.Style.STROKE
+                                        paint.color = applyAlpha(resolveColor(strokeRaw, Color.DKGRAY), strokeOp)
+                                        paint.strokeWidth = sw
+                                        if (dash != null && dash.size >= 2) paint.pathEffect = DashPathEffect(dash, 0f)
+                                        canvas.drawCircle(cx, cy, rad, paint)
+                                    }
+                                    if (saved) canvas.restore()
+                                }
+                                "ellipse" -> {
+                                    val saved = applySvgTransform(canvas, elemTr)
+                                    val cx = parser.getAttributeValue(null, "cx")?.toFloatOrNull() ?: 0f
+                                    val cy = parser.getAttributeValue(null, "cy")?.toFloatOrNull() ?: 0f
+                                    val rx = parser.getAttributeValue(null, "rx")?.toFloatOrNull() ?: 0f
+                                    val ry = parser.getAttributeValue(null, "ry")?.toFloatOrNull() ?: 0f
+                                    val oval = RectF(cx - rx, cy - ry, cx + rx, cy + ry)
+                                    if (fillRaw != "none" && !fillRaw.isNullOrBlank()) {
+                                        paint.reset(); paint.isAntiAlias = true
+                                        paint.style = Paint.Style.FILL
+                                        paint.color = applyAlpha(resolveColor(fillRaw, Color.LTGRAY), fillOp)
+                                        canvas.drawOval(oval, paint)
+                                    }
+                                    if (strokeRaw != "none" && !strokeRaw.isNullOrBlank()) {
+                                        paint.reset(); paint.isAntiAlias = true
+                                        paint.style = Paint.Style.STROKE
+                                        paint.color = applyAlpha(resolveColor(strokeRaw, Color.DKGRAY), strokeOp)
+                                        paint.strokeWidth = sw
+                                        if (dash != null && dash.size >= 2) paint.pathEffect = DashPathEffect(dash, 0f)
+                                        canvas.drawOval(oval, paint)
+                                    }
+                                    if (saved) canvas.restore()
+                                }
+                                "polyline", "polygon" -> {
+                                    val saved = applySvgTransform(canvas, elemTr)
+                                    val ptsRaw = parser.getAttributeValue(null, "points").orEmpty()
+                                    val nums = ptsRaw.trim().split(Regex("[\\s,]+")).mapNotNull { it.toFloatOrNull() }
+                                    if (nums.size >= 4) {
+                                        val path = Path()
+                                        path.moveTo(nums[0], nums[1])
+                                        var i = 2
+                                        while (i + 1 < nums.size) {
+                                            path.lineTo(nums[i], nums[i + 1])
+                                            i += 2
+                                        }
+                                        if (tag == "polygon") path.close()
+                                        if (fillRaw != "none" && !fillRaw.isNullOrBlank()) {
+                                            paint.reset(); paint.isAntiAlias = true
+                                            paint.style = Paint.Style.FILL
+                                            paint.color = applyAlpha(resolveColor(fillRaw, Color.LTGRAY), fillOp)
+                                            canvas.drawPath(path, paint)
+                                        }
+                                        if (strokeRaw != "none" && !strokeRaw.isNullOrBlank()) {
+                                            paint.reset(); paint.isAntiAlias = true
+                                            paint.style = Paint.Style.STROKE
+                                            paint.color = applyAlpha(resolveColor(strokeRaw, Color.DKGRAY), strokeOp)
+                                            paint.strokeWidth = sw
+                                            if (dash != null && dash.size >= 2) paint.pathEffect = DashPathEffect(dash, 0f)
+                                            canvas.drawPath(path, paint)
+                                        }
+                                    }
+                                    if (saved) canvas.restore()
+                                }
+                                "path" -> {
+                                    val saved = applySvgTransform(canvas, elemTr)
+                                    val d = parser.getAttributeValue(null, "d").orEmpty()
+                                    val path = parseSvgPath(d)
+                                    if (fillRaw != "none" && !fillRaw.isNullOrBlank()) {
+                                        paint.reset(); paint.isAntiAlias = true
+                                        paint.style = Paint.Style.FILL
+                                        paint.color = applyAlpha(resolveColor(fillRaw, Color.LTGRAY), fillOp)
                                         canvas.drawPath(path, paint)
                                     }
                                     if (strokeRaw != "none" && !strokeRaw.isNullOrBlank()) {
                                         paint.reset(); paint.isAntiAlias = true
                                         paint.style = Paint.Style.STROKE
-                                        paint.color = resolveColor(strokeRaw, Color.DKGRAY)
+                                        paint.color = applyAlpha(resolveColor(strokeRaw, Color.parseColor("#2F5AF6")), strokeOp)
                                         paint.strokeWidth = sw
                                         if (dash != null && dash.size >= 2) paint.pathEffect = DashPathEffect(dash, 0f)
                                         canvas.drawPath(path, paint)
                                     }
+                                    if (saved) canvas.restore()
                                 }
-                            }
-                            "path" -> {
-                                val d = parser.getAttributeValue(null, "d").orEmpty()
-                                val path = parseSvgPath(d)
-                                if (fillRaw != "none" && !fillRaw.isNullOrBlank()) {
-                                    paint.reset(); paint.isAntiAlias = true
-                                    paint.style = Paint.Style.FILL
-                                    paint.color = resolveColor(fillRaw, Color.LTGRAY)
-                                    canvas.drawPath(path, paint)
+                                "text" -> {
+                                    textActive = true
+                                    textBuf.clear()
+                                    textX = parser.getAttributeValue(null, "x")?.toFloatOrNull() ?: 0f
+                                    textY = parser.getAttributeValue(null, "y")?.toFloatOrNull() ?: 0f
+                                    textAnchor = parser.getAttributeValue(null, "text-anchor") ?: "start"
+                                    textColor = applyAlpha(resolveColor(fillRaw, Color.parseColor("#1F1A14")), fillOp)
+                                    textSize = parser.getAttributeValue(null, "font-size")?.replace("px", "")?.toFloatOrNull() ?: 11.5f
+                                    textTransform = elemTr
                                 }
-                                if (strokeRaw != "none" && !strokeRaw.isNullOrBlank()) {
-                                    paint.reset(); paint.isAntiAlias = true
-                                    paint.style = Paint.Style.STROKE
-                                    paint.color = resolveColor(strokeRaw, Color.parseColor("#2F5AF6"))
-                                    paint.strokeWidth = sw
-                                    if (dash != null && dash.size >= 2) paint.pathEffect = DashPathEffect(dash, 0f)
-                                    canvas.drawPath(path, paint)
-                                }
-                            }
-                            "text" -> {
-                                textActive = true
-                                textBuf.clear()
-                                textX = parser.getAttributeValue(null, "x")?.toFloatOrNull() ?: 0f
-                                textY = parser.getAttributeValue(null, "y")?.toFloatOrNull() ?: 0f
-                                textAnchor = parser.getAttributeValue(null, "text-anchor") ?: "start"
-                                textColor = resolveColor(fillRaw, Color.parseColor("#1F1A14"))
-                                textSize = parser.getAttributeValue(null, "font-size")?.replace("px", "")?.toFloatOrNull() ?: 11.5f
                             }
                         }
                     }
@@ -661,10 +727,15 @@ private object SimpleSvgPdfRenderer {
                     val tag = parser.name
                     if (tag == "defs" || tag == "marker") {
                         inDefs = false
+                    } else if (!inDefs && tag == "g") {
+                        if (gTransformStack.isNotEmpty() && gTransformStack.removeLast()) {
+                            canvas.restore()
+                        }
                     } else if (tag == "text" && textActive) {
                         textActive = false
                         val txt = MathTextFormatter.formatPlain(textBuf.toString())
                         if (txt.isNotBlank()) {
+                            val saved = applySvgTransform(canvas, textTransform)
                             paint.reset(); paint.isAntiAlias = true
                             paint.color = textColor
                             paint.textSize = textSize
@@ -674,13 +745,43 @@ private object SimpleSvgPdfRenderer {
                                 else -> Paint.Align.LEFT
                             }
                             canvas.drawText(txt, textX, textY, paint)
+                            if (saved) canvas.restore()
                         }
+                        textTransform = null
                     }
                 }
             }
             ev = parser.next()
         }
+        while (gTransformStack.isNotEmpty()) {
+            if (gTransformStack.removeLast()) canvas.restore()
+        }
         canvas.restore()
+    }
+
+    private fun applySvgTransform(canvas: Canvas, transformRaw: String?): Boolean {
+        if (transformRaw.isNullOrBlank()) return false
+        val ops = Regex("(translate|rotate|scale)\\s*\\(([^)]*)\\)").findAll(transformRaw).toList()
+        if (ops.isEmpty()) return false
+        canvas.save()
+        for (op in ops) {
+            val kind = op.groupValues[1]
+            val nums = op.groupValues[2].trim().split(Regex("[\\s,]+")).mapNotNull { it.toFloatOrNull() }
+            if (nums.isEmpty()) continue
+            when (kind) {
+                "translate" -> canvas.translate(nums[0], nums.getOrElse(1) { 0f })
+                "rotate" -> {
+                    if (nums.size >= 3) canvas.rotate(nums[0], nums[1], nums[2])
+                    else canvas.rotate(nums[0])
+                }
+                "scale" -> {
+                    val sx = nums[0]
+                    val sy = nums.getOrElse(1) { sx }
+                    canvas.scale(sx, sy)
+                }
+            }
+        }
+        return true
     }
 
     private fun drawArrowHead(canvas: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, color: Int, size: Float) {
@@ -702,50 +803,170 @@ private object SimpleSvgPdfRenderer {
         canvas.drawPath(path, fill)
     }
 
-    private fun parseSvgPath(d: String): Path {
+    internal fun parseSvgPath(d: String): Path {
         val path = Path()
-        val tokens = Regex("[MmLlQqCcZzHhVv]|-?\\d*\\.?\\d+").findAll(d).map { it.value }.toList()
+        val tokens = Regex("[MmLlQqTtCcSsAaZzHhVv]|-?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?").findAll(d).map { it.value }.toList()
         var i = 0
         var cmd = ""
+        var prevCmd = ""
         var cx = 0f
         var cy = 0f
+        var lastCtrlX = 0f
+        var lastCtrlY = 0f
+        var startX = 0f
+        var startY = 0f
         while (i < tokens.size) {
             val t = tokens[i]
             if (t.length == 1 && t[0].isLetter()) {
                 cmd = t
                 i++
-                if (cmd == "Z" || cmd == "z") path.close()
+                if (cmd == "Z" || cmd == "z") {
+                    path.close()
+                    cx = startX
+                    cy = startY
+                    prevCmd = cmd
+                }
                 continue
             }
             fun nextF(): Float = tokens.getOrNull(i++)?.toFloatOrNull() ?: 0f
             when (cmd) {
-                "M" -> { cx = nextF(); cy = nextF(); path.moveTo(cx, cy); cmd = "L" }
-                "m" -> { cx += nextF(); cy += nextF(); path.moveTo(cx, cy); cmd = "l" }
-                "L" -> { cx = nextF(); cy = nextF(); path.lineTo(cx, cy) }
-                "l" -> { cx += nextF(); cy += nextF(); path.lineTo(cx, cy) }
-                "H" -> { cx = nextF(); path.lineTo(cx, cy) }
-                "h" -> { cx += nextF(); path.lineTo(cx, cy) }
-                "V" -> { cy = nextF(); path.lineTo(cx, cy) }
-                "v" -> { cy += nextF(); path.lineTo(cx, cy) }
+                "M" -> { cx = nextF(); cy = nextF(); startX = cx; startY = cy; path.moveTo(cx, cy); prevCmd = cmd; cmd = "L" }
+                "m" -> { cx += nextF(); cy += nextF(); startX = cx; startY = cy; path.moveTo(cx, cy); prevCmd = cmd; cmd = "l" }
+                "L" -> { cx = nextF(); cy = nextF(); path.lineTo(cx, cy); prevCmd = cmd }
+                "l" -> { cx += nextF(); cy += nextF(); path.lineTo(cx, cy); prevCmd = cmd }
+                "H" -> { cx = nextF(); path.lineTo(cx, cy); prevCmd = cmd }
+                "h" -> { cx += nextF(); path.lineTo(cx, cy); prevCmd = cmd }
+                "V" -> { cy = nextF(); path.lineTo(cx, cy); prevCmd = cmd }
+                "v" -> { cy += nextF(); path.lineTo(cx, cy); prevCmd = cmd }
                 "Q" -> {
                     val x1 = nextF(); val y1 = nextF(); val x2 = nextF(); val y2 = nextF()
-                    path.quadTo(x1, y1, x2, y2); cx = x2; cy = y2
+                    path.quadTo(x1, y1, x2, y2); lastCtrlX = x1; lastCtrlY = y1; cx = x2; cy = y2; prevCmd = cmd
                 }
                 "q" -> {
                     val x1 = cx + nextF(); val y1 = cy + nextF(); val x2 = cx + nextF(); val y2 = cy + nextF()
-                    path.quadTo(x1, y1, x2, y2); cx = x2; cy = y2
+                    path.quadTo(x1, y1, x2, y2); lastCtrlX = x1; lastCtrlY = y1; cx = x2; cy = y2; prevCmd = cmd
+                }
+                "T", "t" -> {
+                    val x1 = if (prevCmd in listOf("Q", "q", "T", "t")) 2f * cx - lastCtrlX else cx
+                    val y1 = if (prevCmd in listOf("Q", "q", "T", "t")) 2f * cy - lastCtrlY else cy
+                    val x2 = if (cmd == "t") cx + nextF() else nextF()
+                    val y2 = if (cmd == "t") cy + nextF() else nextF()
+                    path.quadTo(x1, y1, x2, y2); lastCtrlX = x1; lastCtrlY = y1; cx = x2; cy = y2; prevCmd = cmd
                 }
                 "C" -> {
                     val x1 = nextF(); val y1 = nextF(); val x2 = nextF(); val y2 = nextF(); val x3 = nextF(); val y3 = nextF()
-                    path.cubicTo(x1, y1, x2, y2, x3, y3); cx = x3; cy = y3
+                    path.cubicTo(x1, y1, x2, y2, x3, y3); lastCtrlX = x2; lastCtrlY = y2; cx = x3; cy = y3; prevCmd = cmd
                 }
                 "c" -> {
                     val x1 = cx + nextF(); val y1 = cy + nextF(); val x2 = cx + nextF(); val y2 = cy + nextF(); val x3 = cx + nextF(); val y3 = cy + nextF()
-                    path.cubicTo(x1, y1, x2, y2, x3, y3); cx = x3; cy = y3
+                    path.cubicTo(x1, y1, x2, y2, x3, y3); lastCtrlX = x2; lastCtrlY = y2; cx = x3; cy = y3; prevCmd = cmd
+                }
+                "S", "s" -> {
+                    val x1 = if (prevCmd in listOf("C", "c", "S", "s")) 2f * cx - lastCtrlX else cx
+                    val y1 = if (prevCmd in listOf("C", "c", "S", "s")) 2f * cy - lastCtrlY else cy
+                    val x2 = if (cmd == "s") cx + nextF() else nextF()
+                    val y2 = if (cmd == "s") cy + nextF() else nextF()
+                    val x3 = if (cmd == "s") cx + nextF() else nextF()
+                    val y3 = if (cmd == "s") cy + nextF() else nextF()
+                    path.cubicTo(x1, y1, x2, y2, x3, y3); lastCtrlX = x2; lastCtrlY = y2; cx = x3; cy = y3; prevCmd = cmd
+                }
+                "A", "a" -> {
+                    val rx = nextF(); val ry = nextF(); val rot = nextF()
+                    val largeArc = nextF() != 0f; val sweep = nextF() != 0f
+                    val nx = if (cmd == "a") cx + nextF() else nextF()
+                    val ny = if (cmd == "a") cy + nextF() else nextF()
+                    appendSvgArc(path, cx, cy, rx, ry, rot, largeArc, sweep, nx, ny)
+                    cx = nx; cy = ny; prevCmd = cmd
                 }
                 else -> i++
             }
         }
         return path
+    }
+
+    private fun appendSvgArc(
+        path: Path,
+        x1: Float,
+        y1: Float,
+        rxIn: Float,
+        ryIn: Float,
+        phiDeg: Float,
+        largeArc: Boolean,
+        sweep: Boolean,
+        x2: Float,
+        y2: Float
+    ) {
+        if ((x1 == x2 && y1 == y2) || rxIn == 0f || ryIn == 0f) {
+            path.lineTo(x2, y2)
+            return
+        }
+        var rx = kotlin.math.abs(rxIn.toDouble())
+        var ry = kotlin.math.abs(ryIn.toDouble())
+        val phi = Math.toRadians((phiDeg % 360f).toDouble())
+        val cosPhi = kotlin.math.cos(phi)
+        val sinPhi = kotlin.math.sin(phi)
+
+        val dx2 = (x1 - x2) / 2.0
+        val dy2 = (y1 - y2) / 2.0
+        val x1p = cosPhi * dx2 + sinPhi * dy2
+        val y1p = -sinPhi * dx2 + cosPhi * dy2
+
+        val rxSq = rx * rx
+        val rySq = ry * ry
+        val x1pSq = x1p * x1p
+        val y1pSq = y1p * y1p
+        val radiiCheck = x1pSq / rxSq + y1pSq / rySq
+        if (radiiCheck > 1.0) {
+            val s = kotlin.math.sqrt(radiiCheck)
+            rx *= s
+            ry *= s
+        }
+        val rx2 = rx * rx
+        val ry2 = ry * ry
+        val num = max(0.0, rx2 * ry2 - rx2 * y1pSq - ry2 * x1pSq)
+        val den = rx2 * y1pSq + ry2 * x1pSq
+        val coef = (if (largeArc == sweep) -1.0 else 1.0) * kotlin.math.sqrt(if (den > 0.0) num / den else 0.0)
+        val cxp = coef * (rx * y1p / ry)
+        val cyp = coef * (-ry * x1p / rx)
+
+        val cxCenter = cosPhi * cxp - sinPhi * cyp + (x1 + x2) / 2.0
+        val cyCenter = sinPhi * cxp + cosPhi * cyp + (y1 + y2) / 2.0
+
+        fun vecAngle(ux: Double, uy: Double, vx: Double, vy: Double): Double {
+            val dot = ux * vx + uy * vy
+            val len = kotlin.math.hypot(ux, uy) * kotlin.math.hypot(vx, vy)
+            val ang = kotlin.math.acos((if (len > 0.0) dot / len else 1.0).coerceIn(-1.0, 1.0))
+            return if (ux * vy - uy * vx < 0.0) -ang else ang
+        }
+
+        val theta1 = vecAngle(1.0, 0.0, (x1p - cxp) / rx, (y1p - cyp) / ry)
+        var dTheta = vecAngle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry)
+        if (!sweep && dTheta > 0.0) dTheta -= 2.0 * Math.PI
+        else if (sweep && dTheta < 0.0) dTheta += 2.0 * Math.PI
+
+        val segs = max(1, kotlin.math.ceil(kotlin.math.abs(dTheta) / (Math.PI / 2.0)).toInt())
+        val delta = dTheta / segs
+        val alpha = (4.0 / 3.0) * kotlin.math.tan(delta / 4.0)
+
+        var t = theta1
+        for (sIdx in 0 until segs) {
+            val tNext = t + delta
+            val cos1 = kotlin.math.cos(t); val sin1 = kotlin.math.sin(t)
+            val cos2 = kotlin.math.cos(tNext); val sin2 = kotlin.math.sin(tNext)
+
+            val ep1x = rx * (cos1 - alpha * sin1); val ep1y = ry * (sin1 + alpha * cos1)
+            val ep2x = rx * (cos2 + alpha * sin2); val ep2y = ry * (sin2 - alpha * cos2)
+            val epx = rx * cos2; val epy = ry * sin2
+
+            val c1x = (cxCenter + cosPhi * ep1x - sinPhi * ep1y).toFloat()
+            val c1y = (cyCenter + sinPhi * ep1x + cosPhi * ep1y).toFloat()
+            val c2x = (cxCenter + cosPhi * ep2x - sinPhi * ep2y).toFloat()
+            val c2y = (cyCenter + sinPhi * ep2x + cosPhi * ep2y).toFloat()
+            val ex = (cxCenter + cosPhi * epx - sinPhi * epy).toFloat()
+            val ey = (cyCenter + sinPhi * epx + cosPhi * epy).toFloat()
+
+            path.cubicTo(c1x, c1y, c2x, c2y, ex, ey)
+            t = tNext
+        }
     }
 }

@@ -1,14 +1,14 @@
-# 物理工作台 · 高考物理全离线原生复习系统（v7.0.2）
+# 物理工作台 · 高考物理全离线原生复习系统（v7.0.3）
 
 [![Release](https://img.shields.io/github/v/release/luozong206-beep/gaokao-physics-workbench?label=Release&color=2563EB)](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/latest)
-[![Platform](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/tag/v7.0.2)
+[![Platform](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/tag/v7.0.3)
 [![Tech](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](#目录结构)
-[![Offline](https://img.shields.io/badge/100%25-%E5%85%A8%E7%A6%BB%E7%BA%BF%E9%9B%B6%E5%B9%BF%E5%91%8A-0F766E)](#核心特性v702)
+[![Offline](https://img.shields.io/badge/100%25-%E5%85%A8%E7%A6%BB%E7%BA%BF%E9%9B%B6%E5%B9%BF%E5%91%8A-0F766E)](#核心特性v703)
 [![License](https://img.shields.io/github/license/luozong206-beep/gaokao-physics-workbench?color=475569)](LICENSE)
 
-面向高中物理一轮至三轮冲刺的**零后端全离线复习工作台**。自 **v7.0.0** 起全面重构为 **原生 Android 应用（Kotlin + Jetpack Compose + Room + OpenCV + ONNX Runtime）**，内置人教版 6 册完整知识树、**130 张教材级 SVG 物理概念图**、**1,174 道高考真题/仿真/名校模拟题库**、**KaTeX v0.16.11 全离线竖式公式排版引擎**、**端侧离线拍题识图流水线** 与 **27 项交互物理实验室**。
+面向高中物理一轮至三轮冲刺的**零后端全离线复习工作台**。自 **v7.0.0** 起全面重构为 **原生 Android 应用（Kotlin + Jetpack Compose + Room + OpenCV + ONNX Runtime）**，内置人教版 6 册完整知识树、**130 张教材级 SVG 物理概念图**、**1,174 道高考真题/仿真/名校模拟题库（69 张矢量题图 + 36 张精修原卷图，可练题 0 缺图）**、**KaTeX v0.16.11 全离线竖式公式排版引擎**、**端侧离线拍题识图流水线** 与 **27 项交互物理实验室**。
 
-📦 **直接下载完整安装包（推荐，Android 7.0+）**：[前往 Releases v7.0.2 下载页面](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/tag/v7.0.2) ｜ [直接下载 `app-debug-universal.apk`（125.15 MB）](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/download/v7.0.2/app-debug-universal.apk)  
+📦 **直接下载完整安装包（推荐，Android 7.0+）**：[前往 Releases v7.0.3 下载页面](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/tag/v7.0.3) ｜ [直接下载 `app-debug-universal.apk`（125.34 MB）](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/download/v7.0.3/app-debug-universal.apk)  
 🔗 **浏览器轻量体验（PWA 旧版网页体验入口）**：[https://luozong206-beep.github.io/gaokao-physics-workbench/pwa/](https://luozong206-beep.github.io/gaokao-physics-workbench/pwa/)
 
 > **下载说明**：自 v7.0.2 起默认**仅打包生成 1 个完整通用版安装包** `app-debug-universal.apk`（含全 ABI 原生库 + `feature_vision` 离线 OpenCV/ONNX 视觉模型 + Debug 签名，手机下载后可直接安装）。因超过 GitHub 代码目录单文件 100 MB 限制，安装包托管在 **Releases → Assets** 中，**不在右侧 Packages 栏**。
@@ -29,7 +29,7 @@
 
 ---
 
-## 核心特性（v7.0.2）
+## 核心特性（v7.0.3）
 
 ### 1. 原生 Android 架构与双主题极简设计
 - **分层原生工程（`android-app/`）**：基于 **Kotlin + Jetpack Compose + Material 3 + Room + DataStore + WorkManager + CameraX** 构建，数据层 / 领域引擎 / UI 彻底解耦，无网页打包壳卡顿。
@@ -46,7 +46,8 @@
 - **严格自动化护栏**：全部 130 张 SVG 通过 `DocumentBuilderFactory` 严格 XML 解析、209 个全局唯一且颜色匹配的 `<marker>` ID 校验（兼容 Android API 24 WebView，无 `context-stroke`），零裸 LaTeX 与原始下划线残留。
 
 ### 3. 1,174 道全离线题库与精准判分闭环
-- **全题型覆盖**：**69 道高考真题**（原卷配图离线嵌入、支持原图画草稿与动画演示）、**46 道原创矢量仿真题**、**1,059 道各省名校模拟题**。
+- **全题型覆盖**：**69 道高考真题**（19 道矢量重绘 + 36 张精修原卷图离线嵌入、支持原图画草稿与动画演示）、**46 道原创矢量仿真题**、**1,059 道各省名校模拟题**。
+- **v7.0.3 题库配图与交互深度精修**：逐图复核并重绘 **13 张残缺/模糊/缺失元件真题扫描图**、重写 **43 张原有题库 SVG** 并补齐 `M0352`/`M0502` 缺失图像（可练题 **0 缺图预检告警**），修正 `S028` 左手定则电流方向、`S029` 切向速度与洛伦兹力、`S035` 全反射介质上下顺序、动态物理演示引擎及 4 处题干/解析数据缺陷；原生端新增深色模式原卷纸垫高对比度与矢量图 **1x–4x 双指缩放/双击复位**，A4 PDF 导出升级支持椭圆、变换组、双向箭头、圆弧与贝塞尔曲线。
 - **519 小问高精度自动判分**：支持科学计数法（如 `5.4×10⁻²³`）、多单位换算、IEEE-754 边界容差与无量纲单位校验，杜绝错误单位与数量级误判。
 - **科学复习闭环**：
   - 统一整卷计时计分（`paperScorePct` 与已答正确率分离）及超时/手动交卷幂等保存；
@@ -73,7 +74,7 @@
 
 | 形态 | 获取方式 | 环境要求 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **Android 原生完整版（推荐）** | [Releases v7.0.2 下载 `app-debug-universal.apk`](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/download/v7.0.2/app-debug-universal.apk) | Android 7.0+（`minSdk 24` / `targetSdk 34`） | **唯一完整安装包（125.15 MB）**，含全 ABI + 离线 OpenCV/ONNX 视觉模型，下载直装 |
+| **Android 原生完整版（推荐）** | [Releases v7.0.3 下载 `app-debug-universal.apk`](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/download/v7.0.3/app-debug-universal.apk) | Android 7.0+（`minSdk 24` / `targetSdk 34`） | **唯一完整安装包（125.34 MB）**，含全 ABI + 离线 OpenCV/ONNX 视觉模型，下载直装 |
 | **PWA 网页在线预览版** | [在线打开 PWA](https://luozong206-beep.github.io/gaokao-physics-workbench/pwa/) | 现代手机/桌面浏览器 | 轻量浏览器体验版（旧版单文件核心，不含原生相机视觉模型与传感器实验室） |
 | **历史单文件 HTML 版** | 仓库根目录 `物理工作台（手机单文件版）.html` | 任意现代浏览器 | 历史 v6.0.1 全离线单文件归档版 |
 
@@ -93,7 +94,8 @@
 │   ├── physics-stage/                # formula-host.html、stage-theme.css、27 个实验 JS 模块
 │   └── scripts/
 │       ├── upgrade-kp-svgs.js        # v7.0.2 教材级 KP 物理 SVG 参数化生成与校验脚本
-│       ├── verify-core.js            # 31 项核心数据、字体、JS 编译与 SVG 回归校验
+│       ├── upgrade-question-figs.js  # v7.0.3 题库 69 张矢量图重绘、纠偏与数据修复脚本
+│       ├── verify-core.js            # 38 项核心数据、字体、JS 编译、KP 与题库 SVG 回归校验
 │       └── sync-to-android.js        # 自动同步 shared-core -> android-app/app/src/main/assets
 ├── android-app/                      # 原生 Android Gradle 工程（Kotlin + Jetpack Compose）
 │   ├── app/                          # 主应用（UI / Room / 判分与复习引擎 / PDF / Keystore）
@@ -116,10 +118,10 @@
 powershell -ExecutionPolicy Bypass -File .\scripts\build-native-android.ps1
 ```
 脚本将自动执行：
-1. `node shared-core/scripts/verify-core.js`（**31 / 31** 通过）；
+1. `node shared-core/scripts/verify-core.js`（**38 / 38** 通过）；
 2. `node shared-core/scripts/sync-to-android.js`（同步资源至 `android-app/app/src/main/assets`）；
 3. 镜像工程至纯 ASCII 构建目录 `C:\apkbuild_phys\native_app`（规避中文路径 `aapt2` 问题）；
-4. 执行 `:app:testDebugUnitTest`（**19 / 19** 通过，含 130 张 KP SVG 严格 XML 与物理回归断言）；
+4. 执行 `:app:testDebugUnitTest`（**20 / 20** 通过，含 130 张 KP SVG 与 69 张题库 SVG 严格 XML、跨文件 ID 互斥、PDF 0 缺图预检与物理回归断言）；
 5. 执行 `:app:packageDebugUniversalApk`，并自动清理其他多余拆包，确保 `dist/` **仅保留 1 个完整通用安装包**。
 
 ### 2. 单独重生成并校验 KP 物理概念图
@@ -133,6 +135,7 @@ node shared-core/scripts/sync-to-android.js
 
 ## 版本演进
 
+- **v7.0.3（Build 53）**：全量视觉复检并修复题库配图（13 张残缺/模糊真题扫描图矢量重绘、43 张原有题库 SVG 重写、补齐 `M0352`/`M0502` 缺失图实现可练题 0 缺图、修补 `R128.jpg` 与 14 张原卷图白边、修正 `S028` 左手定则等物理错误与 4 处数据缺陷）；升级 `phys-diag.js`/`phys-anim.js`/`formula-host.html` 动态演示引擎；优化原生深色模式原卷纸垫、矢量图 1x–4x 双指缩放手势拦截与 A4 PDF 矢量渲染引擎；自动化校验扩充至 `verify-core.js` **38 / 38** 与 JUnit **20 / 20**。
 - **v7.0.2（Build 52）**：参照 GitHub 开源物理绘图规范全面重绘修正 **109 / 130** 张 KP SVG 概念图，新增严格 XML + 物理几何 JUnit 回归测试；改为默认仅产出单个完整通用 APK 并发布至 Releases；全面刷新 README 与 6 张原生实机界面预览。
 - **v7.0.1（Build 51）**：修复嵌套 `\mathrm{}` LaTeX 泄漏、191 道小数小问截断、519 小问判分容差与无量纲校验、整卷统一计分、父子练习栈、到期错题锁提示迁移配对、拍照错题自动推荐/去重/艾宾浩斯调度、JSON v3 导入预览与 15 道隔离题修订。
 - **v7.0.0**：全面重构为原生 Android（Kotlin + Jetpack Compose + Room + OpenCV + ONNX Runtime），上线浅纸水墨 / 深墨观象双主题与离线拍题视觉流水线。
