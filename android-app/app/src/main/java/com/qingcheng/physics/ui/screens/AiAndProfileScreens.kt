@@ -245,7 +245,7 @@ fun AiTutorScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    if (isUser) "我的提问 / 讲题" else "AI 物理教研员",
+                                    if (isUser) "我的提问 / 讲题" else "AI 生成 · 仅供参考",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isUser) p.penBlue else p.penGreen
@@ -695,10 +695,22 @@ fun ProfileScreen(
                 }
             }
 
+            item {
+                PaperCard {
+                    Text("数据与权限说明", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "学习记录默认保存在本机，导出备份后请妥善保管文件。使用 AI 时，题目、输入的内容、相关对话或所选图片可能发送到你配置的服务商，请先检查并移除姓名、考号等个人信息。相机用于拍题，麦克风用于语音，通知权限用于提醒；不启用这些权限仍可使用离线基础学习。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.inkMuted
+                    )
+                }
+            }
+
             // Backup & Portability (Compatible with HTML/PWA backup JSON v2)
             item {
                 PaperCard {
-                    Text("全量学习记录备份 & 无损迁移", style = MaterialTheme.typography.titleMedium)
+                    Text("学习记录备份与迁移", style = MaterialTheme.typography.titleMedium)
                     val autoStr = if (state.settings.autoBackupAt > 0) fmt.format(Date(state.settings.autoBackupAt)) else "后台周期备份就绪"
                     Spacer(Modifier.height(4.dp))
                     Text("自动滚动备份：$autoStr", style = MaterialTheme.typography.bodySmall)
@@ -899,14 +911,34 @@ fun ProfileScreen(
 
             item {
                 PaperCard {
-                    Text("诊断日志 · 新手引导与开源许可", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("诊断日志 · 开源项目与许可", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
-                    Text("本地异常日志仅保存在本机沙盒，不自动上传；随时可重跑 3 步学习定位引导。", style = MaterialTheme.typography.bodySmall)
+                    Text("本地异常日志仅保存在本机沙盒，不自动上传；本项目为 MIT 开源、全离线零广告。", style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         HairlineChip("崩溃与诊断日志", selected = true) { showDiagnosticsDialog = true }
                         HairlineChip("重跑引导定位") { vm.resetOnboarding() }
                         HairlineChip("开源许可") { showNoticesDialog = true }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("如果觉得好用，欢迎前往开源仓库关注、反馈或分享给同学老师：", style = MaterialTheme.typography.labelSmall, color = p.inkMuted)
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HairlineChip("GitHub 仓库 / Star") {
+                            runCatching {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/luozong206-beep/gaokao-physics-workbench")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                        HairlineChip("在线双栏出卷器") {
+                            runCatching {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://luozong206-beep.github.io/gaokao-physics-workbench/paper-builder/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                        HairlineChip("检查更新 Releases") {
+                            runCatching {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/luozong206-beep/gaokao-physics-workbench/releases/latest")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
                     }
                 }
             }
@@ -935,9 +967,9 @@ fun ProfileScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        if (bkSum.checksumValid) "校验状态：格式校验通过" else "校验提示：校验和不匹配，请确认文件完整",
+                        when { !bkSum.checksumValid -> "校验失败：备份内容可能损坏，已禁止导入"; !bkSum.checksumVerified -> "旧版备份：无法可靠校验完整性，请核对内容"; else -> "校验状态：完整性检查通过" },
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (bkSum.checksumValid) p.penGreen else p.penAmber
+                        color = if (bkSum.checksumValid && bkSum.checksumVerified) p.penGreen else p.penAmber
                     )
                     Text("• 作答记录：${bkSum.attemptCount} 条", style = MaterialTheme.typography.bodySmall)
                     Text("• 错题复习：${bkSum.reviewCount} 条", style = MaterialTheme.typography.bodySmall)
@@ -952,7 +984,7 @@ fun ProfileScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = bkSum.checksumValid, onClick = {
                     val data = bkRaw
                     pendingBackupRaw = null
                     pendingBackupSummary = null
@@ -961,7 +993,7 @@ fun ProfileScreen(
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
+                    TextButton(enabled = bkSum.checksumValid, onClick = {
                         val data = bkRaw
                         pendingBackupRaw = null
                         pendingBackupSummary = null

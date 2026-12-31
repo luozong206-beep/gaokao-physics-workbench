@@ -10,3 +10,6 @@ android-app/app/src/main/assets/** linguist-generated=true linguist-vendored=tru
 
 # Exclude third-party vendored KaTeX library
 shared-core/assets/katex/** linguist-vendored=true
+
+# Exclude standalone web paper-builder UI assets from distorting primary Kotlin repo language
+paper-builder/** linguist-generated=true linguist-vendored=true

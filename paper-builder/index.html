@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>物理工作台 · 离线双栏 A4 出卷工具（PHYSQ1 二维码口令）</title>
+  <meta name="description" content="面向高中物理老师、教研组与家教的免费开源离线出卷工具：1159 道去隔离精选题库、一键双栏 A4 PDF 导出、独立教师答案页、KaTeX 竖式公式与 Android 互通 PHYSQ1 二维码口令。" />
+  <link rel="stylesheet" href="../shared-core/assets/katex/katex.min.css" />
+  <link rel="stylesheet" href="../shared-core/physics-stage/stage-theme.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="2" y="2" width="24" height="24" rx="7" fill="#2563eb"/>
+        <path d="M8 19 L14 8 L20 19 Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="14" cy="15.5" r="1.8" fill="#fff"/>
+      </svg>
+      <div>
+        <h1>物理工作台 · 离线 A4 出卷器</h1>
+        <p class="subtitle">双栏无损 PDF 打印 · PHYSQ1 二维码口令与 Android App 互通 · 零后端零广告</p>
+      </div>
+    </div>
+    <nav class="top-actions">
+      <button id="btnOpenImport" class="btn btn-ghost" type="button">导入口令</button>
+      <a class="btn btn-ghost" href="../pwa/">网页刷题版</a>
+      <a class="btn btn-ghost" href="https://github.com/luozong206-beep/gaokao-physics-workbench/releases/latest" target="_blank" rel="noopener">下载 Android APK</a>
+      <a class="btn btn-outline" href="https://github.com/luozong206-beep/gaokao-physics-workbench" target="_blank" rel="noopener">GitHub 开源</a>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Sidebar: Controls, Templates & Question Bank Picker -->
+    <aside class="sidebar no-print">
+      <section id="loadBanner" class="panel banner hidden">
+        <div id="loadMsg">正在加载本地题库…</div>
+        <label id="fileFallbackLabel" class="btn btn-ghost btn-sm hidden">
+          选择 questions.json
+          <input id="fileFallbackInput" type="file" accept="application/json" hidden />
+        </label>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">一键套卷模板</h2>
+        <div class="preset-grid">
+          <button class="chip" data-preset="gd14" type="button">广东 14 题模考</button>
+          <button class="chip" data-preset="mech8" type="button">力学高频 8 题</button>
+          <button class="chip" data-preset="em8" type="button">电磁综合 8 题</button>
+          <button class="chip" data-preset="exp6" type="button">实验专项 6 题</button>
+          <button class="chip" data-preset="rand10" type="button">随堂随机 10 题</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">试卷与排版设置</h2>
+        <div class="form-grid">
+          <label class="field span-2">
+            <span>试卷标题</span>
+            <input id="paperTitle" type="text" maxlength="36" value="高三物理随堂精练卷" />
+          </label>
+          <label class="field span-2">
+            <span>副标题 / 班级说明</span>
+            <input id="paperSubtitle" type="text" maxlength="60" value="物理工作台开源题库 · 建议用时 40 分钟" />
+          </label>
+          <label class="field">
+            <span>考试时长（分钟）</span>
+            <input id="paperMinutes" type="number" min="5" max="180" value="40" />
+          </label>
+          <label class="field">
+            <span>卷面满分</span>
+            <input id="paperScore" type="number" min="10" max="200" value="100" />
+          </label>
+          <label class="field">
+            <span>导出模式</span>
+            <select id="printMode">
+              <option value="both">学生卷 + 教师答案页</option>
+              <option value="student">仅学生卷（零剧透）</option>
+              <option value="teacher">仅教师答案与解析页</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>栏数排版</span>
+            <select id="columnMode">
+              <option value="2">双栏 A4（省纸推荐）</option>
+              <option value="1">单栏 A4（宽大清晰）</option>
+            </select>
+          </label>
+          <label class="field span-2">
+            <span>大题答题留白</span>
+            <select id="blankMode">
+              <option value="compact">紧凑（约 3 行）</option>
+              <option value="normal" selected>标准（约 6 行）</option>
+              <option value="generous">宽裕（约 10 行）</option>
+            </select>
+          </label>
+        </div>
+        <div class="check-row">
+          <label><input id="optShowId" type="checkbox" checked /> 显示题号 ID（如 R025）</label>
+          <label><input id="optShowQr" type="checkbox" checked /> 卷头附 PHYSQ1 二维码</label>
+          <label><input id="optShowSource" type="checkbox" checked /> 显示来源标注</label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">题库筛选与选题</h2>
+          <span id="poolCount" class="badge">0 题</span>
+        </div>
+        <div class="filter-bar">
+          <input id="filterQuery" type="search" placeholder="搜索题号（R025）或关键字（牛顿/磁场）" />
+          <div class="filter-selects">
+            <select id="filterBucket">
+              <option value="all">全部来源</option>
+              <option value="real">高考真题</option>
+              <option value="sim">原创仿真</option>
+              <option value="elite">名校模拟</option>
+            </select>
+            <select id="filterType">
+              <option value="all">全部题型</option>
+              <option value="single">单选</option>
+              <option value="multi">多选</option>
+              <option value="experiment">实验</option>
+              <option value="calculation">计算</option>
+            </select>
+            <select id="filterBook">
+              <option value="all">全部册别</option>
+            </select>
+          </div>
+          <label class="mini-check"><input id="filterHasFig" type="checkbox" /> 仅看带配图题目（矢量 SVG / 原卷图）</label>
+        </div>
+        <div id="poolList" class="pool-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">已选试卷题目</h2>
+          <div class="inline-actions">
+            <span id="selectedCount" class="badge badge-pri">0 题</span>
+            <button id="btnClearPaper" class="btn-link danger" type="button">清空</button>
+          </div>
+        </div>
+        <div id="selectedList" class="selected-list"></div>
+      </section>
+    </aside>
+
+    <!-- Right Area: Live A4 Preview & Print Sheet -->
+    <section class="preview-area">
+      <div class="preview-toolbar no-print">
+        <div class="status-group">
+          <span id="preflightBadge" class="status-pill status-ok">预检就绪</span>
+          <span id="qrStatusText" class="muted-small"></span>
+        </div>
+        <div class="toolbar-btns">
+          <button id="btnCopyCode" class="btn btn-outline" type="button">复制 PHYSQ1 口令</button>
+          <button id="btnPrintPdf" class="btn btn-primary" type="button">打印 / 导出 A4 PDF</button>
+        </div>
+      </div>
+
+      <div id="preflightDetail" class="preflight-box no-print hidden"></div>
+
+      <!-- Printable A4 Paper Container -->
+      <div id="printRoot" class="paper-stage"></div>
+
+      <footer class="site-footer no-print">
+        <span>物理工作台 · 免费开源（MIT License）· 数据全部在本地浏览器渲染，不上传任何试卷内容</span>
+        <span>
+          <a href="https://github.com/luozong206-beep/gaokao-physics-workbench" target="_blank" rel="noopener">觉得好用？去 GitHub 给个 Star</a>
+          ·
+          <a href="https://github.com/luozong206-beep/gaokao-physics-workbench/releases/latest" target="_blank" rel="noopener">下载 Android 完整版</a>
+        </span>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Import PHYSQ1 Modal -->
+  <div id="importModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="modal">
+      <h3 id="importTitle">导入 PHYSQ1 试卷口令</h3>
+      <p class="modal-desc">粘贴从 Android App 或本工具导出的完整 <code>PHYSQ1:...</code> 口令，将校验 CRC-32 并自动还原整份试卷。</p>
+      <textarea id="importInput" rows="4" placeholder="PHYSQ1:eyJ2IjoxLCJ0Ijoi..."></textarea>
+      <p id="importError" class="modal-err hidden"></p>
+      <div class="modal-actions">
+        <button id="btnCloseImport" class="btn btn-ghost" type="button">取消</button>
+        <button id="btnConfirmImport" class="btn btn-primary" type="button">校验并还原</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast no-print hidden" role="status"></div>
+
+  <script src="../shared-core/assets/katex/katex.min.js"></script>
+  <script src="../shared-core/physics-stage/math-render.js"></script>
+  <script src="../shared-core/physics-stage/phys-qr.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

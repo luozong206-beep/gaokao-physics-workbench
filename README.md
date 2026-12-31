@@ -1,5 +1,7 @@
 # 物理工作台 · 高考物理全离线原生复习系统（v7.0.3）
 
+**简体中文** | [English](README_EN.md)
+
 [![Release](https://img.shields.io/github/v/release/luozong206-beep/gaokao-physics-workbench?label=Release&color=2563EB)](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/latest)
 [![Platform](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/tag/v7.0.3)
 [![Tech](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](#目录结构)
@@ -9,6 +11,7 @@
 面向高中物理一轮至三轮冲刺的**零后端全离线复习工作台**。自 **v7.0.0** 起全面重构为 **原生 Android 应用（Kotlin + Jetpack Compose + Room + OpenCV + ONNX Runtime）**，内置人教版 6 册完整知识树、**130 张教材级 SVG 物理概念图**、**1,174 道高考真题/仿真/名校模拟题库（69 张矢量题图 + 36 张精修原卷图，可练题 0 缺图）**、**KaTeX v0.16.11 全离线竖式公式排版引擎**、**端侧离线拍题识图流水线** 与 **27 项交互物理实验室**。
 
 📦 **直接下载完整安装包（推荐，Android 7.0+）**：[前往 Releases v7.0.3 下载页面](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/tag/v7.0.3) ｜ [直接下载 `app-debug-universal.apk`（125.34 MB）](https://github.com/luozong206-beep/gaokao-physics-workbench/releases/download/v7.0.3/app-debug-universal.apk)  
+🖨️ **免费离线出卷工具（物理老师 / 家教推荐，免下载即开即用）**：[打开双栏 A4 出卷器（`paper-builder/`）](https://luozong206-beep.github.io/gaokao-physics-workbench/paper-builder/) — 一键组卷、无损双栏 A4 PDF 导出、独立教师答案页、自动排除隔离题、生成与 Android App 100% 互通的 `PHYSQ1` 二维码口令  
 🔗 **浏览器轻量体验（PWA 旧版网页体验入口）**：[https://luozong206-beep.github.io/gaokao-physics-workbench/pwa/](https://luozong206-beep.github.io/gaokao-physics-workbench/pwa/)
 
 > **下载说明**：自 v7.0.2 起默认**仅打包生成 1 个完整通用版安装包** `app-debug-universal.apk`（含全 ABI 原生库 + `feature_vision` 离线 OpenCV/ONNX 视觉模型 + Debug 签名，手机下载后可直接安装）。因超过 GitHub 代码目录单文件 100 MB 限制，安装包托管在 **Releases → Assets** 中，**不在右侧 Packages 栏**。
